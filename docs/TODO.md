@@ -97,7 +97,9 @@
 
 ## プロンプトの考え方
 
-話の空白を防ぎ、環境と食い違わず楽しい旅になるよう、両アプリのプロンプトを共通の枠で組み立てる（[ADR-PROMPT-PRINCIPLES](decisions/ADR-PROMPT-PRINCIPLES.md)、承認済）。次は X-1。上の「話の空白」の、根拠のないスポットを名前と種類だけで終えるかの確認は、この ADR の受入条件（AC-3〜AC-5）で置き換える。
+話の空白を防ぎ、環境と食い違わず楽しい旅になるよう、両アプリのプロンプトを共通の枠で組み立てる（[ADR-PROMPT-PRINCIPLES](decisions/ADR-PROMPT-PRINCIPLES.md)、承認済）。X-1 は両アプリの数を取った（ADR の「比べる記録と変える前の数」）。CycleGuide の AC-3 は、見どころの解説が出る日にエミュレータで取り直す。上の「話の空白」の、根拠のないスポットを名前と種類だけで終えるかの確認は、この ADR の受入条件（AC-3〜AC-5）で置き換える。
+
+話す前に、確かめる AI が問題の文を洗い出し、作る AI が作り直す（最大 3 回）仕組みを検討中（[ADR-CONTENT-REVIEW](decisions/ADR-CONTENT-REVIEW.md)、提案）。
 
 ## 環境の情報
 
