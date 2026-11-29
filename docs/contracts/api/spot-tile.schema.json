@@ -16,6 +16,7 @@
     "spots": { "type": "array", "items": { "$ref": "#/$defs/element" } },
     "facilities": { "type": "array", "items": { "$ref": "#/$defs/facility" } },
     "signals": { "$ref": "#/$defs/coords" },
+    "places": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/place" } },
     "shops": { "type": "array", "items": { "$ref": "#/$defs/shop" } },
     "eventsFrom": { "$ref": "#/$defs/date" },
     "eventsUntil": { "$ref": "#/$defs/date" },
@@ -28,11 +29,11 @@
     },
     {
       "if": { "properties": { "layer": { "const": "shops" } } },
-      "then": { "required": ["shops"], "not": { "anyOf": [{ "required": ["spots"] }, { "required": ["facilities"] }, { "required": ["signals"] }, { "required": ["events"] }, { "required": ["eventsFrom"] }, { "required": ["eventsUntil"] }] } }
+      "then": { "required": ["shops"], "not": { "anyOf": [{ "required": ["spots"] }, { "required": ["facilities"] }, { "required": ["signals"] }, { "required": ["places"] }, { "required": ["events"] }, { "required": ["eventsFrom"] }, { "required": ["eventsUntil"] }] } }
     },
     {
       "if": { "properties": { "layer": { "const": "events" } } },
-      "then": { "required": ["eventsFrom", "eventsUntil", "events"], "not": { "anyOf": [{ "required": ["spots"] }, { "required": ["facilities"] }, { "required": ["signals"] }, { "required": ["shops"] }] } }
+      "then": { "required": ["eventsFrom", "eventsUntil", "events"], "not": { "anyOf": [{ "required": ["spots"] }, { "required": ["facilities"] }, { "required": ["signals"] }, { "required": ["places"] }, { "required": ["shops"] }] } }
     }
   ],
   "$defs": {
@@ -86,6 +87,15 @@
         "jawiki": { "$ref": "#/$defs/text" },
         "image": { "$ref": "#/$defs/text" },
         "website": { "type": "string", "pattern": "^https?://" }
+      }
+    },
+    "place": {
+      "type": "object",
+      "required": ["name", "reading"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 2 },
+        "reading": { "type": "string", "pattern": "^[ぁ-ゖー]+$" }
       }
     },
     "date": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
