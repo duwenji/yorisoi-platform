@@ -8,6 +8,7 @@ import io.github.cosinekitty.astronomy.searchSunLongitude
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.ZoneOffset
 
 /**
@@ -25,6 +26,8 @@ internal object Astro {
     fun startOf(year: Int): Instant = LocalDate.of(year, 1, 1).atStartOfDay().toInstant(JST)
 
     fun dateOf(at: Instant): LocalDate = at.atOffset(JST).toLocalDate()
+
+    fun dateIn(at: Instant, zone: ZoneId): LocalDate = at.atZone(zone).toLocalDate()
 
     /** The moments the Sun reaches [firstLon], then each [step] degrees on, [count] of them, from [from] on. */
     fun sunSteps(firstLon: Double, step: Double, count: Int, from: Instant): List<Instant> {

@@ -4,6 +4,11 @@ import io.github.duwenji.yorisoi.kit.geo.weather.WeatherCodes
 import io.github.duwenji.yorisoi.core.text.AppLanguage
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
+import io.github.duwenji.yorisoi.kit.calendar.SunTimes
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.util.Calendar
 
 enum class TimeOfDay(val label: String) {
@@ -21,6 +26,57 @@ enum class TimeOfDay(val label: String) {
         }
 
         fun of(c: Calendar) = of(c.get(Calendar.HOUR_OF_DAY))
+
+        /**
+         * By the Sun at the place (REQ-ENVIRONMENT F-2): late night from 23:00 until dawn, morning
+         * from dawn until 3 hours after sunrise or 10:00 (the earlier), day until 1.5 hours before
+         * sunset, evening until dusk, night until 23:00. Without the Sun's times, by the clock ([of]).
+         */
+        fun of(at: Instant, sun: SunTimes?, zone: ZoneId = JST): TimeOfDay {
+            val local = at.atZone(zone)
+            if (sun == null || !sun.isComplete || sun.date != local.toLocalDate()) return of(local.hour)
+            val dawn = sun.dawn!!
+            val dusk = sun.dusk!!
+            val lateNight = local.toLocalDate().atTime(LATE_NIGHT_HOUR, 0).atZone(zone).toInstant()
+            val ten = local.toLocalDate().atTime(MORNING_UNTIL_HOUR, 0).atZone(zone).toInstant()
+            val morningEnd = minOf(sun.sunrise!!.plus(MORNING_AFTER_SUNRISE), ten)
+            val eveningStart = sun.sunset!!.minus(EVENING_BEFORE_SUNSET)
+            return when {
+                at < dawn || at >= lateNight -> LATE_NIGHT
+                at < morningEnd -> MORNING
+                at < eveningStart -> DAY
+                at < dusk -> EVENING
+                else -> NIGHT
+            }
+        }
+
+        private val JST: ZoneId = ZoneOffset.ofHours(9)
+        private const val LATE_NIGHT_HOUR = 23
+        private const val MORNING_UNTIL_HOUR = 10
+        private val MORNING_AFTER_SUNRISE: Duration = Duration.ofHours(3)
+        private val EVENING_BEFORE_SUNSET: Duration = Duration.ofMinutes(90)
+    }
+}
+
+/** How light the sky is (REQ-ENVIRONMENT F-3), so the AI knows an evening may already be dark. */
+enum class Daylight(val label: String) {
+    BRIGHT("明るい"), TWILIGHT("薄明るい"), DARK("暗い");
+
+    companion object {
+        /**
+         * Bright from sunrise to sunset, twilight from dawn to sunrise and from sunset to dusk, dark
+         * otherwise. Without the Sun's times, from the clock's time of day.
+         */
+        fun of(at: Instant, sun: SunTimes?, zone: ZoneId = ZoneOffset.ofHours(9)): Daylight {
+            if (sun == null || !sun.isComplete || sun.date != at.atZone(zone).toLocalDate()) {
+                return if (TimeOfDay.of(at.atZone(zone).hour).isDark) DARK else BRIGHT
+            }
+            return when {
+                at >= sun.sunrise!! && at < sun.sunset!! -> BRIGHT
+                at >= sun.dawn!! && at < sun.dusk!! -> TWILIGHT
+                else -> DARK
+            }
+        }
     }
 }
 
@@ -133,5 +189,9 @@ data class Mood(val time: TimeOfDay, val season: Season, val sky: Sky? = null, v
 
     companion object {
         fun at(c: Calendar, sky: Sky? = null, place: Place? = null) = Mood(TimeOfDay.of(c), Season.of(c), sky, place)
+
+        /** With the time of day by the Sun at the place (REQ-ENVIRONMENT F-2). */
+        fun at(at: Instant, sun: SunTimes?, sky: Sky? = null, place: Place? = null, zone: ZoneId = ZoneOffset.ofHours(9)) =
+            Mood(TimeOfDay.of(at, sun, zone), Season.of(at.atZone(zone).monthValue), sky, place)
     }
 }
