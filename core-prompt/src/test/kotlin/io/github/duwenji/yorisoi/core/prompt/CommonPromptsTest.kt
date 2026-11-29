@@ -1,0 +1,98 @@
+package io.github.duwenji.yorisoi.core.prompt
+
+import io.github.duwenji.yorisoi.core.prompt.CommonPrompts.Frame
+import io.github.duwenji.yorisoi.core.prompt.CommonPrompts.Mode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class CommonPromptsTest {
+    private val walk = Frame(Mode.WALK, "イヤホンで、歩きながら聞いている", "散歩の連れ", "スポット", 80, "200〜300字程度")
+    private val cycle = Frame(Mode.CYCLE, "自転車で走りながら、スピーカーで聞いている", "自転車の相棒", "見どころ", 75, "75字以内")
+
+    private val templates = CommonPrompts.templates { error("no app file $it") }
+
+    private fun guide(frame: Frame) =
+        templates.render(CommonPrompts.GUIDE_SYSTEM, frame.vars() + mapOf("persona" to "案内人です。", "focus" to "歴史を話す。"))
+
+    private fun companion(frame: Frame) =
+        templates.render(CommonPrompts.COMPANION_SYSTEM, frame.vars() + mapOf("persona" to "友だちです。", "topics" to "季節の話。"))
+
+    /** ADR-TALK-QUALITY AC-1 (P-11): the shared files name no way of moving; the apps' values do. */
+    @Test
+    fun `the frame names no way of moving`() {
+        val words = listOf("散歩", "散策", "歩", "走", "自転車", "ポタリング", "ペダル", "ライド")
+        for (name in CommonPrompts.FILES - CommonPrompts.CYCLE_CAUTION) {
+            val text = CommonPrompts.read(name).replace(Regex("\\{\\{![\\s\\S]*?\\}\\}"), "")
+            for (w in words) assertFalse("$name says $w", w in text)
+        }
+    }
+
+    /** ADR-TALK-QUALITY AC-3 (P-8): the caution only when cycling, the traffic line always. */
+    @Test
+    fun `the cycling caution comes only with cycle, the traffic line with both`() {
+        for (render in listOf(::guide, ::companion)) {
+            val w = render(walk)
+            val c = render(cycle)
+            assertFalse(w.contains("目を向けさせる"))
+            assertTrue(c.contains("目を向けさせる"))
+            assertFalse(w.contains("スマートフォンを操作"))
+            assertTrue(c.contains("スマートフォンを操作"))
+            assertTrue(w.contains("交通の決まりに反すること"))
+            assertTrue(c.contains("交通の決まりに反すること"))
+        }
+    }
+
+    @Test
+    fun `the app's values go in`() {
+        val g = guide(walk)
+        assertTrue(g.contains("利用者はイヤホンで、歩きながら聞いている。"))
+        assertTrue(g.contains("散歩の連れとして"))
+        assertTrue(g.contains("解説の本文は200〜300字程度にまとめる"))
+        assertTrue(g.contains("1〜2文・80字以内"))
+        val c = companion(cycle)
+        assertTrue(c.contains("あなたは自転車の相棒として話す。"))
+        assertTrue(c.contains("1〜2文・75字以内で話しかける"))
+    }
+
+    @Test
+    fun `every part renders, the purpose first and the guard last`() {
+        for (text in listOf(guide(walk), companion(walk), guide(cycle), companion(cycle))) {
+            assertTrue(text.startsWith("# 目的\n- 話の空白をつくらず"))
+            assertTrue(text.substringAfterLast("# ").startsWith("守ること"))
+            assertFalse(text.contains("{{"))
+            assertTrue(text.contains("渡していない由来・年代・宗派・人物・出来事・構造"))
+        }
+    }
+
+    @Test
+    fun `the reviewer's and the rewrite's prompts render`() {
+        assertTrue(templates.render(CommonPrompts.Review.SYSTEM).contains("{\"issues\": []}"))
+        val user = templates.render(CommonPrompts.Review.USER, mapOf("given" to "名称: 法立寺", "draft" to "法立寺です。"))
+        assertEquals("# 作る AI に渡した情報\n名称: 法立寺\n\n# 確かめる話\n法立寺です。", user)
+        val rewrite = templates.render(
+            CommonPrompts.Review.REWRITE,
+            mapOf("issues" to listOf(mapOf("text" to "曹洞宗のお寺です。", "why" to "宗派がない")), "draft" to "法立寺です。曹洞宗のお寺です。"),
+        )
+        assertTrue(rewrite.contains("- 「曹洞宗のお寺です。」: 宗派がない"))
+        assertTrue(rewrite.contains("さきほどの話:\n法立寺です。曹洞宗のお寺です。"))
+    }
+
+    @Test
+    fun `a bundle is asked for with its topics and marks`() {
+        val text = templates.render(
+            CommonPrompts.CHAT_BUNDLE,
+            mapOf("topics" to listOf(mapOf("label" to "季節と天気"), mapOf("label" to "道")), "max_chars" to 120),
+        )
+        assertTrue(text.contains("- 季節と天気\n- 道"))
+        assertTrue(text.contains("「1-1：」"))
+        assertTrue(text.contains("1〜2文・120字以内"))
+    }
+
+    @Test
+    fun `an app's own files still load, the frame's come from the library`() {
+        val t = CommonPrompts.templates { name -> if (name == "app/system") "{{> common/guard}}\n" else error(name) }
+        assertTrue(t.render("app/system", mapOf("cycle" to false)).contains("事実でないことを、事実として話さない"))
+    }
+}
