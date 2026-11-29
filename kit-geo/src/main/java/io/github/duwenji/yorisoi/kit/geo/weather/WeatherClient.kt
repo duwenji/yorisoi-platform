@@ -25,6 +25,13 @@ data class Weather(
     val code: Int? = null,
     /** The next couple of hours in 15-minute steps, oldest first. Not part of [toString]. */
     val forecast: List<ForecastSlot> = emptyList(),
+    /** What the temperature feels like (℃), or null if unknown (REQ-ENVIRONMENT F-4). Not part of [toString]. */
+    val apparentC: Double? = null,
+    /** Today's highest and lowest (℃) at the location, or null if unknown. Not part of [toString]. */
+    val maxC: Double? = null,
+    val minC: Double? = null,
+    /** The wind now, or null if unknown. Not part of [toString]. */
+    val wind: Wind? = null,
 ) {
     /** Rain, drizzle, snow or a thunderstorm. */
     val isWet: Boolean get() = precipitationMm > 0 || code?.let(WeatherCodes::isWet) ?: WET_WORDS.any { it in description }
@@ -68,26 +75,46 @@ class WeatherClient {
     private val http = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
 
     suspend fun current(lat: Double, lon: Double): Weather = withContext(Dispatchers.IO) {
+        // One call every 15 minutes, as before (REQ-ENVIRONMENT D-2); the wind in m/s.
         val url = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon" +
-            "&current=temperature_2m,precipitation,weather_code" +
+            "&current=temperature_2m,precipitation,weather_code,apparent_temperature," +
+            "wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=ms" +
             "&minutely_15=precipitation,weather_code&forecast_minutely_15=$FORECAST_STEPS" +
-            "&daily=sunset&forecast_days=1&timezone=auto"
+            "&daily=sunset,temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto"
         http.newCall(Request.Builder().url(url).build()).execute().use { res ->
             if (!res.isSuccessful) throw IOException("Open-Meteo error: HTTP ${res.code}")
-            val json = JSONObject(res.body!!.string())
-            val offset = ZoneOffset.ofTotalSeconds(json.optInt("utc_offset_seconds", 0))
-            val current = json.getJSONObject("current")
-            val code = current.getInt("weather_code")
-            Weather(
-                description = WeatherCodes.describe(code),
-                temperatureC = current.getDouble("temperature_2m"),
-                precipitationMm = current.optDouble("precipitation", 0.0),
-                sunsetAt = json.optJSONObject("daily")?.optJSONArray("sunset")?.optString(0)?.let { parseTime(it, offset) },
-                code = code,
-                forecast = forecastOf(json, offset),
-            )
+            parse(res.body!!.string())
         }
     }
+
+    /** Open-Meteo's answer; the items added for REQ-ENVIRONMENT are null when missing (AC-3). */
+    internal fun parse(body: String): Weather {
+        val json = JSONObject(body)
+        val offset = ZoneOffset.ofTotalSeconds(json.optInt("utc_offset_seconds", 0))
+        val current = json.getJSONObject("current")
+        val code = current.getInt("weather_code")
+        val daily = json.optJSONObject("daily")
+        return Weather(
+            description = WeatherCodes.describe(code),
+            temperatureC = current.getDouble("temperature_2m"),
+            precipitationMm = current.optDouble("precipitation", 0.0),
+            sunsetAt = daily?.optJSONArray("sunset")?.optString(0)?.let { parseTime(it, offset) },
+            code = code,
+            forecast = forecastOf(json, offset),
+            apparentC = current.number("apparent_temperature"),
+            maxC = daily?.firstNumber("temperature_2m_max"),
+            minC = daily?.firstNumber("temperature_2m_min"),
+            wind = current.number("wind_speed_10m")?.let {
+                Wind(it, current.number("wind_gusts_10m"), current.number("wind_direction_10m"))
+            },
+        )
+    }
+
+    private fun JSONObject.number(key: String): Double? =
+        if (has(key) && !isNull(key)) optDouble(key).takeUnless { it.isNaN() } else null
+
+    private fun JSONObject.firstNumber(key: String): Double? =
+        optJSONArray(key)?.takeIf { it.length() > 0 && !it.isNull(0) }?.optDouble(0)?.takeUnless { it.isNaN() }
 
     private fun forecastOf(json: JSONObject, offset: ZoneOffset): List<ForecastSlot> {
         val m = json.optJSONObject("minutely_15") ?: return emptyList()
