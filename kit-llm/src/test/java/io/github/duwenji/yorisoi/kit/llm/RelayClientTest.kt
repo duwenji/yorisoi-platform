@@ -53,6 +53,26 @@ class RelayClientTest {
     private fun session(token: String = "t1") = ok("""{"token":"$token","expiresAt":"2026-10-21T03:00:00Z","quota":$quotaJson}""")
     private fun generated(text: String = "こんにちは") = ok("""{"text":"$text","quota":$quotaJson,"usage":{"inputTokens":10,"outputTokens":5}}""")
 
+    /** platform ADR-TALK-QUALITY C-10・C-12. */
+    @Test
+    fun `hears the most rewrites, and passes a narration's number to its reviews`() = runBlocking {
+        server.enqueue(challenge())
+        server.enqueue(ok("""{"token":"t1","expiresAt":"2026-10-21T03:00:00Z","quota":$quotaJson,"review":{"maxRounds":2}}"""))
+        server.enqueue(ok("""{"text":"法立寺です。","quota":$quotaJson,"reviewId":"r9"}"""))
+        server.enqueue(ok("""{"text":"{\"issues\":[]}","quota":$quotaJson}"""))
+        val relay = client()
+        val made = relay.generateFor("s", "u", Purpose.GUIDE)
+        assertEquals(Generated("法立寺です。", "r9"), made)
+        assertEquals(2, relay.reviewMaxRounds.value)
+        assertEquals(Generated("{\"issues\":[]}", null), relay.generateFor("r", "u", Purpose.REVIEW, reviewOf = "r9"))
+        server.takeRequest()
+        server.takeRequest()
+        assertTrue(!JSONObject(server.takeRequest().body.readUtf8()).has("reviewOf"))
+        val review = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals("review", review.getString("kind"))
+        assertEquals("r9", review.getString("reviewOf"))
+    }
+
     @Test
     fun `opens a session, then generates with the bearer token and the kind`() = runBlocking {
         server.enqueue(challenge())

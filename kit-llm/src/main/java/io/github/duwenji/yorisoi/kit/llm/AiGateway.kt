@@ -114,29 +114,49 @@ class AiGateway(
     }
 
     /**
+     * The most rewrites after a review (platform ADR-TALK-QUALITY C-12): [reviewRoundsOverride] when the developer
+     * set one, the relay's on the operator's AI, else [DEFAULT_REVIEW_ROUNDS].
+     */
+    fun reviewMaxRounds(): Int = reviewRoundsOverride
+        ?: (if (connection().route == AiRoute.OPERATOR) relay?.reviewMaxRounds?.value else null)
+        ?: DEFAULT_REVIEW_ROUNDS
+
+    /** The developer's choice of [reviewMaxRounds] (developer mode), or null for the relay's or the default. */
+    @Volatile var reviewRoundsOverride: Int? = null
+
+    /**
      * The AI's reply to [system] and [user], without stage directions and Markdown marks.
      *
      * @throws AiUnavailableException when no AI is set up or today's limit is reached (on the relay too)
      * @throws LanguageChangedException when the app's language changed while the AI was writing (not for hints)
      */
-    suspend fun generate(purpose: Purpose, system: String, user: String): String {
+    suspend fun generate(purpose: Purpose, system: String, user: String): String = generateFor(purpose, system, user).text
+
+    /**
+     * [generate], with the relay's number for the narration (C-10). With [reviewOf], a review or a rewrite of that
+     * narration: not counted on the user's own key either. A review's reply is the reviewer's JSON, in no language.
+     */
+    suspend fun generateFor(purpose: Purpose, system: String, user: String, reviewOf: String? = null): Generated {
         val c = connection()
         if (!c.isConfigured(relay != null)) throw AiUnavailableException("No AI service is set up")
-        if (limitReached() || !takeCall(c)) throw AiUnavailableException("The daily limit of AI calls is reached")
-        // Hints are notes for the narrator, in whatever language the pages are (D-10).
-        val spokenIn = if (purpose == Purpose.HINTS) AppLanguage.JA else language()
-        val prompt = spokenIn.instruction?.let { "$system\n\n$it" } ?: system
+        val uncounted = reviewOf != null || purpose == Purpose.REVIEW
+        if (!uncounted && (limitReached() || !takeCall(c))) throw AiUnavailableException("The daily limit of AI calls is reached")
+        // Hints are notes for the narrator, in whatever language the pages are (D-10); a review is JSON.
+        val spokenIn = if (purpose == Purpose.HINTS || purpose == Purpose.REVIEW) AppLanguage.JA else language()
+        val prompt = (if (purpose == Purpose.REVIEW) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
         val startedAt = System.currentTimeMillis()
+        val kind = if (reviewOf != null && purpose != Purpose.REVIEW) "rewrite" else purpose.name.lowercase()
         fun report(reply: String?, error: String?) = onCall(
-            // Hints are written as a list on purpose: only speech counts as notes.
+            // Hints are written as a list on purpose: only speech counts as notes. A review is JSON, not speech.
             AiCall(
-                purpose.name.lowercase(), c.name, prompt, user, reply, error,
-                reply?.let { OutputCheck.violation(it, spokenIn) }?.takeUnless { purpose == Purpose.HINTS && it == OutputCheck.NOTES },
+                kind, c.name, prompt, user, reply, error,
+                reply?.takeUnless { purpose == Purpose.REVIEW }?.let { OutputCheck.violation(it, spokenIn) }
+                    ?.takeUnless { purpose == Purpose.HINTS && it == OutputCheck.NOTES },
                 System.currentTimeMillis() - startedAt,
             ),
         )
-        val text = try {
-            clientFor(c).generate(prompt, user, purpose)
+        val generated = try {
+            clientFor(c).generateFor(prompt, user, purpose, reviewOf)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -145,15 +165,16 @@ class AiGateway(
             if (e is RelayException && e.code == "daily_limit_reached") throw AiUnavailableException("The daily limit of AI calls is reached", e)
             throw e
         }
+        val text = generated.text
         // Recorded as the AI wrote it, so stage directions and marks it slipped in can still be counted.
         val now = language()
-        if (purpose != Purpose.HINTS && now != spokenIn) {
+        if (purpose != Purpose.HINTS && purpose != Purpose.REVIEW && now != spokenIn) {
             val changed = LanguageChangedException(spokenIn, now)
             report(text, changed.message)
             throw changed
         }
         report(text, null)
-        return OutputCheck.spoken(text)
+        return Generated(if (purpose == Purpose.REVIEW) text else OutputCheck.spoken(text), generated.reviewId)
     }
 
     /**
@@ -203,6 +224,9 @@ class AiGateway(
     }
 
     companion object {
+        /** The most rewrites after a review when the relay hasn't said, and on the user's own key (C-12). */
+        const val DEFAULT_REVIEW_ROUNDS = 3
+
         /** A client for the user's own key ([AiRoute.OWN_KEY]). */
         fun createClient(c: AiConnection): LlmClient = when (c.provider) {
             Provider.CLAUDE -> ClaudeClient(c.apiKey, c.model)

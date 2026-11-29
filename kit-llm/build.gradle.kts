@@ -30,6 +30,8 @@ dependencies {
     api(project(":core-text"))
     // The preparer's turns and tools (platform AGENT); kit-agent hands them in.
     api(project(":core-agent"))
+    // The shared frame's reviewer and rewrite prompts (platform ADR-TALK-QUALITY C-2・C-3).
+    api(project(":core-prompt"))
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.coroutines.play.services)
     implementation(libs.androidx.core.ktx)

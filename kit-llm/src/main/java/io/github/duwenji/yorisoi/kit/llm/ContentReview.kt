@@ -1,0 +1,149 @@
+package io.github.duwenji.yorisoi.kit.llm
+
+import io.github.duwenji.yorisoi.core.prompt.CommonPrompts
+import io.github.duwenji.yorisoi.core.prompt.PromptTemplates
+import org.json.JSONException
+import org.json.JSONObject
+import kotlin.coroutines.cancellation.CancellationException
+
+/** A sentence the reviewer found (platform ADR-TALK-QUALITY C-2): `fact` or `env`, and why. */
+data class Issue(val text: String, val kind: String, val why: String)
+
+/**
+ * A narration made and looked at before it is said (ADR-TALK-QUALITY C-1〜C-4・C-7).
+ *
+ * @param text what may be said: the last draft without the sentences still found, or the first one's when that had fewer
+ * @param rewrites how many times the narration was rewritten
+ * @param reviewed whether the reviewer looked at it at least once (false: only the machine's check, C-5)
+ * @param removed the sentences taken out, by the machine (C-7) or because they were still found (C-4)
+ */
+data class Reviewed(val text: String, val rewrites: Int, val reviewed: Boolean, val removed: List<String>)
+
+/** For the developer's record (C-11): each draft, what the reviewer found in it, what was removed, how long it took. */
+data class ReviewRecord(
+    val purpose: Purpose,
+    val drafts: List<String>,
+    val issues: List<List<Issue>>,
+    val removed: List<String>,
+    val reviewed: Boolean,
+    val ms: Long,
+)
+
+/** Makes one narration: the AI's call, as [AiGateway.generateFor]. */
+fun interface Narrator {
+    suspend fun generate(purpose: Purpose, system: String, user: String, reviewOf: String?): Generated
+}
+
+/**
+ * The maker and the reviewer (ADR-TALK-QUALITY 第 2 部): the maker writes, the machine takes out sentences with
+ * years and sects the request didn't give (C-7), the reviewer lists the sentences that assert what wasn't given or
+ * go against the situation (C-2), and the maker rewrites only those (C-3), until the reviewer finds nothing or
+ * [maxRounds] rewrites are done (C-4・C-12). A bundle of chats is reviewed and rewritten whole (S-7).
+ *
+ * Kept talk is made this way ahead of time (C-5); talk that answers an event right away isn't (C-6).
+ */
+class ContentReview(
+    private val narrator: Narrator,
+    private val maxRounds: () -> Int,
+    private val templates: PromptTemplates = CommonPrompts.templates { error("ContentReview reads only the shared frame: $it") },
+    private val clock: () -> Long = System::currentTimeMillis,
+) {
+    constructor(gateway: AiGateway) : this(Narrator(gateway::generateFor), gateway::reviewMaxRounds)
+
+    /** Hears of every narration reviewed, for the developer's record (C-11). */
+    var onReviewed: (ReviewRecord) -> Unit = {}
+
+    /**
+     * The narration for [system] and [user], reviewed. The first call is the one that counts; reviews and rewrites
+     * carry its number (C-10). A failing review or rewrite ends the rounds with what was found so far.
+     *
+     * @throws AiUnavailableException, [LanguageChangedException] or the service's failure, from the first call or a rewrite
+     */
+    suspend fun make(purpose: Purpose, system: String, user: String): Reviewed {
+        val started = clock()
+        val first = narrator.generate(purpose, system, user, null)
+        val removed = mutableListOf<String>()
+        fun machine(text: String): String = GroundingCheck.withoutUngrounded(text, user).let { (kept, dropped) -> removed += dropped; kept }
+
+        val drafts = mutableListOf(machine(first.text))
+        val issues = mutableListOf<List<Issue>>()
+        val rounds = maxRounds().coerceIn(0, MAX_ROUNDS)
+        var reviewed = false
+        if (rounds > 0) {
+            while (true) {
+                val found = try {
+                    review(user, drafts.last(), first.reviewId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: LanguageChangedException) {
+                    throw e
+                } catch (e: Exception) {
+                    break
+                }
+                reviewed = true
+                issues += found
+                if (found.isEmpty() || issues.size > rounds) break
+                val rewritten = try {
+                    narrator.generate(purpose, system, rewriteRequest(user, drafts.last(), found), first.reviewId)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: LanguageChangedException) {
+                    throw e
+                } catch (e: Exception) {
+                    break
+                }
+                drafts += machine(rewritten.text)
+            }
+        }
+        val text = settle(drafts, issues, removed)
+        onReviewed(ReviewRecord(purpose, drafts.toList(), issues.toList(), removed.toList(), reviewed, clock() - started))
+        return Reviewed(text, drafts.size - 1, reviewed, removed.toList())
+    }
+
+    /**
+     * What may be said (C-4): the last reviewed draft when nothing was found in it; otherwise the draft with the fewest
+     * found (the first one on a tie with the last, since rewrites can bring new mistakes), without those sentences.
+     */
+    private fun settle(drafts: List<String>, issues: List<List<Issue>>, removed: MutableList<String>): String {
+        if (issues.isEmpty()) return drafts.last()
+        val last = issues.lastIndex
+        if (issues[last].isEmpty()) return drafts[last]
+        val best = issues.indices.minWith(compareBy<Int> { issues[it].size }.thenBy { if (it == 0) 0 else 1 })
+        val drop = issues[best].map { it.text }
+        removed += drop
+        val text = GroundingCheck.remove(drafts[best], drop)
+        return text.ifBlank { GroundingCheck.remove(drafts[0], issues[0].map { it.text }) }
+    }
+
+    private suspend fun review(given: String, draft: String, reviewOf: String?): List<Issue> {
+        val user = templates.render(CommonPrompts.Review.USER, mapOf("given" to given, "draft" to draft))
+        val reply = narrator.generate(Purpose.REVIEW, templates.render(CommonPrompts.Review.SYSTEM), user, reviewOf).text
+        return parseIssues(reply).filter { it.text.isNotBlank() && it.text.trim() in draft }
+    }
+
+    private fun rewriteRequest(user: String, draft: String, found: List<Issue>): String =
+        user + "\n\n" + templates.render(
+            CommonPrompts.Review.REWRITE,
+            mapOf("draft" to draft, "issues" to found.map { mapOf("text" to it.text, "why" to it.why) }),
+        )
+
+    companion object {
+        /** The most rewrites the relay may ask for (C-12). */
+        const val MAX_ROUNDS = 5
+
+        /** The reviewer's JSON (C-2), or nothing found when it isn't JSON: the narration then stands as the machine left it. */
+        fun parseIssues(reply: String): List<Issue> {
+            val start = reply.indexOf('{')
+            val end = reply.lastIndexOf('}')
+            if (start < 0 || end <= start) return emptyList()
+            return try {
+                val list = JSONObject(reply.substring(start, end + 1)).optJSONArray("issues") ?: return emptyList()
+                (0 until list.length()).mapNotNull { i ->
+                    list.optJSONObject(i)?.let { Issue(it.optString("text").trim(), it.optString("kind"), it.optString("why")) }
+                }
+            } catch (e: JSONException) {
+                emptyList()
+            }
+        }
+    }
+}
