@@ -1,5 +1,5 @@
 {{!
-  作り直しの依頼（ADR-TALK-QUALITY C-3・S-7）。作る AI に、もとの user の後ろに空行を挟んでつなげて送る（system はもとのまま）。
+  作り直しの依頼（TALK-QUALITY C-3・S-7）。作る AI に、もとの user の後ろに空行を挟んでつなげて送る（system はもとのまま）。
   変数: issues（問題の文の一覧。text・why を持つ map の list）、draft（前の話。束のときは目印の行ごと）
 }}
 # 直してほしいところ

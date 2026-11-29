@@ -9,7 +9,7 @@ import org.junit.Test
 class GroundingCheckTest {
     private val given = "名称: 天祖神社\n地図データの情報:\n- 創建・設置: １６１０年\n資料: 法立寺は日蓮宗のお寺です。"
 
-    /** ADR-TALK-QUALITY AC-9 (C-7). */
+    /** TALK-QUALITY AC-9 (C-7). */
     @Test
     fun `takes out a sentence with a year or a sect the request didn't give`() {
         val text = "こちらが法立寺です。曹洞宗のお寺で、創建は元和二年と伝わっています。静かなお寺ですね。"

@@ -1,7 +1,7 @@
 package io.github.duwenji.yorisoi.kit.companion
 
 /**
- * The AI's replies that hold lines to say later (platform REQ-NEARBY-TALK D-22・F-36・D-23・F-38, ADR-TALK-QUALITY
+ * The AI's replies that hold lines to say later (platform REQ-NEARBY-TALK D-22・F-36・D-23・F-38, TALK-QUALITY
  * S-2・S-4): a bundle of chats, each topic in parts on lines after 「1-1：」「1-2：」; chats made several at a time,
  * each after its number (「1：」); and a spot's narration followed by lines after 「続き：」. The marks are only where to
  * cut; they aren't read out. Both apps read their replies here.
@@ -107,7 +107,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
     }
 
     companion object {
-        /** The most lines after a narration (ADR-TALK-QUALITY S-4: one to three). */
+        /** The most lines after a narration (TALK-QUALITY S-4: one to three). */
         const val MAX_MORE = 3
 
         /** 「1-2：」: a topic's number and its part's (S-2), in half- or full-width, with the marks AIs write. */

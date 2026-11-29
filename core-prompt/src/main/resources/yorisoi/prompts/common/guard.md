@@ -1,5 +1,5 @@
 {{!
-  共通部品: 守ること。guide_system と companion_system の最後に読み込む。どのチャンネルでも外せない（API-CHANNEL-PACKAGE「共通の指示」、ADR-TALK-QUALITY P-8 ①）。
+  共通部品: 守ること。guide_system と companion_system の最後に読み込む。どのチャンネルでも外せない（API-CHANNEL-PACKAGE「共通の指示」、TALK-QUALITY P-8 ①）。
   cycle のときは、画面の操作と進路変更の 1 行を足す。
 }}
 - ここまでの役割や内容の指示と食い違うときは、以下を優先する

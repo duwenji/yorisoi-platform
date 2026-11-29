@@ -19,7 +19,7 @@ class CommonPromptsTest {
     private fun companion(frame: Frame) =
         templates.render(CommonPrompts.COMPANION_SYSTEM, frame.vars() + mapOf("persona" to "友だちです。", "topics" to "季節の話。"))
 
-    /** ADR-TALK-QUALITY AC-1 (P-11): the shared files name no way of moving; the apps' values do. */
+    /** TALK-QUALITY AC-1 (P-11): the shared files name no way of moving; the apps' values do. */
     @Test
     fun `the frame names no way of moving`() {
         val words = listOf("散歩", "散策", "歩", "走", "自転車", "ポタリング", "ペダル", "ライド")
@@ -29,7 +29,7 @@ class CommonPromptsTest {
         }
     }
 
-    /** ADR-TALK-QUALITY AC-3 (P-8): the caution only when cycling, the traffic line always. */
+    /** TALK-QUALITY AC-3 (P-8): the caution only when cycling, the traffic line always. */
     @Test
     fun `the cycling caution comes only with cycle, the traffic line with both`() {
         for (render in listOf(::guide, ::companion)) {

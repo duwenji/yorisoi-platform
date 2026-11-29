@@ -1,5 +1,5 @@
 {{!
-  ひと続きの話の書き方（ADR-TALK-QUALITY S-2）。両アプリの雑談の出来事から、話題を 3 つまとめて頼むときに読む（common/chat_bundle）。
+  ひと続きの話の書き方（TALK-QUALITY S-2）。両アプリの雑談の出来事から、話題を 3 つまとめて頼むときに読む（common/chat_bundle）。
   変数: topics（話題の一覧。label を持つ map の list）、max_chars（1 段の長さの上限）
 }}
 次の話題それぞれについて、2〜3段のひと続きの話を作ってください。
