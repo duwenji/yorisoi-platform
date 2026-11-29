@@ -23,6 +23,9 @@ import java.util.concurrent.atomic.AtomicInteger
  * When the phone's engine has no voice for the language, it would read in its own; [voiceMissing]
  * says so, and [installVoiceDataIntent] opens the engine's screen for adding one.
  *
+ * With a Japanese voice, the names in [readings] are read as given there (ADR-PLACE-READINGS P-1・P-2);
+ * [onReplaced] hears what was put in, for the developer mode's record (P-12).
+ *
  * @param locale the voice's language at first; [use] changes it (for Simplified Chinese, [Locale.CHINA])
  */
 class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.OnInitListener {
@@ -51,6 +54,12 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
     private val _voiceMissing = MutableStateFlow(false)
     /** True when there is no engine, or the engine has no voice for the language (its data is not installed). */
     val voiceMissing: StateFlow<Boolean> = _voiceMissing.asStateFlow()
+
+    /** The names around the user and their readings; the app sets them after each spot search (P-6). */
+    @Volatile var readings: Readings = Readings.NONE
+
+    /** Told of the names read otherwise in a line, as it is queued. */
+    @Volatile var onReplaced: ((List<Readings.Replaced>) -> Unit)? = null
 
     @Deprecated("The voice follows the app's language now.", ReplaceWith("voiceMissing"))
     val japaneseMissing: StateFlow<Boolean> get() = voiceMissing
@@ -102,7 +111,8 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
         release()
     }
 
-    private fun enqueue(text: String) {
+    private fun enqueue(line: String) {
+        val text = if (locale.language == Locale.JAPANESE.language) spoken(line) else line
         val id = nextId.incrementAndGet().toString()
         if (inFlight.isEmpty()) {
             audio.requestAudioFocus(focus)
@@ -110,6 +120,12 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
         }
         inFlight += id
         if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) finished(id)
+    }
+
+    private fun spoken(line: String): String {
+        val applied = readings.apply(line)
+        if (applied.replaced.isNotEmpty()) onReplaced?.invoke(applied.replaced)
+        return applied.text
     }
 
     private fun finished(id: String?) {
