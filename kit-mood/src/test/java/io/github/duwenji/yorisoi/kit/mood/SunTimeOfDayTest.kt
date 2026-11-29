@@ -43,7 +43,7 @@ class SunTimeOfDayTest {
     }
 
     @Test
-    fun `a summer morning ends at ten`() {
+    fun `a summer morning ends three hours after sunrise, before ten`() {
         // Sunrise 4:25, so sunrise + 3 h is 7:25: the earlier end wins.
         assertEquals(TimeOfDay.MORNING, TimeOfDay.of(at(june, 4, 0), summer))
         assertEquals(TimeOfDay.MORNING, TimeOfDay.of(at(june, 7, 20), summer))
