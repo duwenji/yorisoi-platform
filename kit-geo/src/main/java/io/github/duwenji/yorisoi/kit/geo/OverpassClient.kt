@@ -13,13 +13,36 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** What one search found: spots to guide, amenities for the map, and traffic signals when asked for. */
-data class NearbyResult(val spots: List<Poi>, val facilities: List<Facility>, val signals: List<LatLon> = emptyList())
+data class NearbyResult(
+    val spots: List<Poi>,
+    val facilities: List<Facility>,
+    val signals: List<LatLon> = emptyList(),
+    /**
+     * The towns' readings around the point, from the spot tiles (API-SPOT-TILES「町名の読み」, AP-13):
+     * name to hiragana. Empty from Overpass. Use [readings] for what speech reads names as.
+     */
+    val places: Map<String, String> = emptyMap(),
+)
 
 /** One search's answer as it is gathered, from Overpass or from tiles, without the places mapped twice. */
 internal class NearbyCollector {
     private val spots = LinkedHashMap<String, Poi>()
     private val facilities = mutableListOf<Facility>()
     private val signals = mutableListOf<LatLon>()
+    private val places = mutableMapOf<String, String>()
+    private val splitPlaces = mutableSetOf<String>()
+
+    /** A tile's towns' readings; a name read two ways in the tiles is left out (API-SPOT-TILES AP-13). */
+    fun places(readings: Map<String, String>) {
+        for ((name, reading) in readings) {
+            if (name in splitPlaces) continue
+            val seen = places.putIfAbsent(name, reading)
+            if (seen != null && seen != reading) {
+                places.remove(name)
+                splitPlaces += name
+            }
+        }
+    }
 
     fun signal(at: LatLon) {
         signals += at
@@ -55,7 +78,7 @@ internal class NearbyCollector {
         }
     }
 
-    fun result() = NearbyResult(spots.values.toList(), facilities, signals)
+    fun result() = NearbyResult(spots.values.toList(), facilities, signals, places.toMap())
 
     /**
      * One place from two pieces of it: the lines of both, and the smaller id, so that it is the

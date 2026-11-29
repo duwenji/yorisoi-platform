@@ -1,0 +1,47 @@
+package io.github.duwenji.yorisoi.kit.voice
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+/** Names read as their readings just before the engine speaks (ADR-PLACE-READINGS P-1〜P-4, AC-1). */
+class ReadingsTest {
+    private val readings = Readings(
+        mapOf(
+            "大谷田" to Readings.Entry("おおやた", "town"),
+            "谷中" to Readings.Entry("やなか", "town"),
+            "福寿院" to Readings.Entry("ふくじゅいん", "spot"),
+            "東" to Readings.Entry("ひがし", "town"),
+        ),
+    )
+
+    private fun spoken(text: String) = readings.apply(text).text
+
+    @Test
+    fun `a name is read as its reading, with what comes after it`() {
+        assertEquals("おおやた公園が見えてきたね", spoken("大谷田公園が見えてきたね"))
+        assertEquals("おおやた新町歩道橋", spoken("大谷田新町歩道橋"))
+        assertEquals("やなかの路地を抜けると、ふくじゅいんです。", spoken("谷中の路地を抜けると、福寿院です。"))
+    }
+
+    @Test
+    fun `a name right after a kanji is left as it is`() {
+        assertEquals("大谷中学校", spoken("大谷中学校"))
+        assertEquals("北大谷田", spoken("北大谷田"))
+        assertEquals("「おおやた」", spoken("「大谷田」"))
+    }
+
+    @Test
+    fun `the longest name comes first, and nothing inside it is matched again`() {
+        val r = Readings(mapOf("大谷田" to Readings.Entry("おおやた", "town"), "大谷田新町" to Readings.Entry("おおやたしんまち", "spot"), "谷田" to Readings.Entry("やた", "town")))
+        assertEquals("おおやたしんまち歩道橋", r.apply("大谷田新町歩道橋").text)
+        assertEquals(listOf(Readings.Replaced("大谷田新町", "おおやたしんまち", "spot")), r.apply("大谷田新町歩道橋").replaced)
+    }
+
+    @Test
+    fun `what was put in is told, and a name of one character is never matched`() {
+        val applied = readings.apply("東の大谷田から谷中へ")
+        assertEquals("東のおおやたからやなかへ", applied.text)
+        assertEquals(listOf(Readings.Replaced("大谷田", "おおやた", "town"), Readings.Replaced("谷中", "やなか", "town")), applied.replaced)
+        assertEquals(Readings.Applied("大谷田", emptyList()), Readings.NONE.apply("大谷田"))
+    }
+}

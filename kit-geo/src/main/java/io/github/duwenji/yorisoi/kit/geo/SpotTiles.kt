@@ -65,6 +65,7 @@ class SpotTiles(
         val found = NearbyCollector()
         for (tile in got.mapNotNull { it.tile }) {
             tile.spots.filter { it.distanceM(here) <= OverpassClient.SPOT_RADIUS_M }.forEach(found::spot)
+            found.places(tile.places)
             tile.shops.filter { OverpassClient.shopKindOf(it.tags) in shops && it.distanceM(here) <= OverpassClient.SHOP_RADIUS_M }.forEach(found::spot)
             tile.facilities
                 .filter { it.kind in facilities }
@@ -209,6 +210,8 @@ class SpotTiles(
         val events: List<LocalEvent> = emptyList(),
         /** The last day the events layer's events were chosen for; null for the other layers. */
         val eventsUntil: LocalDate? = null,
+        /** The base layer's towns' readings (API-SPOT-TILES「町名の読み」): name to hiragana. */
+        val places: Map<String, String> = emptyMap(),
     )
 
     /** The tile, or null when it isn't one this version reads (API-SPOT-TILES AP-8). */
@@ -258,8 +261,18 @@ class SpotTiles(
                 o.optJSONArray("spots")?.objects().orEmpty().mapNotNull(::poiOf),
                 o.optJSONArray("shops")?.objects().orEmpty().mapNotNull(::poiOf),
                 facilities, signals,
+                places = places(o.optJSONArray("places")),
             )
         }
+
+        /** `places`, leaving out an entry this version can't read (no name, or a reading not in hiragana). */
+        private fun places(a: JSONArray?): Map<String, String> = a?.objects().orEmpty().mapNotNull { p ->
+            val name = p.optString("name")
+            val reading = p.optString("reading")
+            if (name.length >= 2 && HIRAGANA.matches(reading)) name to reading else null
+        }.toMap()
+
+        private val HIRAGANA = Regex("[ぁ-ゖー]+")
 
         private fun poiOf(e: JSONObject): Poi? {
             val tagsJson = e.getJSONObject("tags")
