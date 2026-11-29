@@ -39,6 +39,8 @@ dependencies {
     implementation(project(":core-text"))
     api(project(":kit-voice"))
     api(project(":core-format"))
+    // The time of day follows the Sun's times at the place (REQ-ENVIRONMENT F-2).
+    api(project(":kit-calendar"))
     // With no mood, the yorisoi green.
     implementation(project(":kit-ui"))
 
