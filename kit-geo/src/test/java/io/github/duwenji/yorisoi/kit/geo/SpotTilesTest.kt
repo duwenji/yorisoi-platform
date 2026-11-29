@@ -59,7 +59,7 @@ class SpotTilesTest {
         val mine = hash == here
         return if (layer == "base") {
             val spots = if (!mine) "" else listOf(
-                """{"id":"node/1","lat":35.003,"lon":139.0,"tags":{"name":"近くの史跡","historic":"yes"}}""",
+                """{"id":"node/1","lat":35.003,"lon":139.0,"tags":{"name":"近くの史跡","historic":"yes","name:ja-Hira":"ちかくのしせき"}}""",
                 // About 1.1km north: too far.
                 """{"id":"node/2","lat":35.010,"lon":139.0,"tags":{"name":"遠くの寺","amenity":"place_of_worship","religion":"buddhist"}}""",
                 // A park whose centre is 1.2km away, its edge 700m away: found, as Overpass finds it.
@@ -74,7 +74,8 @@ class SpotTilesTest {
                 """{"id":"node/14","kind":"SOMETHING_NEW","lat":35.001,"lon":139.0}""",
             ).joinToString(",")
             val signals = if (mine) "35.001,139.0,35.02,139.0" else ""
-            """{$head,"spots":[$spots],"facilities":[$facilities],"signals":[$signals]}"""
+            val places = if (mine) ""","places":[{"name":"大谷田","reading":"おおやた"}]""" else ""
+            """{$head,"spots":[$spots],"facilities":[$facilities],"signals":[$signals]$places}"""
         } else {
             val shops = if (!mine) "" else listOf(
                 """{"id":"node/20","lat":35.002,"lon":139.0,"tags":{"name":"喫茶","amenity":"cafe"}}""",
@@ -112,6 +113,17 @@ class SpotTilesTest {
         assertTrue(spots.trafficSignals.value.isEmpty())
         // The base layer only, of each tile around.
         assertTrue(tileRequests.all { it.startsWith("/v1/base/") })
+    }
+
+    @Test
+    fun `the names around are given with their readings, the spots' and the towns'`() = runBlocking {
+        val spots = repository()
+        assertTrue(spots.readings.value.isEmpty())
+        spots.search(35.0, 139.0)
+        assertEquals(
+            mapOf("大谷田" to NameReading("おおやた", fromSpot = false), "近くの史跡" to NameReading("ちかくのしせき", fromSpot = true)),
+            spots.readings.value,
+        )
     }
 
     @Test
