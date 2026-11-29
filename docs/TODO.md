@@ -37,6 +37,7 @@
 - [ ] 技術チュートリアルの追従
 - [ ] 本番の配信を作る時期を決める（API-SPOT-TILES 未決事項 No.2）
 - [ ] スポットの Wikidata の情報（[REQ-WIKIDATA](requirements/REQ-WIKIDATA.md)）: バッチ（X-1）、kit-geo（X-2）、両アプリ（X-3・X-4）、技術チュートリアル（X-5）、実機の確認（X-6）
+- [ ] 地名の読み（[ADR-PLACE-READINGS](decisions/ADR-PLACE-READINGS.md)、承認済み）: 契約（X-1）、バッチ（X-2）、kit-geo・kit-voice（X-3）、両アプリ（X-4・X-5）、エミュレータの確認と正本への移し（X-6）、実機の確認（X-7）
 - [ ] 地域の催し（[REQ-LOCAL-EVENTS](requirements/REQ-LOCAL-EVENTS.md)）: 実機の確認（AC-11）。エミュレータでは、催しの日付を今日に移した仮の配信で、両アプリの雑談・SanpoGuide の予告・記録を確かめた。両アプリ 1.14.0 を内部テストに出している（話し方の決まりの最後の直しはプロンプト SanpoGuide 4.9.2・CycleGuide 0.7.2 で、次の版から）。バッチは開発用で毎週動いている
 
 ## その場の素材（スタジオ・一言）
