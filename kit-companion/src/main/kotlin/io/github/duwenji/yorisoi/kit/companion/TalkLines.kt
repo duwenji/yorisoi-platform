@@ -1,0 +1,128 @@
+package io.github.duwenji.yorisoi.kit.companion
+
+/**
+ * The AI's replies that hold lines to say later (platform REQ-NEARBY-TALK D-22・F-36・D-23・F-38, ADR-TALK-QUALITY
+ * S-2・S-4): a bundle of chats, each topic in parts on lines after 「1-1：」「1-2：」; chats made several at a time,
+ * each after its number (「1：」); and a spot's narration followed by lines after 「続き：」. The marks are only where to
+ * cut; they aren't read out. Both apps read their replies here.
+ *
+ * @param usable whether a line may be said (the app's output check, AI-ROLES H-6 ③); a line that may not is dropped
+ */
+class TalkLines(private val usable: (String) -> Boolean = { true }) {
+    /** A spot's narration, and the lines to say after it. */
+    data class Guide(val text: String, val more: List<String>)
+
+    /** One topic of a bundle: its parts, said one after another with a short gap (S-3). */
+    data class Topic(val parts: List<String>)
+
+    /**
+     * The topics in [reply], at most [count] (S-2・S-7). A topic whose first part is missing or can't be said is
+     * dropped; a later part that can't be said is skipped. A reply without 「n-m：」 is read as chats (「1：」, one
+     * part each), and one without any marks as one topic (the AI didn't keep to the form: REQ-NEARBY-TALK F-40).
+     */
+    fun bundle(reply: String, count: Int): List<Topic> {
+        val topics = linkedMapOf<Int, MutableMap<Int, StringBuilder>>()
+        var current: StringBuilder? = null
+        for (line in reply.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+            val mark = PART.find(line)
+            if (mark != null) {
+                val (t, p) = mark.destructured
+                current = StringBuilder(line.substring(mark.range.last + 1).trim())
+                topics.getOrPut(digits(t)) { sortedMapOf() }[digits(p)] = current
+            } else {
+                current?.append(line)
+            }
+        }
+        if (topics.isEmpty()) return chats(reply, count).map { Topic(listOf(it)) }
+        return topics.values.mapNotNull { parts ->
+            val first = parts[1]?.toString()?.trim().orEmpty()
+            if (first.isEmpty() || !usable(first)) return@mapNotNull null
+            Topic(parts.values.map { it.toString().trim() }.filter { it.isNotEmpty() && usable(it) })
+        }.take(count)
+    }
+
+    /**
+     * The chats in [reply], at most [count]: each numbered line, with the unnumbered lines after it.
+     * A reply without numbers is one chat a line when it has as many lines as [count], else one chat (the AI didn't
+     * keep to the form: platform REQ-NEARBY-TALK AC-23).
+     */
+    fun chats(reply: String, count: Int): List<String> {
+        val parts = mutableListOf<StringBuilder>()
+        for (line in reply.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+            if (NUMBER.containsMatchIn(line)) {
+                parts += StringBuilder(NUMBER.replace(line, ""))
+            } else {
+                parts.lastOrNull()?.append(line)
+            }
+        }
+        if (parts.isEmpty()) {
+            // No numbers, but as many lines as chats asked for: the AI wrote one a line (one at a time is the fallback).
+            val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            if (count > 1 && lines.size == count) return lines.filter(usable)
+            return listOfNotNull(reply.trim().takeIf { it.isNotEmpty() })
+        }
+        return parts.map { it.toString().trim() }.filter { it.isNotEmpty() && usable(it) }.take(count)
+    }
+
+    /** [reply] cut at its first 「続き」: the narration before it, and each 「続き」 after, at most [MAX_MORE]. */
+    fun guide(reply: String): Guide {
+        val lines = reply.trim().lines()
+        val first = lines.indexOfFirst { isMore(it) }
+        if (first < 0) return unmarked(reply)
+        val more = mutableListOf<StringBuilder>()
+        for (line in lines.drop(first).map { it.trim() }.filter { it.isNotEmpty() }) {
+            if (isMore(line)) more += StringBuilder(MORE.replace(line, "")) else more.lastOrNull()?.append(line)
+        }
+        return Guide(
+            unnumbered(lines.take(first).joinToString("\n")),
+            more.map { unnumbered(it.toString()) }.filter { it.isNotEmpty() && usable(it) }.take(MAX_MORE),
+        )
+    }
+
+    /**
+     * A narration whose more came without 「続き：」: its paragraphs from the first after the opening one
+     * that starts as a more used to be asked to (「そういえば」), else all of it as the narration.
+     */
+    private fun unmarked(reply: String): Guide {
+        val paragraphs = reply.trim().split(PARAGRAPH).map { it.trim() }.filter { it.isNotEmpty() }
+        val at = paragraphs.indexOfFirst { p -> MORE_OPENINGS.any { p.startsWith(it) } }
+        if (at <= 0) return Guide(unnumbered(reply), emptyList())
+        return Guide(
+            unnumbered(paragraphs.take(at).joinToString("\n\n")),
+            paragraphs.drop(at).map { unnumbered(it.replace("\n", "")) }.filter { it.isNotEmpty() && usable(it) }.take(MAX_MORE),
+        )
+    }
+
+    /**
+     * [text] without the numbers the AI copied from the chats' form onto a narration's lines (「1：」「1: 」,
+     * seen in English on 2026-11-27), and without a line that was only a number: marks, not words to read.
+     */
+    private fun unnumbered(text: String): String = text.lines()
+        .mapNotNull { line -> if (MARK.containsMatchIn(line)) MARK.replace(line, "").takeIf { it.isNotBlank() } else line }
+        .joinToString("\n").replace(BLANKS, "\n\n").trim()
+
+    private fun isMore(line: String): Boolean {
+        val t = line.trim()
+        return t.startsWith("続き") || t.startsWith("【続き") || t.startsWith("[続き") || t.startsWith("（続き") || t.startsWith("(続き")
+    }
+
+    companion object {
+        /** The most lines after a narration (ADR-TALK-QUALITY S-4: one to three). */
+        const val MAX_MORE = 3
+
+        /** 「1-2：」: a topic's number and its part's (S-2), in half- or full-width, with the marks AIs write. */
+        private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*[：:．.、)）]")
+        private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、)）][ 　]*")
+        private val MORE = Regex("^[ 　]*[【\\[（(]?続き[】\\]）)]?[ 　]*[：:]?[ 　]*")
+
+        /** [NUMBER], but not a number that goes on (「1.5km」「10:30」 opening a narration's line). */
+        private val MARK = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、)）](?![0-9０-９])[ 　]*")
+        private val BLANKS = Regex("\n{3,}")
+        private val PARAGRAPH = Regex("\n[ 　]*\n")
+
+        /** How a narration's afterword used to open, in each language the AI may answer in (platform REQ-LANGUAGES F-10). */
+        private val MORE_OPENINGS = listOf("そういえば", "By the way", "by the way", "说起来", "對了", "对了", "그러고 보니", "그런데")
+
+        private fun digits(text: String): Int = text.map { if (it in '０'..'９') '0' + (it - '０') else it }.joinToString("").toInt()
+    }
+}

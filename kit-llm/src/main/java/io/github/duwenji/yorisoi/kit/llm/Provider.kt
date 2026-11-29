@@ -37,11 +37,28 @@ enum class Provider(
  * platform AGENT A-16): the speaker's narration and talk, and the hint maker's hints. The preparer's
  * turns go by [AiGateway.preparer].
  */
-enum class Purpose(val kind: String) { GUIDE("guide"), CHAT("chat"), HINTS("hints") }
+enum class Purpose(val kind: String) {
+    GUIDE("guide"),
+    CHAT("chat"),
+    HINTS("hints"),
+
+    /** The reviewer's look at a narration before it is said (platform ADR-TALK-QUALITY C-1・C-9). */
+    REVIEW("review"),
+}
+
+/**
+ * What the AI wrote, and the number the operator's relay gives a narration (`reviewId`): its reviews and rewrites
+ * carry it and go uncounted (platform ADR-TALK-QUALITY C-10). Null on the user's own key.
+ */
+data class Generated(val text: String, val reviewId: String? = null)
 
 /** A text-generation backend. */
 interface LlmClient {
     suspend fun generate(system: String, user: String, purpose: Purpose = Purpose.CHAT): String
+
+    /** [generate], as a review or rewrite of the narration [reviewOf] when given. */
+    suspend fun generateFor(system: String, user: String, purpose: Purpose, reviewOf: String? = null): Generated =
+        Generated(generate(system, user, purpose))
 }
 
 /** A failure with a message that can be shown to the user as-is. */

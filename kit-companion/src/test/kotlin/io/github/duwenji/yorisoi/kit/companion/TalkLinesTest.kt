@@ -1,0 +1,58 @@
+package io.github.duwenji.yorisoi.kit.companion
+
+import io.github.duwenji.yorisoi.kit.companion.TalkLines.Topic
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class TalkLinesTest {
+    private val lines = TalkLines { !it.contains("http") }
+
+    /** platform ADR-TALK-QUALITY S-2・S-7. */
+    @Test
+    fun `reads a bundle as topics in parts`() {
+        val reply = """
+            1-1：秋も深まってきましたね。
+            1-2：朝晩はずいぶん冷えます。
+            1-3：温かいものが恋しくなりますね。
+            2-1：この道は川沿いに続きます。
+            2-2：水の音が聞こえてきそうです。
+            ２－１：（重複は後のほうを使う）
+            3-1：そろそろ半分ほど来ましたね。
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                Topic(listOf("秋も深まってきましたね。", "朝晩はずいぶん冷えます。", "温かいものが恋しくなりますね。")),
+                Topic(listOf("（重複は後のほうを使う）", "水の音が聞こえてきそうです。")),
+                Topic(listOf("そろそろ半分ほど来ましたね。")),
+            ),
+            lines.bundle(reply, 3),
+        )
+    }
+
+    @Test
+    fun `drops a topic without a first part that can be said, and skips a part that can't`() {
+        val reply = "1-1：http://example.com を見て\n1-2：続き\n2-1：川の話です。\n2-2：http://x\n2-3：おしまい。"
+        assertEquals(listOf(Topic(listOf("川の話です。", "おしまい。"))), lines.bundle(reply, 3))
+        assertEquals(emptyList<Topic>(), lines.bundle("2-2：途中だけ", 3))
+    }
+
+    @Test
+    fun `reads chats or one reply as topics of one part when the AI didn't keep to the form`() {
+        assertEquals(listOf(Topic(listOf("一つ目")), Topic(listOf("二つ目"))), lines.bundle("1：一つ目\n2：二つ目", 3))
+        assertEquals(listOf(Topic(listOf("印のない話です。"))), lines.bundle("印のない話です。", 3))
+    }
+
+    @Test
+    fun `a narration keeps up to three lines after it (S-4)`() {
+        val g = lines.guide("法立寺です。\n続き：一つ目。\n続き：二つ目。\n続き：三つ目。\n続き：四つ目。")
+        assertEquals("法立寺です。", g.text)
+        assertEquals(listOf("一つ目。", "二つ目。", "三つ目。"), g.more)
+    }
+
+    @Test
+    fun `chats and narrations read as before`() {
+        assertEquals(listOf("A", "B"), lines.chats("1：A\n2：B", 3))
+        assertEquals(listOf("A", "B", "C"), lines.chats("A\nB\nC", 3))
+        assertEquals(TalkLines.Guide("1.5kmほど歩きました。", emptyList()), lines.guide("1.5kmほど歩きました。"))
+    }
+}

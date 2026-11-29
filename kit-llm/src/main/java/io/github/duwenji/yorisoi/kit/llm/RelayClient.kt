@@ -103,14 +103,21 @@ class RelayClient(
     /** Today's calls as the relay last reported them; null until it has. */
     val quota: StateFlow<RelayQuota?> = _quota.asStateFlow()
 
-    override suspend fun generate(system: String, user: String, purpose: Purpose): String = withContext(Dispatchers.IO) {
+    private val _reviewMaxRounds = MutableStateFlow<Int?>(null)
+    /** The most rewrites after a review, as the relay last told it (platform ADR-TALK-QUALITY C-12); null until it has. */
+    val reviewMaxRounds: StateFlow<Int?> = _reviewMaxRounds.asStateFlow()
+
+    override suspend fun generate(system: String, user: String, purpose: Purpose): String = generateFor(system, user, purpose).text
+
+    override suspend fun generateFor(system: String, user: String, purpose: Purpose, reviewOf: String?): Generated = withContext(Dispatchers.IO) {
         val body = JSONObject()
             .put("kind", purpose.kind)
             .put("system", system)
             .put("user", user)
+        if (reviewOf != null) body.put("reviewOf", reviewOf)
         val out = authorized { token -> call("POST", "/v1/generate", body, token) }
         out.optJSONObject("quota")?.let { onQuota(parseQuota(it)) }
-        out.optString("text").trim()
+        Generated(out.optString("text").trim(), out.optString("reviewId").ifEmpty { null })
     }
 
     /**
@@ -146,7 +153,9 @@ class RelayClient(
 
     /** Asks for today's calls without using one; also serves as the connection test. */
     suspend fun refreshQuota(): RelayQuota = withContext(Dispatchers.IO) {
-        val q = parseQuota(authorized { token -> call("GET", "/v1/quota", null, token) })
+        val out = authorized { token -> call("GET", "/v1/quota", null, token) }
+        onReview(out)
+        val q = parseQuota(out)
         onQuota(q)
         _quota.value ?: q
     }
@@ -234,11 +243,20 @@ class RelayClient(
         val token = out.getString("token")
         store.saveSession(token, Instant.parse(out.getString("expiresAt")))
         out.optJSONObject("quota")?.let { _quota.value = parseQuota(it) }
+        onReview(out)
         // A new session starts free; a held purchase is sent at once (R-18).
         planSentAt = null
         restorePlan(token)
         return token
     }
+
+    /** The relay's `review.maxRounds` in a session's or the quota's answer (C-12). */
+    private fun onReview(out: JSONObject) {
+        out.optJSONObject("review")?.takeIf { it.has("maxRounds") }?.let { _reviewMaxRounds.value = it.getInt("maxRounds") }
+    }
+
+    /** Asks the relay for the most rewrites after a review, for a walk or ride about to start (C-12). */
+    suspend fun refreshReview(): Int? = runCatching { refreshQuota() }.let { _reviewMaxRounds.value }
 
     private fun call(method: String, path: String, body: JSONObject?, token: String?): JSONObject {
         val request = Request.Builder()

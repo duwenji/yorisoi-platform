@@ -1,0 +1,76 @@
+package io.github.duwenji.yorisoi.kit.llm
+
+/**
+ * The machine's look at a narration before it is said (platform ADR-TALK-QUALITY C-7): a sentence that names a
+ * year (西暦 or 元号) or a sect (〜宗) that the request didn't give is taken out, without waiting for the reviewer.
+ * The made-up facts seen most (a temple's sect and founding year) are stopped surely and at once this way, and the
+ * narration stays when the reviewer can't be reached in time.
+ *
+ * Only these two are checked: a year or a sect is a fact however it is worded, and either is in the request or not.
+ */
+object GroundingCheck {
+    /** A sentence: up to and with its end mark, or a line. */
+    private val SENTENCE = Regex("[^。！？!?\n]+[。！？!?]?")
+
+    /** A line's mark (「1-1：」「1：」「続き：」), which is not part of its first sentence. */
+    private val LINE_MARK = Regex("^[ 　]*(?:[0-9０-９]{1,2}[ 　]*[-－ー―‐][ 　]*[0-9０-９]{1,2}|[0-9０-９]{1,2}|続き)[ 　]*[：:][ 　]*")
+
+    /** 1610年, １６１０年, 1600年代. */
+    private val WESTERN_YEAR = Regex("([0-9０-９]{3,4})[ 　]*年")
+
+    /** 元和二年, 天保5年, 慶長年間: an era name and what follows it. */
+    private val ERA_YEAR = Regex("(${ERAS.joinToString("|")})(?:[ 　]*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3}|元)[ 　]*年|年間)")
+
+    /** 曹洞宗, 浄土真宗, 日蓮宗: a sect named as a word of two to four characters before 宗. */
+    private val SECT = Regex("([\\p{IsHan}]{1,4})宗(?![教務派])")
+
+    /** Words before 宗 that aren't sects: 改宗, 宗教 and the like are left. */
+    private val NOT_SECTS = setOf("改", "開", "祖", "正", "大", "諸", "各", "同", "他", "其", "一")
+
+    /** The sentences of [text] that name a year or a sect [given] doesn't, in the order they come. */
+    fun ungrounded(text: String, given: String): List<String> {
+        val known = normalize(given)
+        val unmarked = text.lines().joinToString("\n") { LINE_MARK.replace(it, "") }
+        return SENTENCE.findAll(unmarked).map { it.value.trim() }.filter { it.isNotEmpty() }.filter { sentence ->
+            val years = WESTERN_YEAR.findAll(sentence).map { normalize(it.groupValues[1]) }.toList()
+            val eras = ERA_YEAR.findAll(sentence).map { it.groupValues[1] }.toList()
+            val sects = SECT.findAll(sentence).map { it.groupValues[1] }.filter { it !in NOT_SECTS && it.last().toString() !in NOT_SECTS }
+                .map { "${it}宗" }.toList()
+            years.any { it !in known } || eras.any { it !in known } || sects.any { s -> SECT_CORES.none { s.endsWith(it) && it in known } && s !in known }
+        }.toList()
+    }
+
+    /** [text] without the [ungrounded] sentences; the lines and their marks (「続き：」「1-1：」) stay. */
+    fun withoutUngrounded(text: String, given: String): Pair<String, List<String>> {
+        val drop = ungrounded(text, given)
+        return remove(text, drop) to drop
+    }
+
+    /** [text] without each of [sentences] where it is found, with the spaces it leaves tidied. */
+    fun remove(text: String, sentences: List<String>): String {
+        var out = text
+        for (s in sentences) {
+            val t = s.trim()
+            if (t.isEmpty()) continue
+            out = out.replace(t, "")
+        }
+        return out.lines().joinToString("\n") { it.replace(Regex("[ 　]{2,}"), " ").trimEnd() }
+            .replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+
+    /** Full-width digits as ASCII, so 「１６１０年」 in the request is 「1610年」 in the reply. */
+    private fun normalize(text: String): String = buildString(text.length) {
+        for (c in text) append(if (c in '０'..'９') '0' + (c - '０') else c)
+    }
+
+    /** A sect the request names in a longer or shorter form (浄土真宗 / 真宗) counts as given. */
+    private val SECT_CORES = listOf("真宗", "浄土宗", "禅宗", "律宗")
+}
+
+/** Era names a narration may give a year in (Edo and after, where most spots' years fall, and a few earlier). */
+private val ERAS = listOf(
+    "令和", "平成", "昭和", "大正", "明治", "慶応", "元治", "文久", "万延", "安政", "嘉永", "弘化", "天保", "文政", "文化",
+    "享和", "寛政", "天明", "安永", "明和", "宝暦", "寛延", "延享", "寛保", "元文", "享保", "正徳", "宝永", "元禄", "貞享",
+    "天和", "延宝", "寛文", "万治", "明暦", "承応", "慶安", "正保", "寛永", "元和", "慶長", "文禄", "天正", "元亀", "永禄",
+    "弘治", "天文", "享禄", "大永", "永正", "文亀", "明応", "延徳", "長享", "文明", "応仁", "応永", "永享", "嘉吉", "宝徳",
+)
