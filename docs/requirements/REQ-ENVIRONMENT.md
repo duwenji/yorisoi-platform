@@ -108,7 +108,7 @@ AI に渡している環境の情報は、日時・季節・時間帯と、天�
 | ID | 要件 |
 |---|---|
 | F-14 | CycleGuide に日の入りの出来事を足す。日の入りの 30〜5 分前に、走行ごとに 1 回（SanpoGuide と同じ条件）。出来事の指示では、暗くなる前のライトの点灯をさりげなく添えてよいとする（D-9） |
-| F-15 | 組み込みのチャンネルとチャンネルの形式では、今の日の入りの出来事（`sunset`）と同じ扱いにする。CycleGuide がこの出来事に対応したことを、チャンネルの対応の範囲（API-CHANNEL-PACKAGE の `features`）に入れる |
+| F-15 | 組み込みのチャンネルとチャンネルの形式では、今の日の入りの出来事（`sunset`）と同じ扱いにする。`channel.json` に項目がなく、`events/` にも置けない止められない出来事（API-CHANNEL-PACKAGE F-4）なので、`requires.features` には値を足さない |
 
 ### 記録（両アプリ）
 | ID | 要件 |
@@ -171,7 +171,7 @@ AI に渡している環境の情報は、日時・季節・時間帯と、天�
 | X-2 | 天気の項目・予報の要約・風（F-4〜F-7、AC-3・AC-4）と `Environment`（F-8）。版を公開する | platform kit-geo |
 | X-3 | SanpoGuide: 渡し方・キャッシュの鍵・準備役・記録（F-9〜F-13・F-16・F-17）。プロンプトの版を公開する | yorisoi-sanpoguide |
 | X-4 | CycleGuide: 同じと、日の入りの出来事（F-14・F-15） | yorisoi-cycleguide |
-| X-5 | validator を両パックの新しい版に替えて配備し、`features` を足す（F-15） | yorisoi-console、platform core-format |
+| X-5 | validator を両パックの新しい版に替えて配備する | yorisoi-console |
 | X-6 | エミュレータで確かめ（AC-8）、両アプリの版を内部テストに出す | 両アプリ |
 | X-7 | 実機での確認（AC-9） | 両アプリ |
 
@@ -181,5 +181,5 @@ AI に渡している環境の情報は、日時・季節・時間帯と、天�
 - [REQ-NEARBY-TALK](REQ-NEARBY-TALK.md)（話しかけ・雑談・スポットの解説のキャッシュ D-6）
 - [REQ-KOYOMI](REQ-KOYOMI.md)（kit-calendar・暦の計算）
 - [REQ-LANGUAGES](REQ-LANGUAGES.md)（D-5 固定の指示の言語）
-- [API-CHANNEL-PACKAGE](../contracts/API-CHANNEL-PACKAGE.md)（出来事・`features`）
+- [API-CHANNEL-PACKAGE](../contracts/API-CHANNEL-PACKAGE.md)（止められない出来事 F-4）
 - [AGENT](../overview/agent.md)（準備役の入力）
