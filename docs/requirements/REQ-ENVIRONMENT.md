@@ -7,7 +7,7 @@
 | ドキュメント種別 | 要件定義書 |
 | 対象システム/機能 | 散歩・走行の環境の情報（日の出・日の入り・薄明、時間帯、天気の予報の要約、今日の最高・最低気温と体感温度、風）を取って、両アプリの AI に同じ形で渡す。platform（kit-calendar・kit-geo・kit-mood）、yorisoi-sanpoguide、yorisoi-cycleguide、yorisoi-console（validator の審査の見本） |
 | 承認者 | 開発者（duwenji） |
-| ステータス | 提案中 |
+| ステータス | 承認済（2026-11-29） |
 
 ## 目的・背景
 
