@@ -42,13 +42,13 @@ enum class Purpose(val kind: String) {
     CHAT("chat"),
     HINTS("hints"),
 
-    /** The reviewer's look at a narration before it is said (platform ADR-TALK-QUALITY C-1・C-9). */
+    /** The reviewer's look at a narration before it is said (platform TALK-QUALITY C-1・C-9). */
     REVIEW("review"),
 }
 
 /**
  * What the AI wrote, and the number the operator's relay gives a narration (`reviewId`): its reviews and rewrites
- * carry it and go uncounted (platform ADR-TALK-QUALITY C-10). Null on the user's own key.
+ * carry it and go uncounted (platform TALK-QUALITY C-10). Null on the user's own key.
  */
 data class Generated(val text: String, val reviewId: String? = null)
 

@@ -6,11 +6,11 @@ import org.json.JSONException
 import org.json.JSONObject
 import kotlin.coroutines.cancellation.CancellationException
 
-/** A sentence the reviewer found (platform ADR-TALK-QUALITY C-2): `fact` or `env`, and why. */
+/** A sentence the reviewer found (platform TALK-QUALITY C-2): `fact` or `env`, and why. */
 data class Issue(val text: String, val kind: String, val why: String)
 
 /**
- * A narration made and looked at before it is said (ADR-TALK-QUALITY C-1〜C-4・C-7).
+ * A narration made and looked at before it is said (TALK-QUALITY C-1〜C-4・C-7).
  *
  * @param text what may be said: the last draft without the sentences still found, or the first one's when that had fewer
  * @param rewrites how many times the narration was rewritten
@@ -35,7 +35,7 @@ fun interface Narrator {
 }
 
 /**
- * The maker and the reviewer (ADR-TALK-QUALITY 第 2 部): the maker writes, the machine takes out sentences with
+ * The maker and the reviewer (TALK-QUALITY 第 2 部): the maker writes, the machine takes out sentences with
  * years and sects the request didn't give (C-7), the reviewer lists the sentences that assert what wasn't given or
  * go against the situation (C-2), and the maker rewrites only those (C-3), until the reviewer finds nothing or
  * [maxRounds] rewrites are done (C-4・C-12). A bundle of chats is reviewed and rewritten whole (S-7).

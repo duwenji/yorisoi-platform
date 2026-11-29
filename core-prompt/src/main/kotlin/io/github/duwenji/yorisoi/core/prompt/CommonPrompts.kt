@@ -1,7 +1,7 @@
 package io.github.duwenji.yorisoi.core.prompt
 
 /**
- * The prompt frame both apps share (platform ADR-TALK-QUALITY P-6・P-10): the spot talk's and the companion's
+ * The prompt frame both apps share (platform TALK-QUALITY P-6・P-10): the spot talk's and the companion's
  * system prompts, their parts, the reviewer's prompts (C-2・C-3) and how a bundle of chats is asked for (S-2).
  * They are resources of this library under `yorisoi/prompts/common/`, named `common/...` in a prompt file
  * (`{{> common/speech}}`), so an app's pack includes them by name and the channel management system renders

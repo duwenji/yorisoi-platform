@@ -114,7 +114,7 @@ class AiGateway(
     }
 
     /**
-     * The most rewrites after a review (platform ADR-TALK-QUALITY C-12): [reviewRoundsOverride] when the developer
+     * The most rewrites after a review (platform TALK-QUALITY C-12): [reviewRoundsOverride] when the developer
      * set one, the relay's on the operator's AI, else [DEFAULT_REVIEW_ROUNDS].
      */
     fun reviewMaxRounds(): Int = reviewRoundsOverride

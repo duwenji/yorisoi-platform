@@ -7,7 +7,7 @@ import org.junit.Test
 class TalkLinesTest {
     private val lines = TalkLines { !it.contains("http") }
 
-    /** platform ADR-TALK-QUALITY S-2・S-7. */
+    /** platform TALK-QUALITY S-2・S-7. */
     @Test
     fun `reads a bundle as topics in parts`() {
         val reply = """

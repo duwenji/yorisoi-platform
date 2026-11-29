@@ -1,5 +1,5 @@
 {{!
-  スポットの解説のシステムプロンプト。両アプリの共通の枠（ADR-TALK-QUALITY P-6・P-10）。
+  スポットの解説のシステムプロンプト。両アプリの共通の枠（TALK-QUALITY P-6・P-10）。
   使う場面: スポット・見どころに近づいたとき／一覧で選んだとき／前方に入って先に作るとき
   チャンネルのスロット: persona（guide/persona）、focus（guide/focus）
   アプリの値（P-7。CommonPrompts.Frame が作る）: listening、companion_role、place_word、guide_length、max_chars、cycle

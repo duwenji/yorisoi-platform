@@ -1,5 +1,5 @@
 {{!
-  共通部品: 話し方（ADR-TALK-QUALITY P-5・P-7・P-8 ②・P-9）。guide_system と companion_system から読み込む。
+  共通部品: 話し方（TALK-QUALITY P-5・P-7・P-8 ②・P-9）。guide_system と companion_system から読み込む。
   変数: listening（聞き方の 1 文）、companion_role（語り手の立ち位置）、cycle（自転車のとき true。注意喚起を付ける）
 }}
 - 利用者は{{listening}}。耳で一度聞いて分かる、自然な話し言葉にする

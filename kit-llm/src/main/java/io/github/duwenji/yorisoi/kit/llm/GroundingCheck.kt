@@ -1,7 +1,7 @@
 package io.github.duwenji.yorisoi.kit.llm
 
 /**
- * The machine's look at a narration before it is said (platform ADR-TALK-QUALITY C-7): a sentence that names a
+ * The machine's look at a narration before it is said (platform TALK-QUALITY C-7): a sentence that names a
  * year (西暦 or 元号) or a sect (〜宗) that the request didn't give is taken out, without waiting for the reviewer.
  * The made-up facts seen most (a temple's sect and founding year) are stopped surely and at once this way, and the
  * narration stays when the reviewer can't be reached in time.

@@ -104,7 +104,7 @@ class RelayClient(
     val quota: StateFlow<RelayQuota?> = _quota.asStateFlow()
 
     private val _reviewMaxRounds = MutableStateFlow<Int?>(null)
-    /** The most rewrites after a review, as the relay last told it (platform ADR-TALK-QUALITY C-12); null until it has. */
+    /** The most rewrites after a review, as the relay last told it (platform TALK-QUALITY C-12); null until it has. */
     val reviewMaxRounds: StateFlow<Int?> = _reviewMaxRounds.asStateFlow()
 
     override suspend fun generate(system: String, user: String, purpose: Purpose): String = generateFor(system, user, purpose).text

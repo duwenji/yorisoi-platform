@@ -53,7 +53,7 @@ class RelayClientTest {
     private fun session(token: String = "t1") = ok("""{"token":"$token","expiresAt":"2026-10-21T03:00:00Z","quota":$quotaJson}""")
     private fun generated(text: String = "こんにちは") = ok("""{"text":"$text","quota":$quotaJson,"usage":{"inputTokens":10,"outputTokens":5}}""")
 
-    /** platform ADR-TALK-QUALITY C-10・C-12. */
+    /** platform TALK-QUALITY C-10・C-12. */
     @Test
     fun `hears the most rewrites, and passes a narration's number to its reviews`() = runBlocking {
         server.enqueue(challenge())
