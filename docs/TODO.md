@@ -101,11 +101,10 @@
 
 ## 環境の情報
 
-日の出・日の入り・薄明、太陽で決める時間帯、予報の要約、最高・最低気温と体感温度、風を取り、両アプリの AI に同じ見出しで渡す（[REQ-ENVIRONMENT](requirements/REQ-ENVIRONMENT.md)、承認済）。X-1〜X-4 は済んだ（kit 2.68.0、SanpoGuide prompts 4.20.0、CycleGuide prompts 0.16.0）。残り:
-- X-5: validator を両パックの新しい版に替えて配備する（console）
+日の出・日の入り・薄明、太陽で決める時間帯、予報の要約、最高・最低気温と体感温度、風を取り、両アプリの AI に同じ見出しで渡す（[REQ-ENVIRONMENT](requirements/REQ-ENVIRONMENT.md)、承認済）。X-1〜X-5 は済んだ（kit 2.68.0、SanpoGuide prompts 4.20.0、CycleGuide prompts 0.16.0、validator は開発用に配備済み）。残り:
 - X-6: 両アプリのエミュレータで確かめ（AC-8）、版を内部テストに出す
 - X-7: 実機で夕方から夜にかけて確かめる（AC-9）
-- 画面の配色・絵・背景音の時間帯（kit-mood `MoodSource`）は時計の時刻のまま。太陽に合わせるかは未定
+- 画面の配色・絵・背景音の時間帯（kit-mood `MoodSource`）も太陽の時刻で決める（2.69.0）。季節の歌の時間帯はアプリで合わせる
 - 月・警報・新しい話題は U-1〜U-4
 
 ## 共通の検討事項
