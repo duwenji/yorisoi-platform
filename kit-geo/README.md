@@ -124,6 +124,14 @@ val spots = SpotRepository(
 - `SpotPhotos`: 写真のファイルは OSM のタグ → Wikidata の画像の順に探す。タイルのスポットでは Wikidata に問い合わせない。Overpass から取ったスポットだけ、今までどおり項目の画像（P18）を問い合わせる
 - スポットを後のために残すアプリは、`SpotFacts.KEYS` のタグと `SpotWikidata.toJson()` を残し、`SpotWikidata.fromJson` で読み戻す
 
+## 地名の読み（`NearbyResult.readings`）
+
+読み上げで地名を土地の読みで読ませるための表です（[地名の読み](../docs/overview/place-readings.md)）。
+
+- `SpotTiles` は `base` のタイルの `places`（町名と読み）を読み、`NearbyResult.places` にまとめる。タイルをまたいで同じ町名に読みが 2 つあれば除く
+- `NearbyResult.readings()`: 周りのスポットの読み（`SpotFacts.reading`）を、そのスポットの名前に。そのあとに町名の読み。同じ名前はスポットの読みを先にする（`NameReading.fromSpot`）
+- `SpotRepository.readings`: 画面に出した答えの読みの表。アプリはこれを kit-voice の `Readings` にして `Speaker.readings` に渡す
+
 ## 周りの見どころ（`NearbyHighlights`）
 
 要件は [REQ-NEARBY-TALK](../docs/requirements/REQ-NEARBY-TALK.md) F-6・F-7。取ったスポットから、AI に「周りに何があるか」として渡すものを選びます。

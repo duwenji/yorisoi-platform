@@ -78,7 +78,7 @@ class SpotRepository(
     private val _readings = MutableStateFlow<Map<String, NameReading>>(emptyMap())
 
     /**
-     * What speech reads the names around the answer shown as ([NearbyResult.readings], ADR-PLACE-READINGS
+     * What speech reads the names around the answer shown as ([NearbyResult.readings], PLACE-READINGS
      * P-5・P-6): the spots' own readings, and the towns' from the tiles. Give it to the speaker.
      */
     val readings: StateFlow<Map<String, NameReading>> = _readings.asStateFlow()

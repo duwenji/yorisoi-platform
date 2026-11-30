@@ -3,7 +3,7 @@ package io.github.duwenji.yorisoi.kit.voice
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** Names read as their readings just before the engine speaks (ADR-PLACE-READINGS P-1〜P-4, AC-1). */
+/** Names read as their readings just before the engine speaks (PLACE-READINGS P-1〜P-4). */
 class ReadingsTest {
     private val readings = Readings(
         mapOf(

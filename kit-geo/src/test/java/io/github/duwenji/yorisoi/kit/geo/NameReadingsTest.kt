@@ -3,7 +3,7 @@ package io.github.duwenji.yorisoi.kit.geo
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** The towns' readings in the tiles, and what speech reads the names around as (ADR-PLACE-READINGS P-5, API-SPOT-TILES AP-13). */
+/** The towns' readings in the tiles, and what speech reads the names around as (PLACE-READINGS P-5, API-SPOT-TILES AP-13). */
 class NameReadingsTest {
     private fun base(hash: String, places: String) = """{"format":"yorisoi-spot-tile","version":1,"layer":"base","tile":"$hash",""" +
         """"osmTimestamp":"2026-10-28T00:00:00Z","generatedAt":"2026-10-29T00:00:00Z","license":"ODbL-1.0","attribution":"© OpenStreetMap contributors",""" +

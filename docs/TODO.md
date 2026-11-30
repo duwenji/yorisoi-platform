@@ -37,7 +37,7 @@
 - [ ] 技術チュートリアルの追従
 - [ ] 本番の配信を作る時期を決める（API-SPOT-TILES 未決事項 No.2）
 - [ ] スポットの Wikidata の情報（[REQ-WIKIDATA](requirements/REQ-WIKIDATA.md)）: バッチ（X-1）、kit-geo（X-2）、両アプリ（X-3・X-4）、技術チュートリアル（X-5）、実機の確認（X-6）
-- [ ] 地名の読み（[ADR-PLACE-READINGS](decisions/ADR-PLACE-READINGS.md)、承認済み。契約は API-SPOT-TILES の「町名の読み」）: バッチ（X-2）、kit-geo・kit-voice（X-3）、両アプリ（X-4・X-5）、エミュレータの確認と正本への移し（X-6）、実機の確認（X-7）
+- [ ] 地名の読み（[地名の読み](overview/place-readings.md)。契約は API-SPOT-TILES の「町名の読み」）: 両アプリに入った（platform v2.73.0）。タイルは開発用で `places` を配っている。エミュレータで、北綾瀬・大谷田（両アプリ）と浅草（SanpoGuide）を歩き・走り、記録の置き換えがすべて正しいのを確かめた（大谷田＝おおやた、花川戸＝はなかわど など）。残りは実機で、大谷田などが正しく読まれ、ほかの読みがおかしくなっていないかを聞いて確かめること。浅草のタイルには、別の意味で使うと読みが違う町名（高橋＝たかばし、大島＝おおじま、石原＝いしわら、立川＝たてかわ）があるので、記録で読み違いが出たら `tiles/places.py` の `SKIP` に足す
 - [ ] 地域の催し（[REQ-LOCAL-EVENTS](requirements/REQ-LOCAL-EVENTS.md)）: 実機の確認（AC-11）。エミュレータでは、催しの日付を今日に移した仮の配信で、両アプリの雑談・SanpoGuide の予告・記録を確かめた。両アプリ 1.14.0 を内部テストに出している（話し方の決まりの最後の直しはプロンプト SanpoGuide 4.9.2・CycleGuide 0.7.2 で、次の版から）。バッチは開発用で毎週動いている
 
 ## その場の素材（スタジオ・一言）

@@ -1,10 +1,10 @@
 package io.github.duwenji.yorisoi.kit.geo
 
-/** What speech reads a name as (ADR-PLACE-READINGS P-5); [fromSpot] when it is a spot's own reading, not a town's. */
+/** What speech reads a name as (PLACE-READINGS P-5); [fromSpot] when it is a spot's own reading, not a town's. */
 data class NameReading(val reading: String, val fromSpot: Boolean)
 
 /**
- * The names around the point and what speech reads them as (ADR-PLACE-READINGS P-5): each spot's own
+ * The names around the point and what speech reads them as (PLACE-READINGS P-5): each spot's own
  * reading ([SpotFacts.reading]: OSM `name:ja-Hira` and the like, or Wikidata P1814) for its name, then
  * the towns' readings ([NearbyResult.places]) for the names the spots don't have. A spot name with two
  * readings, one of a single character, or one already in kana is left out.
