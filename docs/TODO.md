@@ -2,6 +2,10 @@
 
 エコシステム全体で残っている作業と、決めることを記録します。アプリだけの作業は各アプリの TODO（[SanpoGuide](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/TODO.md)・[CycleGuide](https://github.com/duwenji/yorisoi-cycleguide/blob/main/docs/TODO.md)）、管理システムの作業は [yorisoi-console の TODO](https://github.com/duwenji/yorisoi-console/blob/main/docs/TODO.md) を参照してください。
 
+## 本番の環境
+
+- [ ] 本番のアカウント・独自ドメイン・4 つのスタック・アプリの接続先を作る（[ADR-PRODUCTION](decisions/ADR-PRODUCTION.md)、検討中）
+
 ## 共通基盤
 
 - [ ] CycleGuide（ECOSYSTEM E-23。要件は [yorisoi-cycleguide の要件定義](https://github.com/duwenji/yorisoi-cycleguide/blob/main/docs/requirements/cycleguide.md)）。段階 1・2 は内部テストに出ている。残りは各アプリの TODO

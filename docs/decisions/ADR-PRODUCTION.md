@@ -1,0 +1,194 @@
+# ADR-PRODUCTION 製品版（本番）の環境を作る
+
+## 文書情報
+
+| 項目 | 内容 |
+|---|---|
+| 文書ID | ADR-PRODUCTION |
+| ドキュメント種別 | ADR |
+| 対象システム/機能 | 本番の AWS アカウントと、そこに置く 4 つのスタック（管理システム・運営の AI の中継・スポットのタイル・スタジオ）、独自ドメイン、アプリのリリース版の接続先。yorisoi-console、yorisoi-sanpoguide、yorisoi-cycleguide、platform |
+| 関連Skill | architecture-decision-record、release-readiness |
+| 作成日 | 2026-11-30 |
+| 作成者 | Claude（開発者との検討） |
+| 承認者 | 開発者 |
+| ステータス | 検討中 |
+
+## 目的・背景
+
+開発者の要望（2026-11-30）: 製品版の環境構築を検討したい。
+
+いまはサーバーがすべて開発用のアカウント（140023390410、SSO プロファイル `sanpo-dev`）にあり、Google Play の内部テスト・クローズドテストに出している両アプリのリリース版も、開発用の中継・タイル・スタジオを使っている（各アプリの `app/build.gradle.kts` の `AI_RELAY_URL`・`SPOT_TILES_URL`・`LOCAL_MATERIALS_URL`）。本番の設定は CDK の中に用意してあるが、一度も配備していない。
+
+| スタック | 開発用 | 本番の設定（`infra/lib/*-config.ts`） | 本番の前に要るもの |
+|---|---|---|---|
+| 管理システム `YorisoiConsole-<env>` | 配備済み | WAF・PITR・データを残す・カーソルの鍵は Secrets Manager | 本番のルート鍵（オフライン）、KMS の署名鍵、最初の鍵セット、独自ドメイン（console ARCH-001 未決事項 No.1）、SES（同 No.6） |
+| 運営の AI の中継 `YorisoiAiRelay-<env>` | 配備済み | WAF・Play Integrity・試し購入を受けない・月の予算 20 USD | 月の予算（API-AI-RELAY 未決事項 No.2）、Play Integrity の鍵、購入の確認の鍵 |
+| スポットのタイル `YorisoiSpotTiles-<env>` | 配備済み（季節の歌・準備役の台帳も同じ配信） | タイルを残す | 1 回目の作成（約 30 分）、歌の配信 |
+| スタジオ `YorisoiLocalMaterials-<env>` | 配備済み | WAF・データを残す | 中継の本番（中継の表を読む） |
+
+確かめたこと（2026-11-30）:
+- 開発用のアカウントは AWS Organizations の**管理アカウント**で、組織にはほかのアカウントがない。サービスコントロールポリシー（SCP）は使える状態
+- 開発用の 11 月の費用は約 8.5 USD（Bedrock 約 5.2、ECS 約 1.2、KMS 約 1.0、税 0.8 など）
+- CDK には独自ドメイン（CloudFront の代替ドメイン名・API Gateway のカスタムドメイン）の仕組みがまだない（`console-stack.ts` にコメントだけある）
+- 配備は手元から `cdk deploy` で行っている。GitHub Actions は CI（型・テスト）だけで、ARCH-001 A-17 の「Actions から OIDC で配備・本番は手動で承認」はまだ作っていない
+- アプリには内蔵のリスト（API-CHANNEL-LIST L-4）がまだない（TODO「第三者のチャンネル」W-1）
+
+## スコープ・非スコープ
+
+スコープ:
+- 本番の AWS アカウントの作り方と、アカウントの守り
+- 独自ドメインと、アプリに組み込む URL
+- 4 つのスタックを配備する順番と、それぞれの前に要る準備
+- アプリのリリース版・デバッグ版の接続先
+- 本番の配備のしかた（手元か GitHub Actions か）
+- 本番の費用の見込みと予算
+
+非スコープ:
+- アプリを Google Play で一般に公開する時期と、ストアの掲載（各アプリの TODO「Google Play での公開」）
+- たっぷりプランを売り始めること（[P-1](../overview/value-proposition.md#p-1-の料金の案)。本番の中継は購入の確認まで動くが、売るかは別に決める）
+- 第三者のチャンネルの公開と内蔵のリスト（W-1）。本番の管理システムは作るが、第三者のチャンネルの受け付けは別に決める（U-6）
+- 位置に紐づく秘密メッセージのサーバー（API-SECRET-MESSAGES。参照実装もまだない）
+- 東京リージョンが止まったときの別リージョンでの待機（U-7）
+
+## 対応元ID（トレーサビリティ）
+
+- console ARCH-001 D-5・A-2・A-17・A-18・A-19・A-21〜A-23、未決事項 No.1・No.5・No.6
+- console 鍵の手順書（docs/operations/keys.md）2〜4 章
+- API-AI-RELAY AR-4・R-10・R-19・R-20、未決事項 No.1・No.2
+- API-CHANNEL-LIST L-4・L-5
+- API-SPOT-TILES 未決事項 No.2
+- REQ-STUDIO・REQ-NOTES N-3（Play のデータ セーフティ）
+- エコシステム TODO「運営の AI（中継）」「スポットのタイル」「その場の素材」「公開サーバーの負荷」
+
+## 決定（案）
+
+| No. | 論点 | 決定（案） |
+|---|---|---|
+| P-1 | 本番のアカウント | 今の組織（管理アカウント 140023390410）の**メンバーアカウント**として新しく作る（名前 `yorisoi-prod`）。入るのは IAM Identity Center の権限セットからだけにし、SSO プロファイル `yorisoi-prod` を使う。IAM ユーザーとアクセスキーは作らない。開発用は今の管理アカウントのまま使う（移すとすべての URL とデータが変わるため） |
+| P-2 | 本番のアカウントの守り | 組織の SCP で、本番のアカウントに次を禁じる: 東京（ap-northeast-1）と、CloudFront の証明書などで要る us-east-1 以外のリージョン、組織からの離脱、CloudTrail の停止・削除、ルートユーザーの操作。組織の CloudTrail（管理イベント、管理アカウントの S3 に残す）を有効にする。ルートユーザーには MFA を付け、組織のルートアクセス管理で本番のルートの資格情報を消す |
+| P-3 | 独自ドメイン | ドメインを 1 つ取り、Route 53 のホストゾーンを本番のアカウントに置く。サブドメインを用途ごとに分ける（下の表）。**アプリに組み込む URL はすべて独自ドメインにする**。CloudFront や API Gateway の名前を組み込むと、スタックを作り直したときにアプリの更新が要り、古い版のアプリが動かなくなるため。開発用は独自ドメインを付けない |
+| P-4 | メール | SES の送信元は独自ドメイン（`noreply@` など）にし、DKIM・SPF・DMARC を付ける。サンドボックスの解除はドメインを取ったらすぐ申請する（返事まで 1 日ほど）。解除までは `notify: log` のままでよい（第三者のチャンネル提供者がまだいないため）。discovery の `contact` と警報の宛先は、個人の Gmail ではなくドメインのアドレス（転送）にする（U-3） |
+| P-5 | 配備の順番 | 段 0 アカウント → 段 1 ドメイン・証明書・SES → 段 2 中継 → 段 3 タイル → 段 4 スタジオ → 段 5 管理システム → 段 6 アプリの接続先の切り替え。中継 → スタジオ → 管理システム は Parameter Store で名前を読む順（console DES-013 K-2）。管理システムはタイルのバケットに準備役の台帳と除外リストを置くので（console DES-015 W-12）、タイルの後 |
+| P-6 | 配備のしかた | **最初の配備は手元から**、本番のプロファイルで `cdk diff` を見てから `cdk deploy` する（ルート鍵の公開鍵を渡す、タイルの Docker のイメージを作る、1 回目のタイルを動かす、など手で確かめる操作が多いため）。2 回目からの配備を GitHub Actions（OIDC・本番は environment の承認つき、ARCH-001 A-17）に移すのは、段 6 の後に決める（U-4） |
+| P-7 | アプリの接続先 | リリース版は本番の独自ドメイン、デバッグ版は開発用を使う（`buildTypes` ごとの `buildConfigField`）。内部テスト・クローズドテストもリリース版なので本番を使う。本番に切り替えた版からは、テスターの回数・購入・スタジオの一言が本番に数えられる。`PLAY_CLOUD_PROJECT_NUMBER` は本番の中継に合わせて、Play Integrity をつないだ Google Cloud のプロジェクト番号にする |
+| P-8 | 開発用のデータの持ち越し | 持ち越さない。本番は別のルート鍵の別のリストなので、浅草・北綾瀬のチャンネルと素材集は、第三者のチャンネルを本番で受け付けると決めたときに本番の管理システムへ出し直す。タイル・歌・台帳は本番で作り直す。スタジオの一言は開発用に残る（テスターに知らせる） |
+| P-9 | 本番の予算 | AI 以外の固定費は月 30 USD 前後（下の「費用の見込み」）。運営の AI の月の予算（中継の Parameter Store）は、**最初は 30 USD** にして、日ごとの回数の分布（H-9）を見て上げる。アカウント全体に AWS Budgets を月 80 USD で付け、実績 80%・予測 100% でメールする。コスト配分タグ `project` を本番のアカウントでも有効にする |
+| P-10 | Bedrock | 本番のアカウントで、使うモデル（DeepSeek V3.2・Qwen3・Kimi K2.5・Claude Haiku 4.5）を呼べることを配備の前に確かめる。確かめる AI（`reviewModel`）は Haiku 4.5 なので、本番のアカウントでも Anthropic のユースケースを申告する（申告はアカウントごと）。東京のオンデマンドのクォータ（1 分あたりのトークン）を、予算の上限で使い切る量と比べる |
+| P-11 | 本番の Google 側の鍵 | Play Integrity の鍵と購入の確認の鍵は、本番用のサービス アカウントを新しく作る（開発用・配信用の鍵とは分ける、API-AI-RELAY R-20）。Google Cloud のプロジェクトは 1 つ（`yorisoi-prod` など）にまとめ、両アプリの Play Console からつなぐ |
+| P-12 | 監視 | 各スタックの警報（中継 4・タイル・スタジオ 4・管理システム 2）は、本番では同じ宛先（P-4 のドメインのアドレス）に送る。配備のあと SNS の確認メールのリンクを開いたことを、段ごとの確かめに入れる |
+
+サブドメイン（P-3。名前は案）:
+
+| サブドメイン | 向け先 | アプリに組み込むか |
+|---|---|---|
+| `relay.<ドメイン>` | 中継の API Gateway（REST、リージョンのカスタムドメイン） | 組み込む（`AI_RELAY_URL`） |
+| `tiles.<ドメイン>` | タイル・歌・台帳の CloudFront | 組み込む（`SPOT_TILES_URL`） |
+| `local.<ドメイン>` | スタジオの API Gateway（REST） | 組み込む（`LOCAL_MATERIALS_URL`） |
+| `audio.<ドメイン>` | スタジオの音声の CloudFront | 組み込まない（スタジオの応答に URL が入る） |
+| `channels.<ドメイン>` | 管理システムの公開用の CloudFront（承認済みチャンネル・リスト） | 内蔵のリスト（W-1）を作ったら組み込む |
+| `console.<ドメイン>` | 管理システムの画面の CloudFront | 組み込まない |
+
+## 作る順番（案）
+
+各段の終わりに、その段の「確かめる」を済ませてから次へ進む。
+
+**段 0 アカウント**
+1. 組織に `yorisoi-prod` のメンバーアカウントを作り、Identity Center で権限セット（配備用の管理者）を割り当てる。SSO プロファイル `yorisoi-prod` を手元に作る
+2. SCP・組織の CloudTrail・ルートの資格情報の削除（P-2）、AWS Budgets（P-9）
+3. `cdk bootstrap aws://<本番>/ap-northeast-1` と `aws://<本番>/us-east-1`
+4. Bedrock のモデルを呼べること・Anthropic のユースケース・クォータ（P-10）
+
+**段 1 ドメイン・証明書・メール**
+1. ドメインを取り、Route 53 のホストゾーンを本番に置く
+2. ACM の証明書: CloudFront 用は us-east-1、API Gateway 用は ap-northeast-1。どちらも DNS で検証する
+3. SES のドメインの ID・DKIM・SPF・DMARC、サンドボックスの解除の申請
+4. コード（console）: 各スタックの設定に `domainName` を足し、本番だけ CloudFront の代替ドメイン名・API Gateway のカスタムドメインと Route 53 のレコードを作る。CloudFront は `minimumProtocolVersion` を TLS 1.2（2021）にする
+
+**段 2 中継**
+1. Google Cloud のプロジェクトを両アプリの Play Console につなぎ、Play Integrity の鍵と購入の確認の鍵を作り、本番の Secrets Manager に入れる（P-11、console 運営の AI の手順）
+2. `monthlyBudgetUsd` を P-9 の値にし、`-c env=prod -c alarmEmail=…` で配備する
+3. 確かめる: 本番の中継に Play Integrity の判定なしで `POST /v1/session` が断られること、内部テストのビルドで解説が返ること
+
+**段 3 タイル**
+1. 配備し、「いま作る」で 1 回目を動かす（約 30 分）。季節の歌を上げる（console 季節の歌の手順）
+2. 確かめる: `LICENSE.txt`・浅草と北綾瀬のタイル・`places`・歌の一覧が `tiles.<ドメイン>` で取れること
+
+**段 4 スタジオ**
+1. 配備する（中継の表を読む）
+2. 確かめる: 一言の利用規約が取れること、一言を置いて確認の AI が通ること
+
+**段 5 管理システム**
+1. オフラインの端末で本番のルート鍵を作り、複数の場所に保管する（鍵の手順書 2・3 章）
+2. `config.ts` の本番の `localMaterials`・`spotTiles` を `true` にし、ルート鍵の公開鍵を渡して配備する。運営の担当者を作る
+3. 最初の鍵セットを画面とオフラインの端末で登録し、1 回公開する（鍵の手順書 4 章）。準拠テストを本番のリストに流す
+4. 準備役の台帳と除外リストがタイルのバケットに置かれたことを確かめる
+
+**段 6 アプリ**
+1. 両アプリの `buildConfigField` を `buildTypes` ごとに分け（P-7）、`PLAY_CLOUD_PROJECT_NUMBER` を入れる
+2. エミュレータでリリース版を動かし、散歩・走行の始めから終わりまで、解説・準備役・タイル・歌・一言が本番から返ることを確かめる
+3. 内部テストに出す。Play のデータ セーフティとコンテンツのレーティングを、各アプリの `docs/operations/play-console.md` のとおりに入れ直す（REQ-NOTES N-3）
+4. 正本への移し: ARCH-001 の図 8 と未決事項、各手順書の「本番」の行（URL）、エコシステム TODO を本番の状態に直し、本書を消す
+
+## 費用の見込み（月額、本番）
+
+| 項目 | 目安 |
+|---|---|
+| WAF（ユーザープール・中継・スタジオの 3 つ） | 約 21 USD（U-2 で 1 つにまとめれば約 9 USD） |
+| KMS の署名鍵 | 1 USD |
+| Secrets Manager（カーソル・Play Integrity・購入の確認・端末の鍵など 4〜5 個） | 約 2 USD |
+| CloudWatch の警報（約 11）、Route 53 のホストゾーン | 約 1.5 USD |
+| タイルの Fargate（週 1 回・約 40 分）、S3、CloudFront、Lambda、DynamoDB | 約 2〜3 USD（利用者が増えると CloudFront が増える） |
+| ドメイン | 年 2,000〜4,000 円ほど（種類による） |
+| **固定費の合計** | **約 30 USD（WAF をまとめれば約 18 USD）** |
+| 運営の AI（Bedrock） | 予算の上限まで。解説 1 回 約 0.0012 USD（DeepSeek V3.2）。確かめる AI の作り直しで 1 回あたりは増える |
+
+1 回目のタイルの書き出し（約 49 万ファイル）は、S3 の PUT で一度だけ約 2.5 USD かかる。
+
+## 検討した案
+
+| 案 | 内容 | 採否 |
+|---|---|---|
+| A | 組織に本番のメンバーアカウントを足す（P-1） | 採る。ARCH-001 D-5 のとおり分けられ、SCP で守れる。請求は 1 つにまとまる |
+| B | 組織とは別に、本番のアカウントを単独で作る | 採らない。Identity Center と請求が 2 つになり、SCP も使えない |
+| C | 開発用と同じアカウントに `-prod` のスタックを並べる | 採らない。開発の作業（スタックの削除・テストのデータ）が本番を壊しうる。ARCH-001 D-5 に反する |
+| D | 開発用の管理アカウントから、開発用もメンバーアカウントに移す | 今はしない。開発用の URL・データ・鍵がすべて変わり、得るものが少ない。管理アカウントには SCP が効かないことは受け入れる（U-5） |
+| E | アプリに CloudFront・API Gateway の既定の名前を組み込む | 採らない（P-3）。作り直しのたびに古い版のアプリが動かなくなる |
+
+## 受入条件
+
+| No. | 条件 |
+|---|---|
+| AC-1 | 本番のアカウントに、Identity Center 以外の入り口（IAM ユーザー・アクセスキー・ルートの資格情報）がない |
+| AC-2 | 4 つのスタックが本番に配備され、アプリに組み込む 3 つの URL がすべて独自ドメインで、TLS 1.2 以上で応える |
+| AC-3 | 本番の中継が、Play Integrity の判定のない要求と、ライセンス テスターの試し購入を断る |
+| AC-4 | 本番の承認済みチャンネル・リストが、本番のルート鍵につながる鍵セットで署名され、準拠テストを通る。ルート鍵の秘密鍵はオフラインにしかない |
+| AC-5 | 両アプリのリリース版が本番だけを、デバッグ版が開発用だけを使う（記録の通信先で確かめる） |
+| AC-6 | 本番のすべての警報の宛先が確認済みで、AWS Budgets の通知が届く |
+| AC-7 | 開発用のスタックを消しても、本番のアプリが動き続ける |
+
+## 未決事項・リスク
+
+| No. | 内容 | 決める時期 |
+|---|---|---|
+| U-1 | ドメインの名前と種類（`.app`・`.jp`・`.com` など）。`.app` は HTTPS が必須で困らない。`.jp` は日本に住所が要る | 段 1 の前 |
+| U-2 | WAF のウェブ ACL を、ユーザープール・中継・スタジオで 1 つにまとめるか（月 12 USD ほど下がる。回数の制限の値を用途ごとに変えにくくなる） | 段 2 の前 |
+| U-3 | `contact` と警報の宛先にするドメインのアドレスを、どう受けるか（レジストラのメール転送、SES の受信と Lambda での転送など） | 段 1 |
+| U-4 | 2 回目からの配備を GitHub Actions に移すか | 段 6 の後 |
+| U-5 | 開発用の管理アカウントにも、予算と CloudTrail 以外の守り（GuardDuty など）を足すか | 段 0 |
+| U-6 | 本番の管理システムで第三者のチャンネルを受け付け始める時期と、内蔵のリスト（W-1） | 第三者のチャンネルの公開の前 |
+| U-7 | 東京リージョンが止まったときの備え（今はしない。中継・タイルが止まってもアプリは組み込みのチャンネルと Overpass で動く） | 利用者が増えたとき |
+| 既存 | 運営の AI の月の予算（API-AI-RELAY 未決事項 No.2）は P-9 で案を出した。Play Integrity の 1 日の上限（同 No.1）は、既定の 1 日 1 万回で足りるかを段 2 で確かめる | 段 2 |
+
+リスク:
+- Open-Meteo の公開サーバーは非商用の利用に限られる。たっぷりプランを売り始めると商用になるので、その前に Open-Meteo の有料の API か、ほかの手段に移す（エコシステム TODO「公開サーバーの負荷」）。Overpass の公開サーバーも予備として使うだけにとどめる
+- 本番に切り替えた版を出すと、それより前の版（開発用を使う）は開発用のスタックに頼り続ける。開発用を作り直す・消すときは、テスターが古い版を使っていないかを Play Console で確かめる
+- 本番のルート鍵をなくすと、内蔵のリストを使うアプリの更新が要る（API-CHANNEL-LIST）。内蔵のリスト（W-1）を作る前に、保管の場所を 2 つ以上にしておく
+- 開発用の中継は配備のたびに端末の鍵が変わるが、本番は Secrets Manager（`installKey: 'secret'`）なので変わらない。本番で端末の鍵を入れ替えると、全員のセッションと一言の持ち主の判定が切れる
+
+## 関連ドキュメント・参照リンク
+
+- [console ARCH-001](https://github.com/duwenji/yorisoi-console/blob/main/docs/design/architecture.md)（図 8 環境と費用、決まり、未決事項）
+- [console 配備の手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/deploy.md)・[鍵の手順書](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/keys.md)・[費用](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/cost.md)
+- [console 運営の AI の手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/ai-relay.md)・[スポットのタイルの手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/spot-tiles.md)・[スタジオの手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/studio.md)・[季節の歌の手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/songs.md)
+- [API-AI-RELAY](../contracts/API-AI-RELAY.md)・[API-CHANNEL-LIST](../contracts/API-CHANNEL-LIST.md)・[API-SPOT-TILES](../contracts/API-SPOT-TILES.md)・[API-LOCAL-MATERIALS](../contracts/API-LOCAL-MATERIALS.md)
+- [エコシステム TODO](../TODO.md)
