@@ -66,7 +66,7 @@
 |---|---|---|
 | P-1 | 本番のアカウント | 今の組織（管理アカウント 140023390410）の**メンバーアカウント**として新しく作る（名前 `yorisoi-prod`）。入るのは IAM Identity Center の権限セットからだけにし、SSO プロファイル `yorisoi-prod` を使う。IAM ユーザーとアクセスキーは作らない。開発用は今の管理アカウントのまま使う（移すとすべての URL とデータが変わるため） |
 | P-2 | 本番のアカウントの守り | 組織の SCP で、本番のアカウントに次を禁じる: 東京（ap-northeast-1）と、CloudFront の証明書などで要る us-east-1 以外のリージョン、組織からの離脱、CloudTrail の停止・削除、ルートユーザーの操作。組織の CloudTrail（管理イベント、管理アカウントの S3 に残す）を有効にする。ルートユーザーには MFA を付け、組織のルートアクセス管理で本番のルートの資格情報を消す |
-| P-3 | 独自ドメイン | ドメインを 1 つ取り、Route 53 のホストゾーンを本番のアカウントに置く。サブドメインを用途ごとに分ける（下の表）。**アプリに組み込む URL はすべて独自ドメインにする**。CloudFront や API Gateway の名前を組み込むと、スタックを作り直したときにアプリの更新が要り、古い版のアプリが動かなくなるため。開発用は独自ドメインを付けない |
+| P-3 | 独自ドメイン | **`yorisoi-guide.com`** を Route 53 で取り（年 16 USD）、ホストゾーンを本番のアカウントに置く。`yorisoi.com`・`.app`・`.jp`・`.net` はほかの人が使っていて取れないため、両アプリの名前（SanpoGuide・CycleGuide）とつながり、チャンネル提供者にもなじみのある `.com` にした。サブドメインを用途ごとに分ける（下の表）。**アプリに組み込む URL はすべて独自ドメインにする**。CloudFront や API Gateway の名前を組み込むと、スタックを作り直したときにアプリの更新が要り、古い版のアプリが動かなくなるため。開発用は独自ドメインを付けない |
 | P-4 | メール | SES の送信元は独自ドメイン（`noreply@` など）にし、DKIM・SPF・DMARC を付ける。サンドボックスの解除はドメインを取ったらすぐ申請する（返事まで 1 日ほど）。解除までは `notify: log` のままでよい（第三者のチャンネル提供者がまだいないため）。discovery の `contact` と警報の宛先は、個人の Gmail ではなくドメインのアドレス（転送）にする（U-3） |
 | P-5 | 配備の順番 | 段 0 アカウント → 段 1 ドメイン・証明書・SES → 段 2 中継 → 段 3 タイル → 段 4 スタジオ → 段 5 管理システム → 段 6 アプリの接続先の切り替え。中継 → スタジオ → 管理システム は Parameter Store で名前を読む順（console DES-013 K-2）。管理システムはタイルのバケットに準備役の台帳と除外リストを置くので（console DES-015 W-12）、タイルの後 |
 | P-6 | 配備のしかた | **最初の配備は手元から**、本番のプロファイルで `cdk diff` を見てから `cdk deploy` する（ルート鍵の公開鍵を渡す、タイルの Docker のイメージを作る、1 回目のタイルを動かす、など手で確かめる操作が多いため）。2 回目からの配備を GitHub Actions（OIDC・本番は environment の承認つき、ARCH-001 A-17）に移すのは、段 6 の後に決める（U-4） |
@@ -78,16 +78,16 @@
 | P-13 | WAF | 本番の WAF のウェブ ACL は 1 つ（東京のリージョン）にし、ユーザープール・中継・スタジオの 3 つにつなぐ。送信元ごとの回数の制限は、要求の宛先（Host）で絞った回数のルールを用途ごとに置いて分ける（中継は 5 分 300 回、console ARCH-001 A-18・A-21・A-23）。コード（console）: 3 つのスタックがそれぞれ作っている WAF をやめ、先に配備するスタックが作った ACL を Parameter Store から読んでつなぐ |
 | P-12 | 監視 | 各スタックの警報（中継 4・タイル・スタジオ 4・管理システム 2）は、本番では同じ宛先（P-4 のドメインのアドレス）に送る。配備のあと SNS の確認メールのリンクを開いたことを、段ごとの確かめに入れる |
 
-サブドメイン（P-3。名前は案）:
+サブドメイン（P-3）:
 
 | サブドメイン | 向け先 | アプリに組み込むか |
 |---|---|---|
-| `relay.<ドメイン>` | 中継の API Gateway（REST、リージョンのカスタムドメイン） | 組み込む（`AI_RELAY_URL`） |
-| `tiles.<ドメイン>` | タイル・歌・台帳の CloudFront | 組み込む（`SPOT_TILES_URL`） |
-| `local.<ドメイン>` | スタジオの API Gateway（REST） | 組み込む（`LOCAL_MATERIALS_URL`） |
-| `audio.<ドメイン>` | スタジオの音声の CloudFront | 組み込まない（スタジオの応答に URL が入る） |
-| `channels.<ドメイン>` | 管理システムの公開用の CloudFront（承認済みチャンネル・リスト） | 内蔵のリスト（W-1）を作ったら組み込む |
-| `console.<ドメイン>` | 管理システムの画面の CloudFront | 組み込まない |
+| `relay.yorisoi-guide.com` | 中継の API Gateway（REST、リージョンのカスタムドメイン） | 組み込む（`AI_RELAY_URL`） |
+| `tiles.yorisoi-guide.com` | タイル・歌・台帳の CloudFront | 組み込む（`SPOT_TILES_URL`） |
+| `local.yorisoi-guide.com` | スタジオの API Gateway（REST） | 組み込む（`LOCAL_MATERIALS_URL`） |
+| `audio.yorisoi-guide.com` | スタジオの音声の CloudFront | 組み込まない（スタジオの応答に URL が入る） |
+| `channels.yorisoi-guide.com` | 管理システムの公開用の CloudFront（承認済みチャンネル・リスト） | 内蔵のリスト（W-1）を作ったら組み込む |
+| `console.yorisoi-guide.com` | 管理システムの画面の CloudFront | 組み込まない |
 
 ## 作る順番（案）
 
@@ -100,7 +100,7 @@
 4. Bedrock のモデルを呼べること・Anthropic のユースケース・クォータ（P-10）
 
 **段 1 ドメイン・証明書・メール**
-1. ドメインを取り、Route 53 のホストゾーンを本番に置く
+1. `yorisoi-guide.com` を取り、Route 53 のホストゾーンを本番に置く。自動更新を有効にする（期限が切れると取り戻すのに 78 USD かかる）
 2. ACM の証明書: CloudFront 用は us-east-1、API Gateway 用は ap-northeast-1。どちらも DNS で検証する
 3. SES のドメインの ID・DKIM・SPF・DMARC、サンドボックスの解除の申請
 4. コード（console）: 各スタックの設定に `domainName` を足し、本番だけ CloudFront の代替ドメイン名・API Gateway のカスタムドメインと Route 53 のレコードを作る。CloudFront は `minimumProtocolVersion` を TLS 1.2（2021）にする
@@ -112,7 +112,7 @@
 
 **段 3 タイル**
 1. 配備し、「いま作る」で 1 回目を動かす（約 30 分）。季節の歌を上げる（console 季節の歌の手順）
-2. 確かめる: `LICENSE.txt`・浅草と北綾瀬のタイル・`places`・歌の一覧が `tiles.<ドメイン>` で取れること
+2. 確かめる: `LICENSE.txt`・浅草と北綾瀬のタイル・`places`・歌の一覧が `tiles.yorisoi-guide.com` で取れること
 
 **段 4 スタジオ**
 1. 配備する（中継の表を読む）
@@ -139,7 +139,7 @@
 | Secrets Manager（カーソル・Play Integrity・購入の確認・端末の鍵など 4〜5 個） | 約 2 USD |
 | CloudWatch の警報（約 11）、Route 53 のホストゾーン | 約 1.5 USD |
 | タイルの Fargate（週 1 回・約 40 分）、S3、CloudFront、Lambda、DynamoDB | 約 2〜3 USD（利用者が増えると CloudFront が増える） |
-| ドメイン | 年 2,000〜4,000 円ほど（種類による） |
+| ドメイン（`yorisoi-guide.com`） | 年 16 USD |
 | **固定費の合計** | **約 18 USD** |
 | 運営の AI（Bedrock） | 予算の上限まで。解説 1 回 約 0.0012 USD（DeepSeek V3.2）。確かめる AI の作り直しで 1 回あたりは増える |
 
@@ -171,7 +171,6 @@
 
 | No. | 内容 | 決める時期 |
 |---|---|---|
-| U-1 | ドメインの名前と種類（`.app`・`.jp`・`.com` など）。`.app` は HTTPS が必須で困らない。`.jp` は日本に住所が要る | 段 1 の前 |
 | U-3 | `contact` と警報の宛先にするドメインのアドレスを、どう受けるか（レジストラのメール転送、SES の受信と Lambda での転送など） | 段 1 |
 | U-4 | 2 回目からの配備を GitHub Actions に移すか | 段 6 の後 |
 | U-5 | 開発用の管理アカウントにも、予算と CloudTrail 以外の守り（GuardDuty など）を足すか | 段 0 |
