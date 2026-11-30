@@ -10,7 +10,7 @@
 | 承認者 | 開発者 |
 | ステータス | 承認済 |
 
-本書は、運営が作るスポットのタイルの置き場所・形式・取り方を定めます。タイルには、地域の催し（[REQ-LOCAL-EVENTS](../requirements/REQ-LOCAL-EVENTS.md)）の層と、読み上げに使う町名の読み（[ADR-PLACE-READINGS](../decisions/ADR-PLACE-READINGS.md)）も含みます。タイルを作るバッチと配信の AWS の構成は、yorisoi-console の文書で定めます。
+本書は、運営が作るスポットのタイルの置き場所・形式・取り方を定めます。タイルには、地域の催し（[REQ-LOCAL-EVENTS](../requirements/REQ-LOCAL-EVENTS.md)）の層と、読み上げに使う町名の読み（[地名の読み](../overview/place-readings.md)）も含みます。タイルを作るバッチと配信の AWS の構成は、yorisoi-console の文書で定めます。
 
 ## 目的・背景
 
@@ -37,7 +37,7 @@ API-SPOT-TILES で、アプリはスポット・施設・お店・信号を、�
 - バッチと配信の AWS の構成・配備・警報（yorisoi-console の文書）
 - スポットの種類の表示名や、話す判断での使い方（今と同じく `kit-geo`・`kit-companion` で決める）
 - スポットの写真（`SpotPhotos`）
-- 町名の読みを読み上げでどう使うか（ADR-PLACE-READINGS P-1〜P-6。`kit-voice`）
+- 町名の読みを読み上げでどう使うか（[PLACE-READINGS](../overview/place-readings.md)。`kit-voice`）
 - 催しの探し方・選び方・位置の求め方の細かい決まり（REQ-LOCAL-EVENTS F-1〜F-16。本書は結果の形だけを定める）と、話す判断（REQ-LOCAL-EVENTS F-24〜F-31）
 
 ## 対応元ID（トレーサビリティ）
@@ -55,7 +55,7 @@ API-SPOT-TILES で、アプリはスポット・施設・お店・信号を、�
 | API-SPOT-TILES S-13 | ODbL 1.0 と出典 | ST-8 |
 | REQ-WIKIDATA F-1〜F-9 | スポットの Wikidata の項目の値 | ST-10・[Wikidata の値](#wikidata-の値) |
 | REQ-LOCAL-EVENTS D-4・D-5・D-13、F-17〜F-20・F-23 | 地域の催しの層 | ST-11・ST-12・[催しの層](#催しの層)・AP-9〜AP-12 |
-| ADR-PLACE-READINGS P-7〜P-11 | 町名の読み | ST-13・ST-14・[町名の読み](#町名の読み)・AP-13 |
+| [PLACE-READINGS](../overview/place-readings.md) | 町名の読み（タイルで配る） | ST-13・ST-14・[町名の読み](#町名の読み)・AP-13 |
 
 ## スポットのタイルの方針
 
@@ -531,7 +531,7 @@ sequenceDiagram
 - [API-CHANNEL-PACKAGE](API-CHANNEL-PACKAGE.md)（店の種類）
 - [REQ-FREQUENT-WAYS](../requirements/REQ-FREQUENT-WAYS.md)（F-6）
 - [REQ-LOCAL-EVENTS](../requirements/REQ-LOCAL-EVENTS.md)（地域の催し）
-- [ADR-PLACE-READINGS](../decisions/ADR-PLACE-READINGS.md)（町名の読み）
+- [地名の読み](../overview/place-readings.md)（町名の読みを読み上げでどう使うか）
 - [郵便番号データ（日本郵便）](https://www.post.japanpost.jp/zipcode/download.html)・[位置参照情報（国土交通省）](https://nlftp.mlit.go.jp/isj/)
 - [`api/spot-tile.schema.json`](api/spot-tile.schema.json)
 - [geohash](https://en.wikipedia.org/wiki/Geohash)

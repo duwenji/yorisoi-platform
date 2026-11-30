@@ -1,7 +1,7 @@
 package io.github.duwenji.yorisoi.kit.voice
 
 /**
- * Names and what the voice reads them as, put in just before the engine speaks (ADR-PLACE-READINGS
+ * Names and what the voice reads them as, put in just before the engine speaks (PLACE-READINGS
  * P-1〜P-4), as the engine's own dictionary misreads local names (大谷田 is おおやた). Only what is
  * spoken changes; the shown text and the history keep the names as they are written.
  *
