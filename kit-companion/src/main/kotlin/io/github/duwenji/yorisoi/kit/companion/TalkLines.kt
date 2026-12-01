@@ -43,17 +43,25 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
 
     /**
      * The chats in [reply], at most [count]: each numbered line, with the unnumbered lines after it.
+     * A reply with fewer numbers than [count] also starts a chat at each paragraph after one that has words
+     * (「1：」 alone, then the chats a paragraph each: seen on 2026-12-01).
      * A reply without numbers is one chat a line when it has as many lines as [count], else one chat (the AI didn't
      * keep to the form: platform REQ-NEARBY-TALK AC-23).
      */
     fun chats(reply: String, count: Int): List<String> {
+        val all = reply.lines().map { it.trim() }
+        val byParagraph = all.count { NUMBER.containsMatchIn(it) } in 1 until count
         val parts = mutableListOf<StringBuilder>()
-        for (line in reply.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
-            if (NUMBER.containsMatchIn(line)) {
-                parts += StringBuilder(NUMBER.replace(line, ""))
-            } else {
-                parts.lastOrNull()?.append(line)
+        var blank = false
+        for (line in all) {
+            if (line.isEmpty()) { blank = true; continue }
+            val last = parts.lastOrNull()
+            when {
+                NUMBER.containsMatchIn(line) -> parts += StringBuilder(NUMBER.replace(line, ""))
+                byParagraph && blank && last != null && last.isNotBlank() -> parts += StringBuilder(line)
+                else -> last?.append(line)
             }
+            blank = false
         }
         if (parts.isEmpty()) {
             // No numbers, but as many lines as chats asked for: the AI wrote one a line (one at a time is the fallback).
@@ -98,7 +106,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
      * seen in English on 2026-11-27), and without a line that was only a number: marks, not words to read.
      */
     private fun unnumbered(text: String): String = text.lines()
-        .mapNotNull { line -> if (MARK.containsMatchIn(line)) MARK.replace(line, "").takeIf { it.isNotBlank() } else line }
+        .mapNotNull { line -> if (NUMBER.containsMatchIn(line)) NUMBER.replace(line, "").takeIf { it.isNotBlank() } else line }
         .joinToString("\n").replace(BLANKS, "\n\n").trim()
 
     private fun isMore(line: String): Boolean {
@@ -110,13 +118,14 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
         /** The most lines after a narration (TALK-QUALITY S-4: one to three). */
         const val MAX_MORE = 3
 
-        /** 「1-2：」: a topic's number and its part's (S-2), in half- or full-width, with the marks AIs write. */
-        private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*[：:．.、)）]")
-        private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、)）][ 　]*")
+        /**
+         * 「1-2：」: a topic's number and its part's (S-2), in half- or full-width, with the marks AIs write (「1・」
+         * seen on 2026-11-30). Not a number that goes on (「3.9キロ」「10:30」 opening a line).
+         */
+        private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*[：:．.、・)）](?![0-9０-９])")
+        private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、・)）](?![0-9０-９])[ 　]*")
         private val MORE = Regex("^[ 　]*[【\\[（(]?続き[】\\]）)]?[ 　]*[：:]?[ 　]*")
 
-        /** [NUMBER], but not a number that goes on (「1.5km」「10:30」 opening a narration's line). */
-        private val MARK = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、)）](?![0-9０-９])[ 　]*")
         private val BLANKS = Regex("\n{3,}")
         private val PARAGRAPH = Regex("\n[ 　]*\n")
 

@@ -57,6 +57,30 @@ class CoreAgentTest {
         assertTrue(c.dropped.any { "R4 is not a fact" in it })
     }
 
+    /** Seen on a ride on 2026-12-01: the preparer wrote a scene's steps in a row, and the step for the last scene went. */
+    @Test
+    fun `steps go along the path, a scene holding more than one in a row`() {
+        val c = submit("""{"threads":[{"path":"season>livelihood","steps":[
+            {"topic":"初雪","refs":["R2"],"bridge":""},
+            {"topic":"暦","refs":["R1"],"bridge":"そういえば"},
+            {"topic":"水仙の出荷","refs":["R3"],"bridge":"さっきの話に関連して"}]}]}""")
+        val t = c.threads.single()
+        assertEquals(listOf("season", "season", "livelihood"), t.path)
+        assertEquals(listOf("R2", "R1", "R3"), t.steps.map { it.results.single().id })
+        assertTrue(c.dropped.isEmpty())
+    }
+
+    @Test
+    fun `a step goes back to no earlier scene, and a scene without results stays out`() {
+        val c = submit("""{"threads":[{"path":"calendar>livelihood>events","steps":[
+            {"topic":"小雪","refs":["R1"],"bridge":""},
+            {"topic":"初雪","refs":["R2"],"bridge":"そういえば"},
+            {"topic":"また小雪","refs":["R1"],"bridge":"そういえば"}]}]}""")
+        assertTrue(c.threads.isEmpty())
+        assertTrue(c.dropped.any { "step 1: R2 (season_obs) does not serve livelihood" in it })
+        assertTrue(c.dropped.any { "step 2: no result left" in it })
+    }
+
     @Test
     fun `a bridge with a digit is emptied, and ordinary words stay`() {
         val c = submit("""{"threads":[{"path":"calendar>season","steps":[

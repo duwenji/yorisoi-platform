@@ -17,7 +17,8 @@ data class Checked(val threads: List<TalkThread>, val spot: SpotBundle?, val dro
 
 /**
  * The check of a submission (AGENT A-29). The preparer writes no fact: a step points at results by number,
- * and the speaker is given the results' own text. This takes out a number not in this preparation, a result
+ * and the speaker is given the results' own text. The steps go along the path, a scene holding one step or more in a
+ * row ([sceneAt]). This takes out a number not in this preparation, a result
  * whose tool doesn't serve the step's scene, and a number a thread already used; empties a bridge longer than
  * [MAX_BRIDGE] characters or with a digit; cuts a topic to [MAX_TOPIC] characters. A step left with no result
  * goes, and a thread left with fewer than two steps goes. A path must be scenes joined by 「>」, only scenes the
@@ -57,13 +58,15 @@ object ThreadCheck {
             val used = HashSet<String>()
             val steps = ArrayList<Step>()
             val raw = t.optJSONArray("steps") ?: JSONArray()
-            for (j in 0 until minOf(raw.length(), MAX_STEPS, path.size)) {
+            var at = 0
+            for (j in 0 until minOf(raw.length(), MAX_STEPS)) {
                 val s = raw.getJSONObject(j)
-                val scene = path[j]
-                val results = ArrayList<Result>()
                 val refs = s.optJSONArray("refs") ?: JSONArray()
-                for (k in 0 until refs.length()) {
-                    val id = refs.optString(k)
+                val ids = (0 until refs.length()).map { refs.optString(it) }
+                val k = sceneAt(path, j, at, ids.mapNotNull { id -> book[id]?.takeIf { it.role == ResultRole.FACT && id !in used } })
+                val scene = path[k]
+                val results = ArrayList<Result>()
+                for (id in ids) {
                     val r = book[id]
                     when {
                         r == null -> dropped += "thread $i step $j: $id is not a result"
@@ -74,6 +77,7 @@ object ThreadCheck {
                     }
                 }
                 if (results.isEmpty()) { dropped += "thread $i step $j: no result left"; continue }
+                at = k
                 val bridge = s.optString("bridge").trim()
                 val okBridge = if (bridge.codePointCount(0, bridge.length) > MAX_BRIDGE || DIGIT.containsMatchIn(bridge)) {
                     dropped += "thread $i step $j: bridge emptied"; ""
@@ -91,5 +95,17 @@ object ThreadCheck {
             if (results.isEmpty()) null else SpotBundle(s.optString("spot"), results)
         }
         return Checked(threads, spot, dropped)
+    }
+
+    /**
+     * The place in [path] of step [j]'s scene (A-29): the steps go along the path, and a scene may hold more than
+     * one step in a row. It is the path's [j]th scene when that serves one of the step's [fresh] results, else the
+     * first scene from the last step's ([at]) on that serves one, else the [j]th (or the last) for its results to
+     * be taken out against.
+     */
+    private fun sceneAt(path: List<String>, j: Int, at: Int, fresh: List<Result>): Int {
+        fun serves(k: Int) = fresh.any { it.tool in SCENE_TOOLS.getValue(path[k]) }
+        if (j in at until path.size && serves(j)) return j
+        return (at until path.size).firstOrNull(::serves) ?: minOf(j, path.lastIndex).coerceAtLeast(at)
     }
 }
