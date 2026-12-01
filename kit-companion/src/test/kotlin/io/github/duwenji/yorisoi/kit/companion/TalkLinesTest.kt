@@ -49,6 +49,19 @@ class TalkLinesTest {
         assertEquals(listOf("一つ目。", "二つ目。", "三つ目。"), g.more)
     }
 
+    /** Seen on rides on 2026-11-30 and 2026-12-01. */
+    @Test
+    fun `a number that goes on is words, 「1・」 is a mark, and paragraphs after a lone mark are chats`() {
+        assertEquals(listOf("夕焼けですね。", "暗くなりました。"), lines.chats("1・夕焼けですね。\n\n2・暗くなりました。", 3))
+        assertEquals(
+            listOf("3.9キロ走りました。", "この先、右手に龍寳寺があります。", "いいお天気です。"),
+            lines.chats("1：\n3.9キロ走りました。\n\nこの先、右手に龍寳寺があります。\n\nいいお天気です。", 3),
+        )
+        assertEquals(listOf("10:30になりました。", "B"), lines.chats("1：\n10:30になりました。\n2：B", 3))
+        assertEquals(listOf("A。続きの段落。", "B"), lines.chats("1：A。\n\n続きの段落。\n2：B\n3：", 3))
+        assertEquals(listOf(Topic(listOf("一つ目")), Topic(listOf("二つ目"))), lines.bundle("1-1・一つ目\n2-1・二つ目", 3))
+    }
+
     @Test
     fun `chats and narrations read as before`() {
         assertEquals(listOf("A", "B"), lines.chats("1：A\n2：B", 3))
