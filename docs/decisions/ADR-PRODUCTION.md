@@ -84,9 +84,9 @@
 
 | サブドメイン | 向け先 | アプリに組み込むか |
 |---|---|---|
-| `relay.yorisoi-guide.com` | 中継の API Gateway（REST、リージョンのカスタムドメイン） | 組み込む（`AI_RELAY_URL`） |
+| `relay.yorisoi-guide.com` | 中継の API Gateway（REST、リージョンのカスタムドメイン。ステージを直下に置くので、URL に開発用の `api/` は付かない） | 組み込む（`AI_RELAY_URL`） |
 | `tiles.yorisoi-guide.com` | タイル・歌・台帳の CloudFront | 組み込む（`SPOT_TILES_URL`） |
-| `local.yorisoi-guide.com` | スタジオの API Gateway（REST） | 組み込む（`LOCAL_MATERIALS_URL`） |
+| `local.yorisoi-guide.com` | スタジオの API Gateway（REST。同上） | 組み込む（`LOCAL_MATERIALS_URL`） |
 | `audio.yorisoi-guide.com` | スタジオの音声の CloudFront | 組み込まない（スタジオの応答に URL が入る） |
 | `channels.yorisoi-guide.com` | 管理システムの公開用の CloudFront（承認済みチャンネル・リスト） | 内蔵のリスト（W-1）を作ったら組み込む |
 | `console.yorisoi-guide.com` | 管理システムの画面の CloudFront | 組み込まない |
@@ -104,7 +104,7 @@
 
 **段 1 ドメイン・証明書・メール**
 1. Route 53 で `yorisoi-guide.com` を取る（ホストゾーンは登録で自動で作られる）。登録者の連絡先は WHOIS で隠す設定（既定で有効）のままにし、自動更新を有効にする（期限が切れると取り戻すのに 78 USD かかる）。登録者のメールに届く確認のリンクを 15 日以内に開く
-2. ACM の証明書: CloudFront 用は us-east-1、API Gateway 用は ap-northeast-1。どちらも DNS で検証する
+2. ACM の証明書: `*.yorisoi-guide.com` を CloudFront 用は us-east-1、API Gateway 用は ap-northeast-1 に 1 枚ずつ。どちらも DNS で検証する。コード（console）: スタック `YorisoiCerts-prod`（`bin/certs.ts`）で作り、ARN を各スタックが使う
 3. SES のドメインの ID・DKIM・SPF・DMARC、サンドボックスの解除の申請。解除までは、転送先の 2 つの Gmail を SES の ID として確認しておく（サンドボックスでは確認したアドレスにしか送れないため）
 4. コード（console）: `YorisoiMail-prod` を配備し、受信のルールセットを有効にする（P-14）。SMTP の IAM ユーザーと鍵を作り、Gmail の「別のアドレスから送信」に `contact@yorisoi-guide.com` を登録する
 5. 確かめる: 外のアドレスから `contact@`・`alerts@` に送って Gmail に届き、返信が元の差出人に向くこと。Gmail から `contact@` の名前で送り、受け手で SPF・DKIM・DMARC が通ること。ほかのアドレス宛ては断られること
