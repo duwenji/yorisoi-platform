@@ -96,8 +96,8 @@ class AiGateway(
 
     /**
      * The app's language, read at each call (REQ-LANGUAGES D-5・F-2・F-9): every reply but the preparer's hints is
-     * asked for in it, by adding [AppLanguage.instruction] at the end of the system prompt, and a reply mostly in
-     * another language is recorded as unusable. When it is no longer the same once the reply comes back, the
+     * asked for in it, by adding [AppLanguage.instruction] at the end of the system prompt and [AppLanguage.reminder]
+     * at the end of the request, and a reply mostly in another language is recorded as unusable. When it is no longer the same once the reply comes back, the
      * reply isn't returned ([LanguageChangedException], F-2).
      */
     var language: () -> AppLanguage = { Languages.current }
@@ -144,19 +144,20 @@ class AiGateway(
         // Hints are notes for the narrator, in whatever language the pages are (D-10); a review is JSON.
         val spokenIn = if (purpose == Purpose.HINTS || purpose == Purpose.REVIEW) AppLanguage.JA else language()
         val prompt = (if (purpose == Purpose.REVIEW) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
+        val asked = (if (purpose == Purpose.REVIEW) null else spokenIn.reminder)?.let { "$user\n\n$it" } ?: user
         val startedAt = System.currentTimeMillis()
         val kind = if (reviewOf != null && purpose != Purpose.REVIEW) "rewrite" else purpose.name.lowercase()
         fun report(reply: String?, error: String?) = onCall(
             // Hints are written as a list on purpose: only speech counts as notes. A review is JSON, not speech.
             AiCall(
-                kind, c.name, prompt, user, reply, error,
+                kind, c.name, prompt, asked, reply, error,
                 reply?.takeUnless { purpose == Purpose.REVIEW }?.let { OutputCheck.violation(it, spokenIn) }
                     ?.takeUnless { purpose == Purpose.HINTS && it == OutputCheck.NOTES },
                 System.currentTimeMillis() - startedAt,
             ),
         )
         val generated = try {
-            clientFor(c).generateFor(prompt, user, purpose, reviewOf)
+            clientFor(c).generateFor(prompt, asked, purpose, reviewOf)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
