@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.llm
 
+import io.github.duwenji.yorisoi.core.text.AppLanguage
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,6 +25,17 @@ class GroundingCheckTest {
         assertEquals(1, GroundingCheck.ungrounded("天保5年の作だそうです。", given).size)
     }
 
+    /** Seen on 2026-12-01: 「三社祭…在每年4月的第三个星期举行」 to a request that gave no month (C-7). */
+    @Test
+    fun `takes out a sentence with a month the request didn't give, beyond this season`() {
+        val text = "今天天气晴好。三社祭在每年4月的第三个星期举行。"
+        assertEquals(listOf("三社祭在每年4月的第三个星期举行。"), GroundingCheck.ungrounded(text, given, thisMonth = 12))
+        assertEquals(1, GroundingCheck.ungrounded("例大祭は五月です。", given, thisMonth = 12).size)
+        assertTrue(GroundingCheck.ungrounded("例大祭は5月です。", "資料: 例大祭は５月", thisMonth = 12).isEmpty())
+        assertTrue(GroundingCheck.ungrounded("十一月も終わり、もう12月ですね。1月が近づきます。", given, thisMonth = 12).isEmpty())
+        assertTrue(GroundingCheck.ungrounded("3か月ぶりです。11月30日でした。", "日時: 11月30日", thisMonth = 2).isEmpty())
+    }
+
     @Test
     fun `leaves words that only look like a sect, and keeps the marks of the lines`() {
         assertTrue(GroundingCheck.ungrounded("宗教の話はしません。改宗した人もいたかもしれません。", given).isEmpty())
@@ -36,7 +48,7 @@ class ContentReviewTest {
     private val user = "名称: 法立寺\n種別: 寺院"
     private val calls = mutableListOf<Triple<Purpose, String, String?>>()
 
-    private fun review(rounds: Int, vararg replies: String): ContentReview {
+    private fun review(rounds: Int, vararg replies: String, language: AppLanguage = AppLanguage.JA): ContentReview {
         val queue = ArrayDeque(replies.toList())
         return ContentReview(
             narrator = { purpose, _, u, reviewOf ->
@@ -44,7 +56,36 @@ class ContentReviewTest {
                 Generated(queue.removeFirst(), if (reviewOf == null) "id1" else null)
             },
             maxRounds = { rounds },
+            language = { language },
         )
+    }
+
+    /** Seen on 2026-12-01: in Chinese, half the spots' narrations came in Japanese, and their rewrites too (C-13). */
+    @Test
+    fun `a first draft in another language is asked for again once, and reviewed only when it then is in the app's`() = runBlocking {
+        val r = review(3, "こちらが了源寺です。静かなお寺ですね。", "这里是了源寺。是一座安静的寺院。", """{"issues": []}""", language = AppLanguage.ZH_HANS)
+            .make(Purpose.GUIDE, "s", user)
+        assertEquals("这里是了源寺。是一座安静的寺院。", r.text)
+        assertEquals(listOf(Purpose.GUIDE, Purpose.GUIDE, Purpose.REVIEW), calls.map { it.first })
+        assertEquals(listOf(null, "id1", "id1"), calls.map { it.third })
+        assertTrue(calls[1].second.endsWith(ContentReview.LANGUAGE_AGAIN))
+    }
+
+    @Test
+    fun `a draft still in another language isn't reviewed, and a rewrite in another language is left out`() = runBlocking {
+        val off = review(3, "こちらが了源寺です。", "やはり了源寺です。", language = AppLanguage.ZH_HANS).make(Purpose.GUIDE, "s", user)
+        assertEquals(Reviewed("こちらが了源寺です。", 0, false, emptyList()), off)
+        assertEquals(2, calls.size)
+        calls.clear()
+        val r = review(
+            3,
+            "这里是了源寺。以前有一个大池塘。",
+            issues("以前有一个大池塘。"),
+            "こちらが了源寺です。",
+            language = AppLanguage.ZH_HANS,
+        ).make(Purpose.GUIDE, "s", user)
+        assertEquals("这里是了源寺。", r.text)
+        assertEquals(0, r.rewrites)
     }
 
     private fun issues(vararg texts: String) =

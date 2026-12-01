@@ -109,10 +109,8 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
         .mapNotNull { line -> if (NUMBER.containsMatchIn(line)) NUMBER.replace(line, "").takeIf { it.isNotBlank() } else line }
         .joinToString("\n").replace(BLANKS, "\n\n").trim()
 
-    private fun isMore(line: String): Boolean {
-        val t = line.trim()
-        return t.startsWith("続き") || t.startsWith("【続き") || t.startsWith("[続き") || t.startsWith("（続き") || t.startsWith("(続き")
-    }
+    /** 「続き」, also as the AI wrote it in Chinese characters (「续き」「續き」, seen on 2026-12-01), with the brackets AIs add. */
+    private fun isMore(line: String): Boolean = MORE_START.containsMatchIn(line)
 
     companion object {
         /** The most lines after a narration (TALK-QUALITY S-4: one to three). */
@@ -124,7 +122,8 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
          */
         private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*[：:．.、・)）](?![0-9０-９])")
         private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、・)）](?![0-9０-９])[ 　]*")
-        private val MORE = Regex("^[ 　]*[【\\[（(]?続き[】\\]）)]?[ 　]*[：:]?[ 　]*")
+        private val MORE = Regex("^[ 　]*[【\\[（(]?[続续續]き[】\\]）)]?[ 　]*[：:]?[ 　]*")
+        private val MORE_START = Regex("^[ 　]*[【\\[（(]?[続续續]き")
 
         private val BLANKS = Regex("\n{3,}")
         private val PARAGRAPH = Regex("\n[ 　]*\n")

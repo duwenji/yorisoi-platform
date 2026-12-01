@@ -45,7 +45,21 @@ enum class AppLanguage(val tag: String, val charsPerSecond: Int) {
         KO -> instructionFor("韓国語", "日本語の読みをハングルで書き（例: 센소지）")
     }
 
+    /**
+     * A short word to add at the end of the request too, or null for Japanese (D-5): with the request, the map's
+     * data and the materials all in Japanese, the AI wrote a spot's narration in Japanese about half the time when
+     * only [instruction] asked otherwise (seen on 2026-12-01 in Chinese).
+     */
+    val reminder: String? get() = when (this) {
+        JA -> null
+        EN -> reminderFor("英語")
+        ZH_HANS -> reminderFor("中国語（簡体字）")
+        KO -> reminderFor("韓国語")
+    }
+
     companion object {
+        private fun reminderFor(language: String) = "（答えは${language}だけで話す。「1：」「続き：」の印は日本語の形のまま書く）"
+
         /** The language used when none of the device's languages is one of these (D-3). */
         val FALLBACK: AppLanguage = EN
 

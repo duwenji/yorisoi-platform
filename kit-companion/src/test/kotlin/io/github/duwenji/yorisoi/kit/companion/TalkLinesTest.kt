@@ -62,6 +62,14 @@ class TalkLinesTest {
         assertEquals(listOf(Topic(listOf("一つ目")), Topic(listOf("二つ目"))), lines.bundle("1-1・一つ目\n2-1・二つ目", 3))
     }
 
+    /** Seen on 2026-12-01: in Chinese, the AI wrote 「续き：」 and it was read out. */
+    @Test
+    fun `a more written in Chinese characters is a mark too`() {
+        val g = lines.guide("这里就是隅田公园。\n\n续き：过去有渡船码头。\n續き：最北端有一座小山丘。\n【続き】还有一个。")
+        assertEquals("这里就是隅田公园。", g.text)
+        assertEquals(listOf("过去有渡船码头。", "最北端有一座小山丘。", "还有一个。"), g.more)
+    }
+
     @Test
     fun `chats and narrations read as before`() {
         assertEquals(listOf("A", "B"), lines.chats("1：A\n2：B", 3))

@@ -65,11 +65,13 @@ class AiGatewayTest {
         reply("ここは浅草寺です。とても古いお寺で、多くの人が訪れます。")
         gateway.generate(Purpose.GUIDE, "system", "user")
         assertTrue(calls.single().system.startsWith("system\n\n答えはすべて英語で話す。"))
+        assertEquals("user\n\n" + AppLanguage.EN.reminder, calls.single().user)
         assertEquals(OutputCheck.OTHER_LANGUAGE, calls.single().violation)
         // The preparer's hints stay as the pages are.
         reply("- 浅草寺は628年に建てられた")
         gateway.generate(Purpose.HINTS, "system", "user")
         assertEquals("system", calls.last().system)
+        assertEquals("user", calls.last().user)
     }
 
     @Test

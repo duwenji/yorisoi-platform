@@ -2,6 +2,8 @@ package io.github.duwenji.yorisoi.kit.llm
 
 import io.github.duwenji.yorisoi.core.prompt.CommonPrompts
 import io.github.duwenji.yorisoi.core.prompt.PromptTemplates
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.LanguageCheck
 import org.json.JSONException
 import org.json.JSONObject
 import kotlin.coroutines.cancellation.CancellationException
@@ -41,14 +43,18 @@ fun interface Narrator {
  * [maxRounds] rewrites are done (C-4・C-12). A bundle of chats is reviewed and rewritten whole (S-7).
  *
  * Kept talk is made this way ahead of time (C-5); talk that answers an event right away isn't (C-6).
+ *
+ * A first draft not in the app's [language] is asked for again once in it, and isn't reviewed (C-13): a review
+ * and rewrites of it would keep its language. A rewrite not in the app's language is left out.
  */
 class ContentReview(
     private val narrator: Narrator,
     private val maxRounds: () -> Int,
     private val templates: PromptTemplates = CommonPrompts.templates { error("ContentReview reads only the shared frame: $it") },
     private val clock: () -> Long = System::currentTimeMillis,
+    private val language: () -> AppLanguage = { AppLanguage.JA },
 ) {
-    constructor(gateway: AiGateway) : this(Narrator(gateway::generateFor), gateway::reviewMaxRounds)
+    constructor(gateway: AiGateway) : this(Narrator(gateway::generateFor), gateway::reviewMaxRounds, language = { gateway.language() })
 
     /** Hears of every narration reviewed, for the developer's record (C-11). */
     var onReviewed: (ReviewRecord) -> Unit = {}
@@ -64,10 +70,26 @@ class ContentReview(
         val first = narrator.generate(purpose, system, user, null)
         val removed = mutableListOf<String>()
         fun machine(text: String): String = GroundingCheck.withoutUngrounded(text, user).let { (kept, dropped) -> removed += dropped; kept }
+        val lang = language()
+        fun offLanguage(text: String) = LanguageCheck.isOff(text, lang)
 
-        val drafts = mutableListOf(machine(first.text))
+        var opening = first.text
+        var inLanguage = !offLanguage(opening)
+        if (!inLanguage) {
+            val again = try {
+                narrator.generate(purpose, system, "$user\n\n$LANGUAGE_AGAIN", first.reviewId)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: LanguageChangedException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+            if (again != null && !offLanguage(again.text)) { opening = again.text; inLanguage = true }
+        }
+        val drafts = mutableListOf(machine(opening))
         val issues = mutableListOf<List<Issue>>()
-        val rounds = maxRounds().coerceIn(0, MAX_ROUNDS)
+        val rounds = if (inLanguage) maxRounds().coerceIn(0, MAX_ROUNDS) else 0
         var reviewed = false
         if (rounds > 0) {
             while (true) {
@@ -92,6 +114,7 @@ class ContentReview(
                 } catch (e: Exception) {
                     break
                 }
+                if (offLanguage(rewritten.text)) break
                 drafts += machine(rewritten.text)
             }
         }
@@ -128,6 +151,9 @@ class ContentReview(
         )
 
     companion object {
+        /** Added to the request when the first draft wasn't in the app's language (C-13). */
+        const val LANGUAGE_AGAIN = "前の答えは、指定の言語で書かれていませんでした。同じ内容を、指定の言語で書き直してください。"
+
         /** The most rewrites the relay may ask for (C-12). */
         const val MAX_ROUNDS = 5
 
