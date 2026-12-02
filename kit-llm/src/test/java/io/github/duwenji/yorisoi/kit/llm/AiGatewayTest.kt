@@ -65,13 +65,21 @@ class AiGatewayTest {
         reply("ここは浅草寺です。とても古いお寺で、多くの人が訪れます。")
         gateway.generate(Purpose.GUIDE, "system", "user")
         assertTrue(calls.single().system.startsWith("system\n\n答えはすべて英語で話す。"))
-        assertEquals("user\n\n" + AppLanguage.EN.reminder, calls.single().user)
+        assertEquals("user\n\n（答えは英語だけで話す。印や番号は付けない）", calls.single().user)
         assertEquals(OutputCheck.OTHER_LANGUAGE, calls.single().violation)
         // The preparer's hints stay as the pages are.
         reply("- 浅草寺は628年に建てられた")
         gateway.generate(Purpose.HINTS, "system", "user")
         assertEquals("system", calls.last().system)
         assertEquals("user", calls.last().user)
+    }
+
+    @Test
+    fun `the reminder keeps the marks only when the system prompt or the request asks for them`() = runBlocking {
+        gateway.language = { AppLanguage.EN }
+        reply("Here is Sensō-ji.")
+        gateway.generate(Purpose.GUIDE, "続きは「続き：」の後に書く", "user")
+        assertEquals("user\n\n（答えは英語だけで話す。「1：」「続き：」の印は日本語の形のまま書く）", calls.single().user)
     }
 
     @Test
