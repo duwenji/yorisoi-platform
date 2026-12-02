@@ -118,10 +118,12 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
 
         /**
          * 「1-2：」: a topic's number and its part's (S-2), in half- or full-width, with the marks AIs write (「1・」
-         * seen on 2026-11-30). Not a number that goes on (「3.9キロ」「10:30」 opening a line).
+         * seen on 2026-11-30). Not a number that goes on (「3.9キロ」「10:30」 opening a line): only a half-width colon or a
+         * point is read as part of a number when a digit follows; 「3-1：1分ほど」 is a mark (seen on 2026-12-02).
          */
-        private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*[：:．.、・)）](?![0-9０-９])")
-        private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*[：:．.、・)）](?![0-9０-９])[ 　]*")
+        private const val SEPARATOR = "(?:[：、・)）]|[:．.](?![0-9０-９]))"
+        private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*$SEPARATOR")
+        private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*$SEPARATOR[ 　]*")
         private val MORE = Regex("^[ 　]*[【\\[（(]?[続续續]き[】\\]）)]?[ 　]*[：:]?[ 　]*")
         private val MORE_START = Regex("^[ 　]*[【\\[（(]?[続续續]き")
 
