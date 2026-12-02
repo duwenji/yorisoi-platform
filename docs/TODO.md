@@ -4,7 +4,7 @@
 
 ## 本番の環境
 
-- [ ] 本番のアカウント・独自ドメイン・4 つのスタック・アプリの接続先を作る（[ADR-PRODUCTION](decisions/ADR-PRODUCTION.md)、承認済み）。段 0 は済んだ（console の配備の手順「アカウントの守り」。知らせはすべて届くことを確かめた）。段 1 はドメイン・メール（SPF・DKIM・DMARC は PASS）・証明書・各スタックの独自ドメインのコードまで済み、SES のサンドボックスの解除も済んだ。次は段 2（中継）
+- [ ] 本番のアカウント・独自ドメイン・4 つのスタック・アプリの接続先を作る（[ADR-PRODUCTION](decisions/ADR-PRODUCTION.md)、承認済み）。段 0 は済んだ（console の配備の手順「アカウントの守り」。知らせはすべて届くことを確かめた）。段 1 はドメイン・メール（SPF・DKIM・DMARC は PASS）・証明書・各スタックの独自ドメインのコードまで済み、SES のサンドボックスの解除も済んだ。段 2 は本番の中継 `https://relay.yorisoi-guide.com/` の配備まで済んだ（Play Integrity の判定のない要求・偽の判定が断られることを確かめた。Google Cloud のプロジェクトは `yorisoi-guide-prod`、番号 196680124487）。内部テストのビルドで解説が返ることは段 6 で確かめる。次は段 3（タイル）
 
 ## 共通基盤
 
@@ -13,11 +13,10 @@
 
 ## 運営の AI（中継）
 
-[API-AI-RELAY](contracts/API-AI-RELAY.md)。中継は開発用（yorisoi-console の `YorisoiAiRelay-dev`）だけを配備し、両アプリのリリース版も開発用を使っています。
+[API-AI-RELAY](contracts/API-AI-RELAY.md)。中継は開発用（yorisoi-console の `YorisoiAiRelay-dev`）と本番（`YorisoiAiRelay-prod`）を配備しています。両アプリのリリース版は、本番への切り替え（ADR-PRODUCTION 段 6）までは開発用を使っています。
 
 - [ ] 中継のモデルを Claude Haiku 4.5 に切り替えることがあれば、その前にアカウントで Anthropic のユースケースを申告する
-- [ ] 運営の AI 全体の 1 か月の予算を決める（本番に出す前。API-AI-RELAY 未決事項 No.2）
-- [ ] 本番の中継の配備と Play Integrity の確認。アプリ側の作業は各アプリの TODO「Google Play での公開」
+- [ ] 内部テストのビルドを本番の中継につないで確かめる（ADR-PRODUCTION 段 6）。アプリ側の作業は各アプリの TODO「Google Play での公開」
 
 ## 準備役（その場で調べて話す）
 
