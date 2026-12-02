@@ -63,8 +63,22 @@ object GroundingCheck {
             if (t.isEmpty()) continue
             out = out.replace(t, "")
         }
-        return out.lines().joinToString("\n") { it.replace(Regex("[ 　]{2,}"), " ").trimEnd() }
+        return out.lines().joinToString("\n") { tidy(it.replace(Regex("[ 　]{2,}"), " ").trimEnd()) }
             .replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+
+    /**
+     * A line after part of it was taken out: without the commas left at its start or doubled («不知不觉也走了八百米了»
+     * taken out of «…了，今天…» left «，今天…»; seen on 2026-12-02 in Chinese), and empty when only marks are left.
+     * A line's mark (「2-1：」) stays in front.
+     */
+    private fun tidy(line: String): String {
+        val mark = LINE_MARK.find(line)?.value.orEmpty()
+        val body = line.substring(mark.length)
+            .replace(DOUBLED_COMMA, "$1")
+            .replace(COMMA_BEFORE_END, "$1")
+            .trimStart { it in LEADING_PUNCTUATION }
+        return if (body.any { it.isLetterOrDigit() }) mark + body else mark.trimEnd()
     }
 
     private fun currentMonth(): Int = java.util.Calendar.getInstance().get(java.util.Calendar.MONTH) + 1
@@ -93,6 +107,11 @@ object GroundingCheck {
 
     /** A sect the request names in a longer or shorter form (浄土真宗 / 真宗) counts as given. */
     private val SECT_CORES = listOf("真宗", "浄土宗", "禅宗", "律宗")
+
+    /** What a line may be left starting with after part of it was taken out. */
+    private const val LEADING_PUNCTUATION = "，、,；;：: 　。．.！？!?"
+    private val DOUBLED_COMMA = Regex("([，、,])[，、, 　]*[，、,]")
+    private val COMMA_BEFORE_END = Regex("[，、,][ 　]*([。．！？!?])")
 }
 
 /** Era names a narration may give a year in (Edo and after, where most spots' years fall, and a few earlier). */

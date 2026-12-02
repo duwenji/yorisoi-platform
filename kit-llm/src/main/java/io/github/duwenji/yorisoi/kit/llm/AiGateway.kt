@@ -144,7 +144,8 @@ class AiGateway(
         // Hints are notes for the narrator, in whatever language the pages are (D-10); a review is JSON.
         val spokenIn = if (purpose == Purpose.HINTS || purpose == Purpose.REVIEW) AppLanguage.JA else language()
         val prompt = (if (purpose == Purpose.REVIEW) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
-        val asked = (if (purpose == Purpose.REVIEW) null else spokenIn.reminder)?.let { "$user\n\n$it" } ?: user
+        // The marks are asked for in the system prompt (a narration's 「続き：」) or in the request (a bundle's 「1-1：」).
+        val asked = (if (purpose == Purpose.REVIEW) null else spokenIn.reminder("$system\n$user"))?.let { "$user\n\n$it" } ?: user
         val startedAt = System.currentTimeMillis()
         val kind = if (reviewOf != null && purpose != Purpose.REVIEW) "rewrite" else purpose.name.lowercase()
         fun report(reply: String?, error: String?) = onCall(

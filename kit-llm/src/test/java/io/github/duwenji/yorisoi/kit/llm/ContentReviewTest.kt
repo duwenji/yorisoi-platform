@@ -42,6 +42,18 @@ class GroundingCheckTest {
         val text = "1-1：曹洞宗のお寺です。歩いてみましょう。\n1-2：続きの話です。"
         assertEquals("1-1：歩いてみましょう。\n1-2：続きの話です。", GroundingCheck.withoutUngrounded(text, given).first)
     }
+
+    @Test
+    fun `taking out part of a sentence leaves no comma at the start and no line of marks only`() {
+        // Seen on 2026-12-02 in Chinese: «，今天二次散步，真有你的。» and «，» were read out.
+        val text = "1-1：深夜很安静。\n2-1：不知不觉也走了八百米了，今天二次散步，真有你的。\n2-2：路上很开阔，只偶尔有灯。"
+        assertEquals(
+            "1-1：深夜很安静。\n2-1：今天二次散步，真有你的。\n2-2：",
+            GroundingCheck.remove(text, listOf("不知不觉也走了八百米了", "路上很开阔，只偶尔有灯")),
+        )
+        assertEquals("歩きました。", GroundingCheck.remove("寺があり、、歩きました。", listOf("寺があり")))
+        assertEquals("寺がありました。", GroundingCheck.remove("寺がありました、古い。", listOf("古い")))
+    }
 }
 
 class ContentReviewTest {

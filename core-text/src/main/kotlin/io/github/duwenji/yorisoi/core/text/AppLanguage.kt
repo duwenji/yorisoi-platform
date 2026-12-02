@@ -48,17 +48,24 @@ enum class AppLanguage(val tag: String, val charsPerSecond: Int) {
     /**
      * A short word to add at the end of the request too, or null for Japanese (D-5): with the request, the map's
      * data and the materials all in Japanese, the AI wrote a spot's narration in Japanese about half the time when
-     * only [instruction] asked otherwise (seen on 2026-12-01 in Chinese).
+     * only [instruction] asked otherwise (seen on 2026-12-01 in Chinese). It speaks of the marks (「1：」「続き：」)
+     * only when [asked] (the instructions and the request) asks for them: said of a request for one line, the AI put them on that line, and they
+     * were read out (seen on 2026-12-02 in Chinese).
      */
-    val reminder: String? get() = when (this) {
-        JA -> null
-        EN -> reminderFor("英語")
-        ZH_HANS -> reminderFor("中国語（簡体字）")
-        KO -> reminderFor("韓国語")
+    fun reminder(asked: String): String? {
+        val language = when (this) {
+            JA -> return null
+            EN -> "英語"
+            ZH_HANS -> "中国語（簡体字）"
+            KO -> "韓国語"
+        }
+        val marks = if (MARKS.containsMatchIn(asked)) "「1：」「続き：」の印は日本語の形のまま書く" else "印や番号は付けない"
+        return "（答えは${language}だけで話す。$marks）"
     }
 
     companion object {
-        private fun reminderFor(language: String) = "（答えは${language}だけで話す。「1：」「続き：」の印は日本語の形のまま書く）"
+        /** Instructions that ask for the marks: 「1：」「1-1：」「続き：」 written in them. */
+        private val MARKS = Regex("「[0-9０-９]+(-[0-9０-９]+)?：」|「続き：」")
 
         /** The language used when none of the device's languages is one of these (D-3). */
         val FALLBACK: AppLanguage = EN
