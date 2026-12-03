@@ -56,6 +56,11 @@ class GroundingCheckTest {
         // Seen on 2026-12-02 in CycleGuide: «気温も12度くらいと冷えすぎず、» was read out.
         assertEquals("1-1：晴れたね。\n1-2：", GroundingCheck.remove("1-1：晴れたね。\n1-2：気温も12度くらいと冷えすぎず、ぽかぽかした陽射しが欲しいくらいかも。", listOf("ぽかぽかした陽射しが欲しいくらいかも。")))
         assertEquals("晴れたね。", GroundingCheck.remove("晴れたね。気温は低く、陽射しが欲しい。", listOf("陽射しが欲しい。")))
+        // Seen on 2026-12-03 in Chinese: «空气总是感觉分外清新。，心情也会开阔起来。» was read out.
+        assertEquals(
+            "空气总是感觉分外清新。心情也会开阔起来。",
+            GroundingCheck.remove("空气总是感觉分外清新。虽然城里的光会映亮夜空，但能这样清晰地看到星星，心情也会开阔起来。", listOf("虽然城里的光会映亮夜空，但能这样清晰地看到星星")),
+        )
     }
 }
 

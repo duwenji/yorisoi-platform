@@ -33,7 +33,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
                 current?.append(line)
             }
         }
-        if (topics.isEmpty()) return chats(reply, count).map { Topic(listOf(it)) }
+        if (topics.isEmpty()) return numberedWithMore(reply)?.take(count) ?: chats(reply, count).map { Topic(listOf(it)) }
         return topics.values.mapNotNull { parts ->
             val first = parts[1]?.toString()?.trim().orEmpty()
             if (first.isEmpty() || !usable(first)) return@mapNotNull null
@@ -58,6 +58,8 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
             val last = parts.lastOrNull()
             when {
                 NUMBER.containsMatchIn(line) -> parts += StringBuilder(NUMBER.replace(line, ""))
+                // 「続き：」 in a reply asked for without it: a mark to take off, not words (seen on 2026-12-03).
+                MORE_MARK.containsMatchIn(line) -> last?.append(MORE.replace(line, ""))
                 byParagraph && blank && last != null && last.isNotBlank() -> parts += StringBuilder(line)
                 else -> last?.append(line)
             }
@@ -70,6 +72,29 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
             return listOfNotNull(reply.trim().takeIf { it.isNotEmpty() })
         }
         return parts.map { it.toString().trim() }.filter { it.isNotEmpty() && usable(it) }.take(count)
+    }
+
+    /**
+     * A bundle the AI wrote as 「1：」 with 「続き：」 for the parts after the first (asked for in 「1-1：」; seen on
+     * 2026-12-03 in Chinese), or null when the reply has no 「続き：」 after a number.
+     */
+    private fun numberedWithMore(reply: String): List<Topic>? {
+        val topics = mutableListOf<MutableList<StringBuilder>>()
+        var more = false
+        for (line in reply.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+            val current = topics.lastOrNull()
+            when {
+                NUMBER.containsMatchIn(line) -> topics += mutableListOf(StringBuilder(NUMBER.replace(line, "")))
+                MORE_MARK.containsMatchIn(line) && current != null -> { current += StringBuilder(MORE.replace(line, "")); more = true }
+                else -> current?.lastOrNull()?.append(line)
+            }
+        }
+        if (!more) return null
+        return topics.mapNotNull { parts ->
+            val texts = parts.map { it.toString().trim() }
+            if (texts.first().isEmpty() || !usable(texts.first())) return@mapNotNull null
+            Topic(texts.filter { it.isNotEmpty() && usable(it) })
+        }
     }
 
     /** [reply] cut at its first 「続き」: the narration before it, and each 「続き」 after, at most [MAX_MORE]. */
@@ -126,6 +151,9 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
         private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*$SEPARATOR[ 　]*")
         private val MORE = Regex("^[ 　]*[【\\[（(]?[続续續]き[】\\]）)]?[ 　]*[：:]?[ 　]*")
         private val MORE_START = Regex("^[ 　]*[【\\[（(]?[続续續]き")
+
+        /** 「続き：」 with its colon: in a chat, where 「続きの…」 may open a line as words. */
+        private val MORE_MARK = Regex("^[ 　]*[【\\[（(]?[続续續]き[】\\]）)]?[ 　]*[：:]")
 
         private val BLANKS = Regex("\n{3,}")
         private val PARAGRAPH = Regex("\n[ 　]*\n")
