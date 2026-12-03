@@ -60,6 +60,12 @@ class TalkLinesTest {
         assertEquals(listOf("10:30になりました。", "B"), lines.chats("1：\n10:30になりました。\n2：B", 3))
         assertEquals(listOf("A。続きの段落。", "B"), lines.chats("1：A。\n\n続きの段落。\n2：B\n3：", 3))
         assertEquals(listOf(Topic(listOf("一つ目")), Topic(listOf("二つ目"))), lines.bundle("1-1・一つ目\n2-1・二つ目", 3))
+        // A full-width colon is a mark even before a digit (「3-1：」 was read out on 2026-12-02).
+        assertEquals(
+            listOf(Topic(listOf("A", "B")), Topic(listOf("1分ほど走ったね。"))),
+            lines.bundle("1-1：A\n1-2：B\n\n2-1：1分ほど走ったね。", 3),
+        )
+        assertEquals(listOf("12月になりました。", "B"), lines.chats("1：12月になりました。\n2：B", 3))
     }
 
     /** Seen on 2026-12-01: in Chinese, the AI wrote 「续き：」 and it was read out. */
