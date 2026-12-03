@@ -69,7 +69,8 @@ object GroundingCheck {
 
     /**
      * A line after part of it was taken out: without the commas left at its start or doubled («不知不觉也走了八百米了»
-     * taken out of «…了，今天…» left «，今天…»; seen on 2026-12-02 in Chinese), without a clause left hanging on a
+     * taken out of «…了，今天…» left «，今天…»; seen on 2026-12-02 in Chinese) or after a full stop («。，心情…»,
+     * 2026-12-03), without a clause left hanging on a
      * comma at its end, and empty when only marks are left.
      * A line's mark (「2-1：」) stays in front.
      */
@@ -78,6 +79,7 @@ object GroundingCheck {
         var body = line.substring(mark.length)
             .replace(DOUBLED_COMMA, "$1")
             .replace(COMMA_BEFORE_END, "$1")
+            .replace(COMMA_AFTER_END, "$1")
             .trimStart { it in LEADING_PUNCTUATION }
         // A clause left hanging on a comma («気温も12度くらいと冷えすぎず、» once its end was taken out): drop it.
         if (body.trimEnd().lastOrNull()?.let { it in "，、," } == true) {
@@ -117,6 +119,7 @@ object GroundingCheck {
     private const val LEADING_PUNCTUATION = "，、,；;：: 　。．.！？!?"
     private val DOUBLED_COMMA = Regex("([，、,])[，、, 　]*[，、,]")
     private val COMMA_BEFORE_END = Regex("[，、,][ 　]*([。．！？!?])")
+    private val COMMA_AFTER_END = Regex("([。．！？!?])[ 　]*[，、,]+[ 　]*")
 }
 
 /** Era names a narration may give a year in (Edo and after, where most spots' years fall, and a few earlier). */

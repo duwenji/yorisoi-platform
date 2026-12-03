@@ -50,7 +50,8 @@ enum class AppLanguage(val tag: String, val charsPerSecond: Int) {
      * data and the materials all in Japanese, the AI wrote a spot's narration in Japanese about half the time when
      * only [instruction] asked otherwise (seen on 2026-12-01 in Chinese). It speaks of the marks (「1：」「続き：」)
      * only when [asked] (the instructions and the request) asks for them: said of a request for one line, the AI put them on that line, and they
-     * were read out (seen on 2026-12-02 in Chinese).
+     * were read out (seen on 2026-12-02 in Chinese). It names no one form: naming 「1：」 made the AI write a
+     * bundle asked for in 「1-1：」 as 「1：」 and 「続き：」 (seen on 2026-12-03 in Chinese).
      */
     fun reminder(asked: String): String? {
         val language = when (this) {
@@ -59,7 +60,7 @@ enum class AppLanguage(val tag: String, val charsPerSecond: Int) {
             ZH_HANS -> "中国語（簡体字）"
             KO -> "韓国語"
         }
-        val marks = if (MARKS.containsMatchIn(asked)) "「1：」「続き：」の印は日本語の形のまま書く" else "印や番号は付けない"
+        val marks = if (MARKS.containsMatchIn(asked)) "印は指示にある形のまま日本語で書く" else "印や番号は付けない"
         return "（答えは${language}だけで話す。$marks）"
     }
 

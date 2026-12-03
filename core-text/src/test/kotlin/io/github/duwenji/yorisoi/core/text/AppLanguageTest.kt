@@ -49,7 +49,7 @@ class AppLanguageTest {
     fun `the reminder speaks of the marks only when they are asked for`() {
         assertNull(AppLanguage.JA.reminder("「続き：」"))
         assertEquals("（答えは中国語（簡体字）だけで話す。印や番号は付けない）", AppLanguage.ZH_HANS.reminder("世間話を一言してください"))
-        val marks = "（答えは中国語（簡体字）だけで話す。「1：」「続き：」の印は日本語の形のまま書く）"
+        val marks = "（答えは中国語（簡体字）だけで話す。印は指示にある形のまま日本語で書く）"
         assertEquals(marks, AppLanguage.ZH_HANS.reminder("続きは「続き：」の後に書く"))
         assertEquals(marks, AppLanguage.ZH_HANS.reminder("「1-1：」「1-2：」の形で"))
         assertEquals(marks, AppLanguage.ZH_HANS.reminder("「1：」「2：」と番号を付ける"))

@@ -68,6 +68,17 @@ class TalkLinesTest {
         assertEquals(listOf("12月になりました。", "B"), lines.chats("1：12月になりました。\n2：B", 3))
     }
 
+    /** Seen on 2026-12-03 in Chinese: a bundle written as 「1：」 and 「続き：」, and 「続き：」 was read out. */
+    @Test
+    fun `a bundle in 「1：」 with 「続き：」 is topics in parts, and 「続き：」 is no words in a chat`() {
+        assertEquals(
+            listOf(Topic(listOf("凉下来了。", "空气清新。")), Topic(listOf("路上挺安静的。", "时间变慢了。")), Topic(listOf("走了0.2公里。"))),
+            lines.bundle("1：凉下来了。\n続き：空气清新。\n\n2：路上挺安静的。\n\n続き：时间变慢了。\n\n3：走了0.2公里。", 3),
+        )
+        assertEquals(listOf("A。B。", "C"), lines.chats("1：A。\n続き：B。\n2：C", 3))
+        assertEquals(listOf(Topic(listOf("A")), Topic(listOf("B"))), lines.bundle("1：A\n2：B", 3))
+    }
+
     /** Seen on 2026-12-01: in Chinese, the AI wrote 「续き：」 and it was read out. */
     @Test
     fun `a more written in Chinese characters is a mark too`() {

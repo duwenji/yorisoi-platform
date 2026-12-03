@@ -79,7 +79,7 @@ class AiGatewayTest {
         gateway.language = { AppLanguage.EN }
         reply("Here is Sensō-ji.")
         gateway.generate(Purpose.GUIDE, "続きは「続き：」の後に書く", "user")
-        assertEquals("user\n\n（答えは英語だけで話す。「1：」「続き：」の印は日本語の形のまま書く）", calls.single().user)
+        assertEquals("user\n\n（答えは英語だけで話す。印は指示にある形のまま日本語で書く）", calls.single().user)
     }
 
     @Test
