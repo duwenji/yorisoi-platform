@@ -88,8 +88,10 @@ fun facilityColor(kind: FacilityKind) = when (kind) {
  * map settles, for attributions that depend on it.
  * The [selected] spot is drawn larger and on top, the others faded, and the map pans to it when
  * it changes. Each change of [recenterRequests] pans back to the user's position.
- * With [fitWalked], the map shows the whole of [walked] each time it changes, as when looking
- * back on a walk with no [location].
+ * [walked] is the whole way; it is drawn as [walkedParts], solid, and [rode], the ways gone by
+ * vehicle, dashed (platform RIDING R-9). Without them, all of [walked] is drawn solid.
+ * With [fitWalked], the map shows the whole way, [rode] too, each time [walked] changes, as when
+ * looking back on a walk with no [location].
  * With [up], the map turns so that bearing (degrees clockwise from north) is at the top, and a
  * small arrow shows north; null keeps north up.
  * [onTilesFailed] is called when OpenStreetMap tiles keep failing to download, so the screen
@@ -116,6 +118,8 @@ fun SpotMap(
     up: Float? = null,
     onTilesFailed: () -> Unit = {},
     onFacilityClick: ((Facility) -> Unit)? = null,
+    walkedParts: List<List<LatLon>> = listOf(walked),
+    rode: List<List<LatLon>> = emptyList(),
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -225,25 +229,21 @@ fun SpotMap(
         // Under the spots, so a bench in a park doesn't cover the park.
         map.overlays += markers.facilities
         // A single point is only where the walk began; the position dot already shows it.
-        if (walked.size >= 2) {
-            val track = markers.walked ?: Polyline(map).apply {
-                outlinePaint.color = WALKED_COLOR
-                outlinePaint.strokeWidth = 4 * density
-                outlinePaint.strokeCap = Paint.Cap.ROUND
-                outlinePaint.strokeJoin = Paint.Join.ROUND
-                infoWindow = null
-            }.also { markers.walked = it }
-            // The list is replaced only when the walk has grown, so this skips most updates.
-            if (walked !== markers.walkedPoints) {
-                track.setPoints(walked.map { GeoPoint(it.lat, it.lon) })
-                markers.walkedPoints = walked
-            }
-            // Under the way ahead, which matters more while walking.
-            map.overlays += track
-            if (fitWalked && walked !== markers.fittedTo) {
-                fitTo(map, walked, density)
-                markers.fittedTo = walked
-            }
+        // The lists are replaced only when the walk has grown, so this skips most updates.
+        if (!sameParts(walkedParts, markers.walkedParts)) {
+            markers.walked = walkedParts.filter { it.size >= 2 }.map { wayLine(map, it, density, dashed = false) }
+            markers.walkedParts = walkedParts
+        }
+        if (!sameParts(rode, markers.rodeParts)) {
+            markers.rode = rode.filter { it.size >= 2 }.map { wayLine(map, it, density, dashed = true) }
+            markers.rodeParts = rode
+        }
+        // Under the way ahead, which matters more while walking.
+        map.overlays += markers.rode
+        map.overlays += markers.walked
+        if (fitWalked && walked.size >= 2 && walked !== markers.fittedTo) {
+            fitTo(map, walked + rode.flatten(), density)
+            markers.fittedTo = walked
         }
         if (route != null) {
             val line = markers.route ?: Polyline(map).apply {
@@ -359,8 +359,10 @@ private class MapMarkers {
     var onSpotClick: (SpotItem) -> Unit = {}
     var me: Marker? = null
     var route: Polyline? = null
-    var walked: Polyline? = null
-    var walkedPoints: List<LatLon>? = null
+    var walked: List<Polyline> = emptyList()
+    var walkedParts: List<List<LatLon>>? = null
+    var rode: List<Polyline> = emptyList()
+    var rodeParts: List<List<LatLon>>? = null
     var fittedTo: List<LatLon>? = null
     var tiles: MapTiles? = null
     var selectedId: String? = null
@@ -384,6 +386,21 @@ private const val HEADING_STEP = 5
 private const val FADED_ALPHA = 0.45f
 /** Wait until panning or zooming pauses before asking for the attribution of the new area. */
 private const val VIEWPORT_SETTLE_MS = 600L
+
+/** Whether [parts] are the very lists [drawn] was made of. */
+private fun sameParts(parts: List<List<LatLon>>, drawn: List<List<LatLon>>?): Boolean =
+    drawn != null && parts.size == drawn.size && parts.indices.all { parts[it] === drawn[it] }
+
+/** A line of the way gone: solid on foot or by bicycle, dashed by vehicle (platform RIDING R-9). */
+private fun wayLine(map: MapView, points: List<LatLon>, density: Float, dashed: Boolean) = Polyline(map).apply {
+    outlinePaint.color = WALKED_COLOR
+    outlinePaint.strokeWidth = (if (dashed) 3 else 4) * density
+    outlinePaint.strokeCap = if (dashed) Paint.Cap.BUTT else Paint.Cap.ROUND
+    outlinePaint.strokeJoin = Paint.Join.ROUND
+    if (dashed) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
+    infoWindow = null
+    setPoints(points.map { GeoPoint(it.lat, it.lon) })
+}
 
 /** Zooms [map] to show all of [points], once it has a size. */
 private fun fitTo(map: MapView, points: List<LatLon>, density: Float) {
