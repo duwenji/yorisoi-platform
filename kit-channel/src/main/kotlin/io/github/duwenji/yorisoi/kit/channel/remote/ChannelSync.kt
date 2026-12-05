@@ -79,6 +79,7 @@ data class ProviderView(
  *   selectors draw from; null while the location is unknown.
  * @param profile what this app is, for choosing the channels it can use (API-CHANNEL-PACKAGE G-4) and the
  *   version it is against `minAppVersions` (API-CHANNEL-LIST P-20).
+ * @param builtIn the operator's list built into this build (API-CHANNEL-LIST 内蔵のリスト), or null for none.
  */
 class ChannelSync(
     private val store: ChannelStore,
@@ -90,6 +91,7 @@ class ChannelSync(
     private val mediaStage: Int = MEDIA_STAGE,
     private val region: () -> Set<String>? = { null },
     private val profile: AppProfile,
+    private val builtIn: BuiltInList? = null,
 ) {
     companion object {
         /** The app shows text and images. */
@@ -127,7 +129,31 @@ class ChannelSync(
         refresh(id, unmetered = false)
     }
 
+    /**
+     * Keeps the built-in list on the device (API-CHANNEL-LIST 内蔵のリスト): adds it if missing, marks a list the
+     * user added with the same id, and drops one an earlier build had built in under another id, with its channels.
+     * A built-in list the user turned off stays off. It is checked against the built-in id like any other on fetching.
+     */
+    fun ensureBuiltIn() {
+        for (old in state.providers.filter { it.builtIn && it.id != builtIn?.id }) {
+            val used = state.installed.any { it.provider == old.id }
+            dropProvider(old.id)
+            if (used) notice(SyncMessages.builtInReplaced(old.name ?: old.id))
+        }
+        val b = builtIn ?: return
+        val existing = state.providers.firstOrNull { it.id == b.id }
+        when {
+            existing == null -> update { it.copy(providers = listOf(ProviderRecord(id = b.id, url = normalizeBase(b.url), builtIn = true)) + it.providers) }
+            !existing.builtIn || existing.url != normalizeBase(b.url) -> updateProvider(b.id) { it.copy(url = normalizeBase(b.url), builtIn = true) }
+        }
+    }
+
     fun removeProvider(providerId: String) {
+        if (state.providers.any { it.id == providerId && it.builtIn }) throw ChannelSyncException(SyncMessages.builtInStays)
+        dropProvider(providerId)
+    }
+
+    private fun dropProvider(providerId: String) {
         state.installed.filter { it.provider == providerId }.forEach { store.deletePackage(it.sha256) }
         state.trials.filter { it.provider == providerId }.forEach { store.deletePackage(it.sha256) }
         update { s ->
@@ -144,6 +170,7 @@ class ChannelSync(
 
     /** Refreshes the enabled providers not tried for [REFRESH_EVERY] (at start-up and when a walk starts). */
     fun refreshDue(unmetered: Boolean) {
+        ensureBuiltIn()
         for (p in state.providers) {
             if (p.enabled && (p.triedAt == null || Duration.between(p.triedAt, now()) >= REFRESH_EVERY)) refresh(p.id, unmetered)
         }
@@ -153,6 +180,7 @@ class ChannelSync(
     }
 
     fun refreshAll(unmetered: Boolean) {
+        ensureBuiltIn()
         state.providers.filter { it.enabled }.forEach { refresh(it.id, unmetered) }
         noticeExpiredLists()
     }
@@ -297,7 +325,7 @@ class ChannelSync(
     }.sortedBy { it.name }
 
     /** Each provider with its channels and how they stand, for the settings. */
-    fun providers(): List<ProviderView> = state.providers.map { p ->
+    fun providers(): List<ProviderView> = state.providers.sortedByDescending { it.builtIn }.map { p ->
         val valid = validList(p.id)
         val list = valid?.second
         val mine = state.installed.filter { it.provider == p.id }

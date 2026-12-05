@@ -41,6 +41,8 @@ class ThirdPartyChannels(
     private val developerMode: StateFlow<Boolean>,
     /** The device's region and those around it, for what selectors draw from (API-MATERIALS P-6); null when unknown. */
     region: () -> Set<String>? = { null },
+    /** The operator's list built into this build (API-CHANNEL-LIST 内蔵のリスト), or null for none. */
+    builtIn: BuiltInList? = null,
 ) {
     private val sync = ChannelSync(
         store = ChannelStore(dir),
@@ -51,6 +53,7 @@ class ThirdPartyChannels(
         allowLocalHttp = allowLocalHttp,
         region = region,
         profile = profile,
+        builtIn = builtIn,
     )
     private val lock = Mutex()
 

@@ -220,6 +220,85 @@ class ChannelSyncTest {
         assertTrue(folder.root.resolve("pkg").listFiles().orEmpty().isEmpty())
     }
 
+    private fun syncWith(builtIn: BuiltInList?) =
+        ChannelSync(ChannelStore(folder.root), http, TinkEd25519, appVersion = 1, now = { clock }, profile = walkProfile(1), builtIn = builtIn)
+
+    @Test
+    fun `the built-in list is added and fetched without the user typing it, and comes first`() {
+        publish(1, alice to 1)
+        val other = "https://other.example"
+        val otherProvider = TestProvider()
+        files["$other/.well-known/sanpo-channels"] = otherProvider.discovery().toByteArray()
+        files["$other/v1/channels.json"] = otherProvider.list(1, JSONArray(), JSONArray(), clock, clock.plus(Duration.ofDays(14))).toByteArray()
+        sync.addProvider(other, otherProvider.id)
+
+        sync = syncWith(BuiltInList("$base/", provider.id))
+        sync.refreshDue(unmetered = false)
+        val views = sync.providers()
+        assertEquals(listOf(provider.id, otherProvider.id), views.map { it.record.id })
+        assertTrue(views[0].record.builtIn)
+        assertEquals(base, views[0].record.url)
+        assertEquals(ListedStatus.AVAILABLE, views[0].channels.single().status)
+        // Listed, but nothing is taken onto the device until the user chooses it.
+        assertTrue(sync.stations(standard).isEmpty())
+    }
+
+    @Test
+    fun `a built-in list whose server shows another key is not used`() {
+        publish(1, alice to 1)
+        sync = syncWith(BuiltInList(base, TestProvider().id))
+        sync.refreshDue(unmetered = false)
+        val view = sync.providers().single()
+        assertFalse(view.listValid)
+        assertNotNull(view.record.error)
+    }
+
+    @Test
+    fun `a list the user added is kept as the built-in one, with its channels`() {
+        publish(1, alice to 1)
+        useKamakura()
+        sync = syncWith(BuiltInList(base, provider.id))
+        sync.refreshDue(unmetered = false)
+        assertTrue(sync.providers().single().record.builtIn)
+        assertEquals(1, sync.stations(standard).size)
+    }
+
+    @Test
+    fun `the built-in list can be turned off but not removed, and stays off`() {
+        publish(1, alice to 1)
+        sync = syncWith(BuiltInList(base, provider.id))
+        sync.refreshDue(unmetered = false)
+        sync.install(provider.id, "kamakura-history")
+        assertThrows(ChannelSyncException::class.java) { sync.removeProvider(provider.id) }
+        sync.setEnabled(provider.id, false)
+        assertTrue(sync.stations(standard).isEmpty())
+
+        sync = syncWith(BuiltInList(base, provider.id))
+        clock = clock.plus(Duration.ofDays(2))
+        sync.refreshDue(unmetered = false)
+        assertFalse(sync.providers().single().record.enabled)
+        assertTrue(sync.stations(standard).isEmpty())
+    }
+
+    @Test
+    fun `a built-in list replaced by an app update goes with its channels, and the user is told`() {
+        publish(1, alice to 1)
+        sync = syncWith(BuiltInList(base, provider.id))
+        sync.refreshDue(unmetered = false)
+        sync.install(provider.id, "kamakura-history")
+
+        val next = TestProvider()
+        val nextBase = "https://next.example"
+        files["$nextBase/.well-known/sanpo-channels"] = next.discovery().toByteArray()
+        files["$nextBase/v1/channels.json"] = next.list(1, JSONArray(), JSONArray(), clock, clock.plus(Duration.ofDays(14))).toByteArray()
+        sync = syncWith(BuiltInList(nextBase, next.id))
+        sync.refreshDue(unmetered = false)
+        assertEquals(listOf(next.id), sync.providers().map { it.record.id })
+        assertTrue(sync.stations(standard).isEmpty())
+        assertTrue(folder.root.resolve("pkg").listFiles().orEmpty().isEmpty())
+        assertEquals(1, sync.state.notices.size)
+    }
+
     /** A package on the trial path and a ticket for it, as the console issues one (API-CHANNEL-LIST 試用チケット). */
     private fun ticketFor(publisher: TestPublisher, version: Int, channel: String = "kamakura-history", days: Long = 7, ticketPublisher: String = publisher.accountId): String {
         val zip = publisher.packageZip("kamakura-history", version)

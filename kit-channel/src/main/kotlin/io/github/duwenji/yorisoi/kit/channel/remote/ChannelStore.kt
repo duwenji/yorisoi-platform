@@ -5,7 +5,10 @@ import org.json.JSONObject
 import java.io.File
 import java.time.Instant
 
-/** A provider the user added (API-CHANNEL-LIST 設定画面のリスト), with the documents last accepted from it. */
+/** The operator's list built into the app for this build (API-CHANNEL-LIST 内蔵のリスト). */
+data class BuiltInList(val url: String, val id: String)
+
+/** A provider the user added, or the built-in one (API-CHANNEL-LIST 設定画面のリスト), with the documents last accepted from it. */
 data class ProviderRecord(
     val id: String,
     /** Where the provider is; `/.well-known/sanpo-channels` is under it. */
@@ -24,6 +27,8 @@ data class ProviderRecord(
     val error: String? = null,
     /** The user was told the list expired, so it is said once. */
     val expiryNoticed: Boolean = false,
+    /** The app's built-in list: it can be turned off but not removed. */
+    val builtIn: Boolean = false,
 )
 
 /** A third-party channel the user chose to use: its package is kept on the device. */
@@ -136,7 +141,7 @@ class ChannelStore(private val dir: File) {
                 .putOpt("name", p.name).putOpt("discovery", p.discovery).putOpt("list", p.list)
                 .putOpt("keysetSeq", p.keysetSeq).putOpt("listSeq", p.listSeq).putOpt("listSha256", p.listSha256)
                 .putOpt("fetchedAt", p.fetchedAt?.toString()).putOpt("triedAt", p.triedAt?.toString())
-                .putOpt("error", p.error).put("expiryNoticed", p.expiryNoticed)
+                .putOpt("error", p.error).put("expiryNoticed", p.expiryNoticed).put("builtIn", p.builtIn)
         }))
         .put("installed", JSONArray(state.installed.map { c ->
             JSONObject().put("provider", c.provider).put("id", c.id).put("version", c.version)
@@ -158,7 +163,7 @@ class ChannelStore(private val dir: File) {
                 name = p.str("name"), discovery = p.str("discovery"), list = p.str("list"),
                 keysetSeq = p.int("keysetSeq"), listSeq = p.int("listSeq"), listSha256 = p.str("listSha256"),
                 fetchedAt = p.str("fetchedAt")?.let(Instant::parse), triedAt = p.str("triedAt")?.let(Instant::parse),
-                error = p.str("error"), expiryNoticed = p.optBoolean("expiryNoticed"),
+                error = p.str("error"), expiryNoticed = p.optBoolean("expiryNoticed"), builtIn = p.optBoolean("builtIn"),
             )
         },
         installed = o.optJSONArray("installed").objects().map { c ->
