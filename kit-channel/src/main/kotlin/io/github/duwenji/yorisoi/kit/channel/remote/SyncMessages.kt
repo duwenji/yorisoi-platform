@@ -94,6 +94,16 @@ internal object SyncMessages {
         "列表（$list）已过期，其中的频道暂时无法使用。能够获取后会恢复",
         "목록($list)의 기한이 지나 그 채널은 사용할 수 없습니다. 가져올 수 있게 되면 돌아옵니다",
     )
+    val builtInStays get() = localized(
+        "アプリに内蔵のリストは外せません。オフにはできます", "The app's built-in list can't be removed, but it can be turned off",
+        "应用内置的列表无法移除，但可以关闭", "앱에 내장된 목록은 뺄 수 없습니다. 끌 수는 있습니다",
+    )
+    fun builtInReplaced(list: String) = localized(
+        "アプリに内蔵のリストが変わったため、前のリスト（$list）とそのチャンネルを外しました",
+        "The app's built-in list changed, so the previous list ($list) and its channels were removed",
+        "应用内置的列表已更换，因此移除了之前的列表（$list）及其频道",
+        "앱에 내장된 목록이 바뀌어 이전 목록($list)과 그 채널을 뺐습니다",
+    )
     val httpsOnly get() = localized(
         "URL は https:// で始まる必要があります", "The URL must start with https://", "URL 必须以 https:// 开头", "URL은 https://로 시작해야 합니다",
     )
