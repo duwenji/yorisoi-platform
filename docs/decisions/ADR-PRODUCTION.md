@@ -56,7 +56,7 @@
 - console 鍵の手順書（docs/operations/keys.md）2〜4 章
 - API-AI-RELAY AR-4・R-10・R-19・R-20、未決事項 No.1
 - API-CHANNEL-LIST L-4・L-5
-- API-SPOT-TILES 未決事項 No.2
+- API-SPOT-TILES ST-1（リリース版の接続先）
 - REQ-STUDIO・REQ-NOTES N-3（Play のデータ セーフティ）
 - エコシステム TODO「運営の AI（中継）」「スポットのタイル」「その場の素材」「公開サーバーの負荷」
 
