@@ -4,9 +4,8 @@
 
 ## 本番の環境
 
-本番は配備してある: 中継 `https://relay.yorisoi-guide.com/`・タイル `https://tiles.yorisoi-guide.com/`・スタジオ `https://local.yorisoi-guide.com/`・管理システム `https://console.yorisoi-guide.com`（リスト `https://channels.yorisoi-guide.com`、「Yorisoi 公式チャンネル」）。構成と決まりは [console ARCH-001](https://github.com/duwenji/yorisoi-console/blob/main/docs/design/architecture.md)（図 8・A-2・A-17・A-24〜A-28）。両アプリのリリース版は 1.25.0 から本番につながる。
+本番は配備してある: 中継 `https://relay.yorisoi-guide.com/`・タイル `https://tiles.yorisoi-guide.com/`・スタジオ `https://local.yorisoi-guide.com/`・管理システム `https://console.yorisoi-guide.com`（リスト `https://channels.yorisoi-guide.com`、「Yorisoi 公式チャンネル」）。構成と決まりは [console ARCH-001](https://github.com/duwenji/yorisoi-console/blob/main/docs/design/architecture.md)（図 8・A-2・A-17・A-24〜A-28）。両アプリのリリース版は 1.25.0 から本番につながる（実機に Play から入れて、運営の AI の話・今日の残り回数・一言を確かめた、2026-12-05）。
 
-- [ ] 1.25.0 を実機に Play から入れて、運営の AI の話が返ること・一言を置けることを確かめる（各アプリの TODO「Google Play での公開」）
 - [ ] 本番の運用で決めること: 配備を GitHub Actions に移すか・本番に出すものの選び方、第三者のチャンネルの受け付けと内蔵のリスト、別のアカウントに移す条件、東京リージョンの停止への備え（console ARCH-001 未決事項 No.7〜10）
 
 ## 共通基盤
