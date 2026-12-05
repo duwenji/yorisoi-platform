@@ -4,7 +4,10 @@
 
 ## 本番の環境
 
-- [ ] 本番のアカウント・独自ドメイン・4 つのスタック・アプリの接続先を作る（[ADR-PRODUCTION](decisions/ADR-PRODUCTION.md)、承認済み）。段 0 は済んだ（console の配備の手順「アカウントの守り」。知らせはすべて届くことを確かめた）。段 1 はドメイン・メール（SPF・DKIM・DMARC は PASS）・証明書・各スタックの独自ドメインのコードまで済み、SES のサンドボックスの解除も済んだ。段 2 は本番の中継 `https://relay.yorisoi-guide.com/` の配備まで済んだ（Play Integrity の判定のない要求・偽の判定が断られることを確かめた。Google Cloud のプロジェクトは `yorisoi-guide-prod`、番号 196680124487）。内部テストのビルドで解説が返ることは段 6 で確かめる。段 3 は本番のタイル `https://tiles.yorisoi-guide.com/` の配備・1 回目の作成・季節の歌の配信まで済んだ。段 4 は本番のスタジオ `https://local.yorisoi-guide.com/` の配備まで済んだ（利用規約が取れることを確かめた。一言を置いて確認の AI が通ることは、本番の中継のセッションが要るので段 6 で確かめる）。段 5 は本番の管理システム `https://console.yorisoi-guide.com`・`https://channels.yorisoi-guide.com`（リストの名前「Yorisoi 公式チャンネル」、リストID `sc1zwmny5rm2d7avnqxvbktken5kbtlquxr`）の配備、ルート鍵と最初の鍵セット、準拠テスト、準備役の台帳（東京・福井）と除外リストの公開まで済んだ。次は段 6（アプリの接続先）
+本番は配備してある: 中継 `https://relay.yorisoi-guide.com/`・タイル `https://tiles.yorisoi-guide.com/`・スタジオ `https://local.yorisoi-guide.com/`・管理システム `https://console.yorisoi-guide.com`（リスト `https://channels.yorisoi-guide.com`、「Yorisoi 公式チャンネル」）。構成と決まりは [console ARCH-001](https://github.com/duwenji/yorisoi-console/blob/main/docs/design/architecture.md)（図 8・A-2・A-17・A-24〜A-28）。両アプリのリリース版は 1.25.0 から本番につながる。
+
+- [ ] 1.25.0 を実機に Play から入れて、運営の AI の話が返ること・一言を置けることを確かめる（各アプリの TODO「Google Play での公開」）
+- [ ] 本番の運用で決めること: 配備を GitHub Actions に移すか・本番に出すものの選び方、第三者のチャンネルの受け付けと内蔵のリスト、別のアカウントに移す条件、東京リージョンの停止への備え（console ARCH-001 未決事項 No.7〜10）
 
 ## 共通基盤
 
@@ -13,10 +16,9 @@
 
 ## 運営の AI（中継）
 
-[API-AI-RELAY](contracts/API-AI-RELAY.md)。中継は開発用（yorisoi-console の `YorisoiAiRelay-dev`）と本番（`YorisoiAiRelay-prod`）を配備しています。両アプリのリリース版は、本番への切り替え（ADR-PRODUCTION 段 6）までは開発用を使っています。
+[API-AI-RELAY](contracts/API-AI-RELAY.md)。中継は開発用（yorisoi-console の `YorisoiAiRelay-dev`）と本番（`YorisoiAiRelay-prod`）を配備しています。両アプリのリリース版は 1.25.0 から本番を使います。
 
 - [ ] 中継のモデルを Claude Haiku 4.5 に切り替えることがあれば、その前にアカウントで Anthropic のユースケースを申告する
-- [ ] 内部テストのビルドを本番の中継につないで確かめる（ADR-PRODUCTION 段 6）。アプリ側の作業は各アプリの TODO「Google Play での公開」
 
 ## 準備役（その場で調べて話す）
 
@@ -35,7 +37,7 @@
 
 ## スポットのタイル
 
-[API-SPOT-TILES](contracts/API-SPOT-TILES.md)。配信は開発用（yorisoi-console の `YorisoiSpotTiles-dev`）と本番（`YorisoiSpotTiles-prod`、`https://tiles.yorisoi-guide.com/`）があり、両アプリのリリース版はまだ開発用を使っています（本番への切り替えは ADR-PRODUCTION 段 6）。
+[API-SPOT-TILES](contracts/API-SPOT-TILES.md)。配信は開発用（yorisoi-console の `YorisoiSpotTiles-dev`）と本番（`YorisoiSpotTiles-prod`、`https://tiles.yorisoi-guide.com/`）があり、両アプリのリリース版は 1.25.0 から本番を使います。
 
 - [ ] 技術チュートリアルの追従
 - [ ] スポットの Wikidata の情報（[REQ-WIKIDATA](requirements/REQ-WIKIDATA.md)）: バッチ（X-1）、kit-geo（X-2）、両アプリ（X-3・X-4）、技術チュートリアル（X-5）、実機の確認（X-6）
