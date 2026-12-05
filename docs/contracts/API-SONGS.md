@@ -52,7 +52,7 @@
 | 環境 | 基点 |
 |---|---|
 | 開発用 | スポットのタイルと同じ（https://ds73vvo5wv45e.cloudfront.net/）の `songs/v1/` |
-| 本番 | 未配備 |
+| 本番 | https://tiles.yorisoi-guide.com/songs/v1/ |
 
 ## エンドポイント一覧
 
