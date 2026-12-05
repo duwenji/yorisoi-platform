@@ -91,6 +91,8 @@ class RelayClient(
     private val integrity: IntegrityTokenProvider? = null,
     private val http: OkHttpClient = defaultHttp,
     private val now: () -> Instant = Instant::now,
+    /** The device's time zone, for "that day" (API-AI-RELAY `integrity_failed`). */
+    private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
     /** The app's たっぷりプラン, sent with each new session and after it expires (API-AI-RELAY R-18). */
     private val plans: PlanPurchases? = null,
 ) : LlmClient {
@@ -98,6 +100,12 @@ class RelayClient(
     private val sessionLock = Mutex()
     /** When the purchase was last sent, so a free answer doesn't send it on every call. */
     @Volatile private var planSentAt: Instant? = null
+    /**
+     * When the relay last refused this install's Play Integrity verdict, and how: no new session is asked
+     * for that day (API-AI-RELAY, `integrity_failed`). Each session costs the relay one decoding from a quota
+     * shared by every install (未決事項 No.1), which an install that can't pass would use up.
+     */
+    @Volatile private var integrityRefused: Pair<Instant, RelayException>? = null
 
     private val _quota = MutableStateFlow<RelayQuota?>(null)
     /** Today's calls as the relay last reported them; null until it has. */
@@ -222,12 +230,20 @@ class RelayClient(
 
     private suspend fun session(): String = sessionLock.withLock {
         store.session()?.takeIf { (_, expires) -> expires.isAfter(now().plus(SESSION_MARGIN)) }?.first
-            ?: try {
-                openSession()
-            } catch (e: RelayException) {
-                // A nonce can expire between the two calls on a slow network: one more try.
-                if (e.code != "nonce_invalid") throw e
-                openSession()
+            ?: run {
+                integrityRefused?.let { (at, e) -> if (sameDay(at, now())) throw e }
+                try {
+                    try {
+                        openSession()
+                    } catch (e: RelayException) {
+                        // A nonce can expire between the two calls on a slow network: one more try.
+                        if (e.code != "nonce_invalid") throw e
+                        openSession()
+                    }
+                } catch (e: RelayException) {
+                    if (e.code == "integrity_failed") integrityRefused = now() to e
+                    throw e
+                }.also { integrityRefused = null }
             }
     }
 
@@ -290,6 +306,8 @@ class RelayClient(
             throw RelayException("invalid_response", messageFor("invalid_response", null), cause = e)
         }
     }
+
+    private fun sameDay(a: Instant, b: Instant): Boolean = a.atZone(zone).toLocalDate() == b.atZone(zone).toLocalDate()
 
     companion object {
         /** A token this close to expiring is renewed first, so a walk doesn't stall on it. */

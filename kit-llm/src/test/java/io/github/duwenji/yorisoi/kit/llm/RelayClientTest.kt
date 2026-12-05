@@ -186,6 +186,41 @@ class RelayClientTest {
         }
     }
 
+    /** Each session costs the relay a decoding from a quota every install shares (API-AI-RELAY 未決事項 No.1). */
+    @Test
+    fun `doesn't ask for a session again that day after the relay refused the device`() = runBlocking {
+        var clock = now
+        val tokyo = java.time.ZoneId.of("Asia/Tokyo")
+        val c = RelayClient(server.url("/api/").toString(), RelayApp("io.github.duwenji.yorisoi.sanpoguide", 4), store, { "integrity-token" }, now = { clock }, zone = tokyo)
+        server.enqueue(challenge())
+        server.enqueue(problem(403, "integrity_failed"))
+        repeat(3) {
+            try {
+                c.generate("s", "u")
+                fail()
+            } catch (e: RelayException) {
+                assertEquals("integrity_failed", e.code)
+            }
+        }
+        assertEquals("one challenge and one session, then nothing", 2, server.requestCount)
+        // 12:00 in Tokyo; still the same day at 23:59.
+        clock = Instant.parse("2026-10-20T14:59:00Z")
+        try {
+            c.generate("s", "u")
+            fail()
+        } catch (e: RelayException) {
+            assertEquals("integrity_failed", e.code)
+        }
+        assertEquals(2, server.requestCount)
+
+        clock = Instant.parse("2026-10-20T15:00:00Z")
+        server.enqueue(challenge())
+        server.enqueue(session())
+        server.enqueue(generated())
+        assertEquals("こんにちは", c.generate("s", "u"))
+        assertEquals(5, server.requestCount)
+    }
+
     @Test
     fun `asks for the quota without generating`() = runBlocking {
         store.token = "t" to Instant.parse("2026-10-21T00:00:00Z")
