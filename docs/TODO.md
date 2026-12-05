@@ -4,7 +4,7 @@
 
 ## 本番の環境
 
-- [ ] 本番のアカウント・独自ドメイン・4 つのスタック・アプリの接続先を作る（[ADR-PRODUCTION](decisions/ADR-PRODUCTION.md)、承認済み）。段 0 は済んだ（console の配備の手順「アカウントの守り」。知らせはすべて届くことを確かめた）。段 1 はドメイン・メール（SPF・DKIM・DMARC は PASS）・証明書・各スタックの独自ドメインのコードまで済み、SES のサンドボックスの解除も済んだ。段 2 は本番の中継 `https://relay.yorisoi-guide.com/` の配備まで済んだ（Play Integrity の判定のない要求・偽の判定が断られることを確かめた。Google Cloud のプロジェクトは `yorisoi-guide-prod`、番号 196680124487）。内部テストのビルドで解説が返ることは段 6 で確かめる。段 3 は本番のタイル `https://tiles.yorisoi-guide.com/` の配備・1 回目の作成・季節の歌の配信まで済んだ。次は段 4（スタジオ）
+- [ ] 本番のアカウント・独自ドメイン・4 つのスタック・アプリの接続先を作る（[ADR-PRODUCTION](decisions/ADR-PRODUCTION.md)、承認済み）。段 0 は済んだ（console の配備の手順「アカウントの守り」。知らせはすべて届くことを確かめた）。段 1 はドメイン・メール（SPF・DKIM・DMARC は PASS）・証明書・各スタックの独自ドメインのコードまで済み、SES のサンドボックスの解除も済んだ。段 2 は本番の中継 `https://relay.yorisoi-guide.com/` の配備まで済んだ（Play Integrity の判定のない要求・偽の判定が断られることを確かめた。Google Cloud のプロジェクトは `yorisoi-guide-prod`、番号 196680124487）。内部テストのビルドで解説が返ることは段 6 で確かめる。段 3 は本番のタイル `https://tiles.yorisoi-guide.com/` の配備・1 回目の作成・季節の歌の配信まで済んだ。段 4 は本番のスタジオ `https://local.yorisoi-guide.com/` の配備まで済んだ（利用規約が取れることを確かめた。一言を置いて確認の AI が通ることは、本番の中継のセッションが要るので段 6 で確かめる）。次は段 5（管理システム）
 
 ## 共通基盤
 
