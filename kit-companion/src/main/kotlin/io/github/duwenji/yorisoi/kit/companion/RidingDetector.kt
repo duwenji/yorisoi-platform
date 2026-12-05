@@ -12,7 +12,7 @@ data class RidingFix(val timeMs: Long, val lat: Double, val lon: Double, val acc
 data class RidingChange(val riding: Boolean, val timeMs: Long, val speedKmh: Double)
 
 /**
- * Tells from the speed whether the user is riding a vehicle (platform ADR-RIDING R-1・R-2・R-10).
+ * Tells from the speed whether the user is riding a vehicle (platform RIDING R-1・R-2・R-10).
  * The speed is how far the user got in the last [windowMs] (from the newest fix at least that old),
  * so one jumpy fix doesn't count; fixes worse than [maxAccuracyM] are left out.
  *
@@ -21,7 +21,7 @@ data class RidingChange(val riding: Boolean, val timeMs: Long, val speedKmh: Dou
  * is told in the first [settleMs] from the first fix: the GPS can drift fast while it settles (R-1).
  * Off: it stays below [exitKmh] for
  * [exitHoldMs], so stops at a bus stop, a station or a light don't end the ride. While no speed can be
- * told (no fix old enough, as in a tunnel), the state stays as it is (ADR-RIDING R-b).
+ * told (no fix old enough, as in a tunnel), the state stays as it is (RIDING R-b).
  * The app gives the thresholds: SanpoGuide walks, CycleGuide rides a bicycle.
  */
 class RidingDetector(

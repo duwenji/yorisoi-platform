@@ -6,7 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Telling a ride from the speed (platform ADR-RIDING). */
+/** Telling a ride from the speed (platform RIDING). */
 class RidingDetectorTest {
     /** Metres north of a point, as a latitude. */
     private fun lat(northM: Double) = 35.0 + northM / 111_195.0
