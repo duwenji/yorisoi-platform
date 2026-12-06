@@ -8,20 +8,6 @@
 
 - [ ] 本番の運用で決めること: 配備を GitHub Actions に移すか・本番に出すものの選び方、第三者のチャンネルの受け付けと内蔵のリスト、別のアカウントに移す条件、東京リージョンの停止への備え（console ARCH-001 未決事項 No.7〜10）
 
-## 実機での確認
-
-エミュレータでは確かめてあり、実機で歩き・走って確かめるもの。両アプリ。
-
-- [ ] 準備役: 散歩・走行の始めに筋ができ、雑談で出どころを添えて話す（[AGENT](overview/agent.md) AC-15）
-- [ ] 地名の読み: 大谷田＝おおやた などが正しく読まれ、ほかの読みがおかしくなっていない（[地名の読み](overview/place-readings.md)）。浅草のタイルには、別の意味で使うと読みが違う町名（高橋＝たかばし、大島＝おおじま、石原＝いしわら、立川＝たてかわ）があるので、記録で読み違いが出たら `tiles/places.py` の `SKIP` に足す
-- [ ] スポットの Wikidata の情報: 解説シートの説明・創建・文化財・写真（[REQ-WIKIDATA](requirements/REQ-WIKIDATA.md) X-6）
-- [ ] 地域の催し: 雑談・SanpoGuide の予告・記録（[REQ-LOCAL-EVENTS](requirements/REQ-LOCAL-EVENTS.md) AC-11）
-- [ ] 乗り物での移動: 見分け・話・距離・記録（[RIDING](overview/riding.md) AC-7）
-- [ ] 話の空白: 黙る時間（SanpoGuide にぎやか 15 秒・普通 30 秒・静か 4 分、CycleGuide ポタリング 15 秒・ロングライド 60 秒）と続き・取り置きの聞こえ方（記録の `said.silenceMs`・`kept`。[REQ-NEARBY-TALK](requirements/REQ-NEARBY-TALK.md)）
-- [ ] 話の中身と流れ方: 先に作った解説が着いたときに使われるか（記録の `guide_ahead`）、黙っていた時間の割合が 50% 以内か、話が環境と食い違わず聞き疲れしないか（[TALK-QUALITY](overview/talk-quality.md) AC-4・AC-8・AC-13）
-- [ ] 話の中身を豊かにする: 由来・歴史・昔話が入り、名前並べが減っているか（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md) X-10。SR AC-11・AC-11）
-- [ ] 環境の情報: 夕方から夜にかけて（[REQ-ENVIRONMENT](requirements/REQ-ENVIRONMENT.md) X-7・AC-9）
-
 ## 共通基盤
 
 - [ ] 新しいアプリの雛形と、要望からプロファイル・ルール・プロンプト・組み込みのチャンネルを生成するスキル（ECOSYSTEM E-20）
