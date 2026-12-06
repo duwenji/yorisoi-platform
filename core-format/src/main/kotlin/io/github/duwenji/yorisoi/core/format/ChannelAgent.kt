@@ -5,6 +5,9 @@ import org.json.JSONObject
 /** The scenes the preparer may look into (platform AGENT A-6; API-CHANNEL-PACKAGE「場面」). */
 enum class AgentScene(override val json: String) : JsonValue {
     CALENDAR("calendar"), SEASON("season"), LIVELIHOOD("livelihood"), EVENTS("events"), SPOT("spot"),
+
+    /** 土地の物語: spots, towns, rivers and roads tied by what they share (AGENT A-56); never in `paths`. */
+    STORY("story"),
 }
 
 /** The kinds of the ledger's sources (AGENT A-21), which `agent.skip` may name. */
@@ -20,7 +23,7 @@ data class AgentSource(val name: String, val urls: List<String>, val scenes: Set
  * the preparer isn't used ([OFF]). This is what the channel wrote; the app narrows it with the channel's other
  * values (`talk.events`, `talk.level`, A-7) when it prepares.
  *
- * @property paths the kinds of thread to aim for, each 2〜4 scenes (never [AgentScene.SPOT])
+ * @property paths the kinds of thread to aim for, each 2〜4 scenes (never [AgentScene.SPOT] or [AgentScene.STORY])
  * @property skipKinds the ledger's kinds not to use
  * @property skipDomains domains (and the ones below them) not to read
  * @property skipPrefixes URL prefixes not to read
@@ -83,6 +86,7 @@ data class ChannelAgent(
                     known.any { it == null } -> if (lenient) null else bad("paths \"$p\": an unknown scene")
                     parts.size !in 2..4 -> bad("paths \"$p\": 2 to 4 scenes")
                     AgentScene.SPOT in known -> bad("paths \"$p\": spot is not in a thread")
+                    AgentScene.STORY in known -> bad("paths \"$p\": story is a thread of its own")
                     known.any { it !in scenes } -> if (lenient) null else bad("paths \"$p\": a scene not in scenes")
                     else -> known.filterNotNull()
                 }

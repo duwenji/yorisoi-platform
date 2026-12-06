@@ -30,6 +30,8 @@ data class StationManifest(
     val requires: Set<Feature> = emptySet(),
     /** platform AGENT A-6: whether the preparer is used, and within what; [ChannelAgent.OFF] when left out. */
     val agent: ChannelAgent = ChannelAgent.OFF,
+    /** `guide.refs` (REQ-SPOT-REFERENCES D-7・F-19): whether the 参考の文章 are used; true when left out. */
+    val guideRefs: Boolean = true,
     /**
      * Values read with [Strictness.APP] that this core-format doesn't know, where they'd restrict
      * the channel (API-CHANNEL-PACKAGE「アプリでの知らない値」). An app doesn't use such a channel

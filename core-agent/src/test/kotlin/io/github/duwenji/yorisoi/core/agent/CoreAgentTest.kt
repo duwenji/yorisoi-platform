@@ -44,6 +44,24 @@ class CoreAgentTest {
         assertTrue(c.dropped.isEmpty())
     }
 
+    /** 土地の物語 (AGENT A-56): its steps point at the spots' and the areas' texts, and nothing else serves it. */
+    @Test
+    fun `a story thread takes the spots' and the areas' texts`() {
+        val book = book().apply {
+            add("nearby_spots", listOf("S1 高木神社（神社）、北に約 300 m"), role = ResultRole.LINKS)            // R5
+            add("nearby_spots", listOf("高木神社は、東京都墨田区押上にある神社。"), Origin("参考の文章", "reference")) // R6
+            add("materials", listOf("曳舟川は、江戸時代に本所上水として開かれた。"), Origin("曳舟川", "reference"))  // R7
+        }
+        val c = ThreadCheck.check(JSONObject("""{"threads":[{"path":"story","steps":[
+            {"topic":"上水の川","refs":["R7"],"bridge":""},
+            {"topic":"川沿いの神社","refs":["R6","R1"],"bridge":"その川のそばに"}]}]}"""), book, setOf("story"))
+        val steps = c.threads.single().steps
+        assertEquals(listOf("story", "story"), steps.map { it.scene })
+        assertEquals(listOf("R6"), steps[1].results.map { it.id })
+        assertTrue(c.dropped.any { "R1 (calendar) does not serve story" in it })
+        assertTrue(ThreadCheck.check(JSONObject("""{"threads":[{"path":"story","steps":[{"topic":"a","refs":["R7"]},{"topic":"b","refs":["R6"]}]}]}"""), book, setOf("spot")).threads.isEmpty())
+    }
+
     @Test
     fun `numbers outside the book, wrong scenes, links and repeats are taken out`() {
         val c = submit("""{"threads":[{"path":"calendar>livelihood","steps":[

@@ -37,9 +37,11 @@ object ThreadCheck {
         "livelihood" to setOf("read_page", "materials"),
         "events" to setOf("local_events", "read_page"),
         "spot" to setOf("nearby_spots", "materials", "read_page"),
+        "story" to setOf("nearby_spots", "materials"),
     )
 
-    private val PATH = Regex("^(calendar|season|livelihood|events)(>(calendar|season|livelihood|events)){1,3}$")
+    /** Scenes joined by 「>」, or `story` alone: a thread of 土地の物語 whose steps are all of that scene (A-56). */
+    private val PATH = Regex("^(story|(calendar|season|livelihood|events)(>(calendar|season|livelihood|events)){1,3})$")
     private val DIGIT = Regex("[0-9０-９]")
 
     /**

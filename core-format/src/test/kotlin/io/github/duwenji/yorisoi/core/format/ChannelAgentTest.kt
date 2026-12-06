@@ -65,6 +65,7 @@ class ChannelAgentTest {
         assertTrue(rejected("""{ "mode": "auto" }""").contains("mode"))
         assertTrue(rejected("""{ "mode": "plan", "scenes": ["weather"] }""").contains("weather"))
         assertTrue(rejected("""{ "mode": "plan", "paths": ["calendar>spot"] }""").contains("spot"))
+        assertTrue(rejected("""{ "mode": "plan", "paths": ["calendar>story"] }""").contains("story is a thread of its own"))
         assertTrue(rejected("""{ "mode": "plan", "paths": ["calendar"] }""").contains("2 to 4"))
         assertTrue(rejected("""{ "mode": "plan", "scenes": ["calendar"], "paths": ["calendar>events"] }""").contains("not in scenes"))
         assertTrue(rejected("""{ "mode": "plan", "sources": [{ "name": "x", "urls": ["http://a.example/"], "scenes": ["events"] }] }""").contains("urls"))
@@ -82,5 +83,18 @@ class ChannelAgentTest {
         assertEquals(setOf(AgentScene.CALENDAR), a.scenes)
         assertEquals(listOf(listOf(AgentScene.CALENDAR, AgentScene.CALENDAR)), a.paths)
         assertTrue("an unknown kind in skip: the ledger isn't used", a.noLedger)
+    }
+
+    /** `guide.refs` (REQ-SPOT-REFERENCES F-19): written false, the 参考の文章 aren't used; left out, they are. */
+    @Test
+    fun `guide refs is read, true when left out`() {
+        fun manifest(guide: String): StationManifest {
+            val text = String(files(null).files.getValue("channel.json")).replace("\"guide\":{\"length\":\"normal\"}", "\"guide\":$guide")
+            val r = StationValidator.check(MemoryFiles(mapOf("channel.json" to text.toByteArray())), StationOrigin.BUILT_IN)
+            return (r as StationCheck.Ok).station.manifest
+        }
+        assertTrue(manifest("""{"length":"normal"}""").guideRefs)
+        assertEquals(false, manifest("""{"length":"normal","refs":false}""").guideRefs)
+        assertTrue(read(""" { "mode": "plan", "scenes": ["spot", "story"] } """).scenes.contains(AgentScene.STORY))
     }
 }

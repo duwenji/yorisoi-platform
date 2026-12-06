@@ -23,15 +23,25 @@ data class AgentPolicy(
     val web: Boolean = true,
 )
 
-/** A material's text for the tool `materials`: the app turns the channel's materials into these. */
+/**
+ * A text for the tool `materials`: the app turns the channel's materials, and the spots' and the areas' 参考の文章
+ * (kit-geo `SpotRef`, AGENT A-57), into these.
+ */
 data class MaterialText(
-    /** The spot it is about (its id), or null for one about a topic. */
+    /** The spot it is about (its id), or null for one about a topic or an area. */
     val spotId: String?,
     val topic: String?,
     val text: String,
+    /** Who wrote it: a material's author; a reference text's article or dataset name. */
     val author: String?,
     /** A reference text (REQ-SPOT-REFERENCES), left out when the channel doesn't use them. */
     val reference: Boolean,
+    /** The town, river or road it is about ([PrepArea.id]), for a reference text of an area. */
+    val areaId: String? = null,
+    /** A reference text's `legend` part: told as a legend (AGENT A-57). */
+    val legend: Boolean = false,
+    /** The page of a reference text, for its origin. */
+    val url: String? = null,
 )
 
 /**
@@ -47,6 +57,8 @@ data class PrepInput(
     val seasonObs: SeasonObsFile? = null,
     val events: List<PrepEvent> = emptyList(),
     val spots: List<PrepSpot> = emptyList(),
+    /** The towns, rivers and roads around with 参考の文章 (kit-geo `AreaRef`, REQ-RICH-TALK F-21). */
+    val areas: List<PrepArea> = emptyList(),
     val materials: List<MaterialText> = emptyList(),
     val sources: List<Source> = emptyList(),
     /** A spot's preparation (A-3): pages without a date, or older than 30 days, may serve it (A-18). */
@@ -61,6 +73,19 @@ data class PrepEvent(val name: String, val venue: String, val startDate: LocalDa
 
 /**
  * A spot around (kit-geo `NearbyHighlight` in the apps): its distance and compass point from here, never a
- * coordinate (A-14). [side] is "ahead" for one ahead on the way.
+ * coordinate (A-14). [side] is "ahead" for one ahead on the way. [oneLine] is its 一言 (REQ-RICH-TALK F-14);
+ * [site] its official site (the tile's `wikidata.website`), given out only for the kinds in A-55.
  */
-data class PrepSpot(val id: String, val name: String, val category: String, val distanceM: Int, val compass: String, val side: String? = null)
+data class PrepSpot(
+    val id: String,
+    val name: String,
+    val category: String,
+    val distanceM: Int,
+    val compass: String,
+    val side: String? = null,
+    val oneLine: String? = null,
+    val site: String? = null,
+)
+
+/** A town, river or road around (kit-geo `AreaRef`): [kind] in the user's words (町・川・街道). */
+data class PrepArea(val id: String, val name: String, val kind: String)
