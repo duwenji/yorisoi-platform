@@ -30,7 +30,19 @@ data class SpotRef(
 
     val isWikipedia: Boolean get() = source == Source.WIKIPEDIA
 
+    /** [license] as people read it (「CC BY-SA 4.0」「公共データ利用規約 第1.0版」), for the credit. */
+    val licenseLabel: String get() = LICENSE_LABELS[license] ?: license
+
     internal companion object {
+        private val LICENSE_LABELS = mapOf(
+            "CC-BY-SA-4.0" to "CC BY-SA 4.0",
+            "CC-BY-4.0" to "CC BY 4.0",
+            "CC-BY-2.1-JP" to "CC BY 2.1 JP",
+            "CC-BY" to "CC BY",
+            "CC0-1.0" to "CC0 1.0",
+            "PDL-1.0" to "公共データ利用規約 第1.0版",
+        )
+
         /** An entry, or null when it has a source or part this version doesn't know (API-SPOT-TILES AP-16). */
         fun fromJson(o: JSONObject): SpotRef? {
             val source = Source.entries.firstOrNull { it.json == o.optString("source") } ?: return null
@@ -80,10 +92,49 @@ data class SpotReferences(val spots: Map<String, List<SpotRef>>, val areas: List
         return ordered.firstNotNullOfOrNull { firstSentence(it.text) }
     }
 
+    /**
+     * The texts of [poi] for its narration (REQ-SPOT-REFERENCES F-16, REQ-RICH-TALK N-1): the municipalities' first,
+     * then Wikipedia's summary, history and legend, each cut at a sentence to its share ([PART_MAX]) and all
+     * within [GUIDE_MAX] characters. A text cut shorter than [MIN_TEXT] is left out.
+     */
+    fun forGuide(poi: Poi): List<SpotRef> = fit(of(poi).sortedBy { order(it) }, GUIDE_MAX)
+
     val isEmpty: Boolean get() = spots.isEmpty() && areas.isEmpty()
 
     companion object {
         val NONE = SpotReferences(emptyMap(), emptyList())
+
+        /** All the texts of one narration (REQ-RICH-TALK N-1). */
+        const val GUIDE_MAX = 1_300
+
+        /** Each part's share of [GUIDE_MAX] (REQ-RICH-TALK N-1): a municipality's text is 300 at most already. */
+        val PART_MAX: Map<SpotRef.Part, Int> = mapOf(SpotRef.Part.SUMMARY to 400, SpotRef.Part.HISTORY to 600, SpotRef.Part.LEGEND to 300)
+
+        /** A text cut shorter than this says too little (REQ-RICH-TALK F-2). */
+        const val MIN_TEXT = 30
+
+        private fun order(r: SpotRef): Int = when {
+            !r.isWikipedia -> if (r.source == SpotRef.Source.MUNICIPAL_HERITAGE) 0 else 1
+            else -> 2 + r.part.ordinal
+        }
+
+        /** [refs] in their order, each cut to its share and what is left of [max]. */
+        fun fit(refs: List<SpotRef>, max: Int): List<SpotRef> {
+            var left = max
+            return refs.mapNotNull { r ->
+                val share = minOf(left, PART_MAX[r.part] ?: left)
+                val text = cut(r.text, share)?.takeIf { it.length >= MIN_TEXT } ?: return@mapNotNull null
+                left -= text.length
+                r.copy(text = text)
+            }
+        }
+
+        /** [text] whole if it fits [max], else up to its last sentence end within [max]; null when no sentence fits. */
+        internal fun cut(text: String, max: Int): String? {
+            if (text.length <= max) return text
+            val end = text.lastIndexOfAny(charArrayOf('。', '！', '？'), max - 1)
+            return if (end < 0) null else text.substring(0, end + 1)
+        }
 
         /** REQ-RICH-TALK F-14. */
         const val ONE_LINE_MAX = 60
