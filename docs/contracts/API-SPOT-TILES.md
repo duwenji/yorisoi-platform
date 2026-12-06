@@ -356,7 +356,7 @@ sequenceDiagram
 | `title` | 文字列 | 記事名・データセットの名前 |
 | `publisher` | 文字列 | `Wikipedia`・自治体の名前（`沖縄県南風原町` など） |
 | `url` | 文字列 | 記事・データセットのページ |
-| `license` | 文字列 | `CC-BY-SA-4.0`（Wikipedia）・`CC-BY-4.0`・`CC-BY-2.1-JP`・`CC0-1.0` |
+| `license` | 文字列 | `CC-BY-SA-4.0`（Wikipedia）・`CC-BY-4.0`・`CC-BY-2.1-JP`・`CC-BY`（版の書かれていない CC BY）・`CC0-1.0`・`PDL-1.0`（公共データ利用規約 第1.0版）。自治体は催しの層の `source.license` と同じ値 |
 | `retrieved` | 文字列 | 取った日（`YYYY-MM-DD`） |
 
 1 つのスポットに、自治体は情報源ごとに 1 件、Wikipedia は `part` ごとに 1 件まで。並びは、自治体（文化財一覧・観光施設一覧）を先に、Wikipedia は `summary`・`history`・`legend` の順。

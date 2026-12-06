@@ -37,7 +37,7 @@
     "text": { "type": "string", "minLength": 1 },
     "url": { "type": "string", "pattern": "^https?://" },
     "date": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
-    "license": { "enum": ["CC-BY-SA-4.0", "CC-BY-4.0", "CC-BY-2.1-JP", "CC0-1.0"] },
+    "license": { "enum": ["CC-BY-SA-4.0", "CC-BY-4.0", "CC-BY-2.1-JP", "CC-BY", "CC0-1.0", "PDL-1.0"] },
     "ref": {
       "type": "object",
       "required": ["source", "part", "text", "title", "publisher", "url", "license", "retrieved"],
