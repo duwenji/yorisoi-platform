@@ -117,8 +117,7 @@
 
 由来・コンセプト・歴史・昔話を話に入れ、名前並べと天気の話を中身のある話に入れ替える（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md)、承認待ち）。承認済みの [REQ-SPOT-REFERENCES](requirements/REQ-SPOT-REFERENCES.md)・[REQ-NARRATOR-STYLE](requirements/REQ-NARRATOR-STYLE.md) と合わせて、作る順番 X-1〜X-10 で進める。両アプリ。
 
-- X-2 プロンプトだけで効くもの: 共通の枠で周りの見どころの名前を並べない（F-13 の前半、v2.81.0）。両アプリで話題の順と天気・時間帯の 20 分（F-17）、話した手がかりを繰り返さない（F-18・F-19）。一言がないときに周りの見どころに触れない（F-13 の後半・F-14）は X-5
-- X-1 契約、、X-3 バッチ、X-4 kit、X-5 両アプリ、X-6 話しぶりの型、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
+- X-1 契約、X-2 プロンプトだけで効くもの、X-3 バッチ、X-4 kit、X-5 両アプリ、X-6 話しぶりの型、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
 
 ## 環境の情報
 
