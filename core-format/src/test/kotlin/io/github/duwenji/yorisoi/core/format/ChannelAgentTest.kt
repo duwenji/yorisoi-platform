@@ -97,4 +97,22 @@ class ChannelAgentTest {
         assertEquals(false, manifest("""{"length":"normal","refs":false}""").guideRefs)
         assertTrue(read(""" { "mode": "plan", "scenes": ["spot", "story"] } """).scenes.contains(AgentScene.STORY))
     }
+
+    /** A-9: what A-7 turns off, and `plan` that never prepares, are warned of, not turned away. */
+    @Test
+    fun `the review warns of scenes that are off and of a plan that never prepares`() {
+        fun manifest(agent: String?) = (StationValidator.check(files(agent), StationOrigin.BUILT_IN) as StationCheck.Ok).station.manifest
+        assertEquals(emptyList<String>(), manifest(null).agentWarnings())
+        val plan = manifest("""{ "mode": "plan" }""")
+        assertEquals(emptyList<String>(), plan.agentWarnings())
+        assertEquals(1, plan.copy(talkLevel = TalkLevel.QUIET).agentWarnings().size)
+        val noTalk = plan.copy(events = plan.events - TalkEventKind.CHAT - TalkEventKind.SPOT)
+        assertTrue(noTalk.agentWarnings().single().contains("nothing is prepared"))
+        val noCalendar = plan.copy(events = plan.events - TalkEventKind.CALENDAR - TalkEventKind.LOCAL_EVENT)
+        assertEquals(2, noCalendar.agentWarnings().size)
+        assertTrue(noCalendar.agentWarnings().any { "calendar" in it } && noCalendar.agentWarnings().any { "events" in it })
+        assertTrue(plan.copy(guideRefs = false).agentWarnings().single().contains("story"))
+        val spotsOnly = plan.copy(events = plan.events - TalkEventKind.CHAT)
+        assertTrue(spotsOnly.agentWarnings().any { "only the spots ahead" in it })
+    }
 }

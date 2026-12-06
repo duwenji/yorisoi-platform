@@ -1,6 +1,7 @@
 package io.github.duwenji.yorisoi.kit.channel
 
 import io.github.duwenji.yorisoi.core.format.CalendarKind
+import io.github.duwenji.yorisoi.core.format.ChannelAgent
 import io.github.duwenji.yorisoi.core.format.GuideLength
 import io.github.duwenji.yorisoi.core.format.Slot
 import io.github.duwenji.yorisoi.core.format.TalkLevel
@@ -66,5 +67,20 @@ class StationTest {
         assertEquals("標準 → しずかに", repo.namesOf(listOf("builtin:standard@1", "builtin:quiet@1")))
         assertEquals("しずかに", repo.namesOf(listOf("builtin:quiet@1", "builtin:quiet@2")))
         assertEquals("標準 → （今はないチャンネル）", repo.namesOf(listOf("builtin:standard@1", "builtin:retired@1")))
+    }
+
+    /** AGENT A-10: a channel that plans says so under its summary, and that it reads web pages when `web` is on. */
+    @Test
+    fun `the description says when the channel looks things up and reads web pages`() {
+        assertNull(standard.researchNote)
+        assertEquals(standard.summary, standard.description)
+        fun with(agent: ChannelAgent): Station {
+            val pkg = TestChannels.standard()
+            return Station(pkg.copy(manifest = pkg.manifest.copy(agent = agent)), pkg, "builtin:standard@1")
+        }
+        val web = with(ChannelAgent(plan = true))
+        assertEquals("その場で調べて話します。自治体などのウェブのページも読みます。", web.researchNote)
+        assertEquals(web.summary + "\n" + web.researchNote, web.description)
+        assertEquals("その場で調べて話します。", with(ChannelAgent(plan = true, web = false)).researchNote)
     }
 }

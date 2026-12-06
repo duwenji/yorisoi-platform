@@ -63,6 +63,24 @@ class Station(
     /** The summary in the app's language, else as written. */
     val summary: String get() = manifest.summary(Languages.current.tag)
 
+    /**
+     * What the channel description says of the preparer (platform AGENT A-10), so the user knows before choosing it:
+     * null when the channel doesn't plan. Shown under [summary].
+     */
+    val researchNote: String? get() {
+        val agent = manifest.agent
+        if (!agent.plan) return null
+        val research = localized("その場で調べて話します。", "Looks things up on the spot to talk about.", "会当场查找资料来讲。", "그 자리에서 찾아보고 이야기합니다.")
+        if (!agent.web) return research
+        return research + localized(
+            "自治体などのウェブのページも読みます。", " Also reads web pages, such as those of local governments.",
+            "也会阅读地方政府等的网页。", " 지자체 등의 웹 페이지도 읽습니다.",
+        )
+    }
+
+    /** [summary] with [researchNote] under it, as the channel's description. */
+    val description: String get() = listOfNotNull(summary, researchNote).joinToString("\n")
+
     /** The greeting in the app's language, or null when the channel has none in it: then it isn't read (D-8). */
     val greeting: String? get() = manifest.greeting(Languages.current.tag)
 
