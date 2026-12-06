@@ -63,7 +63,19 @@ class CommonPromptsTest {
             assertTrue(text.substringAfterLast("# ").startsWith("守ること"))
             assertFalse(text.contains("{{"))
             assertTrue(text.contains("渡していない由来・年代・宗派・人物・出来事・構造"))
+            assertTrue(text.contains("「〜と伝わります」「〜という言い伝えがあります」"))
         }
+    }
+
+    /** The guide's body and continuations (platform REQ-RICH-TALK F-11〜F-13). */
+    @Test
+    fun `continuations come only from material, and the body doesn't start with the name and kind`() {
+        val g = guide(cycle)
+        assertTrue(g.contains("「続き」を0〜3つ付ける"))
+        assertTrue(g.contains("① 由来・人物・できごと"))
+        assertTrue(g.contains("続きを付けず本文だけにする"))
+        assertTrue(g.contains("名前と種類だけで始めない"))
+        assertTrue(g.contains("参考の文章の一言を付けたものだけを渡す"))
     }
 
     @Test
