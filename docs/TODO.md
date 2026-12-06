@@ -113,6 +113,12 @@
 - 準備役の話の筋の段を、段の間で続けて話す（S-4・AGENT A-40）。まだ入っていない
 - 確かめる AI のモデルを Qwen3・Kimi K2.5 とも比べる（U-5）、準備役の指示も共通の枠にするか（U-3）、比べる道具を promptfoo に替えるか（U-9）
 
+## 話の中身を豊かにする
+
+由来・コンセプト・歴史・昔話を話に入れ、名前並べと天気の話を中身のある話に入れ替える（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md)、承認待ち）。承認済みの [REQ-SPOT-REFERENCES](requirements/REQ-SPOT-REFERENCES.md)・[REQ-NARRATOR-STYLE](requirements/REQ-NARRATOR-STYLE.md) と合わせて、作る順番 X-1〜X-10 で進める。両アプリ。
+
+- X-1 契約、X-2 プロンプトだけで効くもの、X-3 バッチ、X-4 kit、X-5 両アプリ、X-6 話しぶりの型、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
+
 ## 環境の情報
 
 日の出・日の入り・薄明、太陽で決める時間帯、予報の要約、最高・最低気温と体感温度、風を取り、両アプリの AI に同じ見出しで渡す（[REQ-ENVIRONMENT](requirements/REQ-ENVIRONMENT.md)、承認済）。X-1〜X-5 は済んだ（kit 2.68.0、SanpoGuide prompts 4.20.0、CycleGuide prompts 0.16.0、validator は開発用に配備済み）。残り:
