@@ -112,6 +112,50 @@ class RefsTilesTest {
     }
 }
 
+/** The texts of a narration (REQ-SPOT-REFERENCES F-16, REQ-RICH-TALK N-1). */
+class ForGuideTest {
+    private fun ref(source: SpotRef.Source, part: SpotRef.Part, text: String) =
+        SpotRef(source, part, text, "t", "p", "https://x", "CC-BY-SA-4.0", "2026-12-13")
+
+    private val poi = Poi("node/1", "寺", 35.0, 139.0, "寺", mapOf("name" to "寺"), fromTile = true)
+
+    @Test
+    fun `municipalities first, each part cut at a sentence to its share, all within 1300`() {
+        val sentence = "これは参考文章の一文で、ちょうど三十字になるように書いた文。" // 30
+        assertEquals(30, sentence.length)
+        val w = SpotRef.Source.WIKIPEDIA
+        val refs = SpotReferences(
+            mapOf(
+                "node/1" to listOf(
+                    ref(w, SpotRef.Part.LEGEND, sentence.repeat(15)),
+                    ref(w, SpotRef.Part.HISTORY, sentence.repeat(30)),
+                    ref(w, SpotRef.Part.SUMMARY, sentence.repeat(20)),
+                    ref(SpotRef.Source.MUNICIPAL_TOURISM, SpotRef.Part.SUMMARY, sentence.repeat(5)),
+                    ref(SpotRef.Source.MUNICIPAL_HERITAGE, SpotRef.Part.SUMMARY, sentence.repeat(10)),
+                ),
+            ),
+            emptyList(),
+        )
+        val out = refs.forGuide(poi)
+        assertEquals(
+            listOf(SpotRef.Source.MUNICIPAL_HERITAGE, SpotRef.Source.MUNICIPAL_TOURISM, w, w),
+            out.map { it.source },
+        )
+        // The summary's 400 and the history's 600 cut at sentences; the legend gets what is left, too little.
+        assertEquals(listOf(300, 150, 390, 450), out.map { it.text.length })
+        assertEquals(listOf(SpotRef.Part.SUMMARY, SpotRef.Part.HISTORY), out.drop(2).map { it.part })
+        assertTrue(out.sumOf { it.text.length } <= SpotReferences.GUIDE_MAX)
+        assertTrue(out.all { it.text.endsWith("。") })
+        assertEquals("CC BY-SA 4.0", out.first().licenseLabel)
+    }
+
+    @Test
+    fun `a text with no sentence end within its share is left out`() {
+        assertNull(SpotReferences.cut("句点のない長い文".repeat(100), 400))
+        assertEquals("短い。", SpotReferences.cut("短い。", 400))
+    }
+}
+
 class OneLinesTest {
     private fun h(id: String, d: Int) = NearbyHighlight(Poi(id, id, 35.0, 139.0, "寺", mapOf("name" to id), fromTile = true), d, "北", null)
 
