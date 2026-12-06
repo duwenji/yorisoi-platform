@@ -117,8 +117,9 @@
 
 由来・コンセプト・歴史・昔話を話に入れ、名前並べと天気の話を中身のある話に入れ替える（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md)、承認済）。承認済みの [REQ-SPOT-REFERENCES](requirements/REQ-SPOT-REFERENCES.md)・[REQ-NARRATOR-STYLE](requirements/REQ-NARRATOR-STYLE.md) と合わせて、作る順番 X-1〜X-10 で進める。両アプリ。
 
-- X-5 共通の枠（本文のはじめ・続き 0〜3・参考の文章・言い伝え・確かめ。core-prompt 2.84.0）は済んだ。両アプリ（`SpotRepository.references()` で取り、準備の入力に一言・`site`・`areas`・参考の文章の素材を入れる。参考の文章を AI に渡す・言い伝えの区切り・出典の表示・周りの見どころに一言を付ける・地名と土地の話）、X-6 話しぶりの型（`narrator.styles`・共通の枠の `## 話しぶり` は core-format・core-prompt 2.85.0 で済んだ。両アプリの設定・画面・記録が残り）、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
-- X-8 のエミュレータで、地名と土地の話が同じタイル（5 km 四方ほど）の遠い町（神楽坂・隼町など）を選んでいた。`areas` に位置（`points`）を足し、近いものだけを話すようにした（kit-geo 2.86.0、F-7・F-15・AP-16）。バッチ（console）が `points` を書き、両アプリが `SpotReferences.near()` を使い、開発用のタイルを作り直してから、エミュレータで確かめ直す
+- X-1〜X-8 は済んだ（kit 2.86.0、SanpoGuide prompts 5.3.0・CycleGuide prompts 0.21.0、validator は開発用に配備済み、両アプリ 1.27.0 を内部テストとクローズドテストに）。X-9 文書は platform（REQ-NEARBY-TALK）・両アプリ（prompts.md・利用者の手引き・チャンネル提供者の手引き）・console（チャンネル提供者の手引き）・技術チュートリアルを追従させた
+- X-10 実機で散歩・走行して確かめる（SR AC-11・AC-11）
+- 休憩の間に「地名と土地の話」と `story` の段を長くする（F-26）
 
 ## 環境の情報
 
