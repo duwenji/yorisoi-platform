@@ -368,6 +368,7 @@ sequenceDiagram
 | `id` | 文字列 | OSM の要素（`node/…`・`way/…`・`relation/…`） |
 | `name` | 文字列 | `name:ja`、なければ `name` |
 | `kind` | 文字列 | `town`（OSM の `place` が `suburb`・`quarter`・`neighbourhood`・`village`・`hamlet`）・`river`（`waterway` が `river`・`canal`）・`road`（`historic=road`、名前に「街道」「道」を含む道） |
+| `points` | 配列 | 位置 `[緯度, 経度, …]`（小数 5 桁、1 点以上）。町は代表点の 1 点。川と街道は線をおよそ 200 m ごとに間引いた点のうち、このタイルから 300 m 以内のもの（端の点を含む） |
 | `refs` | 配列 | Wikipedia の参考の文章 1〜2 件（`summary`・`history`。`history` は地名の由来の節を先にする） |
 
 `areas` を入れるタイル: 町は代表点から 1 km 以内にかかるタイル、川と街道は線が通るタイルすべて。市区町村（`admin_level` 7 以上の境界）の記事は入れない。`id` の順に並べる。
@@ -392,7 +393,7 @@ sequenceDiagram
     ]
   },
   "areas": [
-    { "id": "way/456", "name": "曳舟川", "kind": "river", "refs": [
+    { "id": "way/456", "name": "曳舟川", "kind": "river", "points": [35.71612, 139.81604, 35.71789, 139.81723], "refs": [
       { "source": "wikipedia", "part": "history", "text": "…", "title": "曳舟川", "publisher": "Wikipedia", "url": "https://ja.wikipedia.org/wiki/…", "license": "CC-BY-SA-4.0", "retrieved": "2026-12-13" }
     ] }
   ]
@@ -538,7 +539,7 @@ sequenceDiagram
 | AP-12 | 近くの催しを選ぶときは、端末で今日の日付と時刻、距離（1,000m）で絞る（REQ-LOCAL-EVENTS F-24）。`source` の値は AI に渡し、記録に残す |
 | AP-14 | `refs` は、チャンネルの `guide.refs`（API-CHANNEL-PACKAGE）が偽でないとき、`base` と同じタイル（AP-1 の 1〜4 枚）を取る。残し方・取り直しは AP-4・AP-5 と同じ |
 | AP-15 | `refs` が取れず残ってもいないときは、参考の文章がないものとして続ける。スポットの検索と Overpass への問い合わせは変えない。Overpass から取ったスポットには参考の文章を付けない |
-| AP-16 | `areas` は、取った `refs`（AP-14 の 1〜4 枚）のものを `id` でまとめて使う。知らない `source`・`part`・`kind` の件は使わない |
+| AP-16 | `areas` は、取った `refs`（AP-14 の 1〜4 枚）のものを `id` でまとめ、`points` は合わせて使う。知らない `source`・`part`・`kind` の件と、`points` のない件は使わない。話すのは、いまいる場所の近くのもの（町は代表点から 1 km、川と街道は点のどれかから 300 m 以内。REQ-RICH-TALK F-15）だけ |
 | AP-13 | `places` は、スポットの検索で取った `base`（AP-1 の 1〜4 枚）のものを合わせて使う。同じ町名に違う読みがあれば、その町名を使わない。`places` のないタイルは、町名の読みがないものとする |
 
 ## エラー表

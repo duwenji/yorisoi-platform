@@ -58,17 +58,45 @@ data class SpotRef(
 
 /**
  * A town, river or road with its Wikipedia texts (`areas`, platform REQ-RICH-TALK F-5〜F-8): talked
- * of as 地名と土地の話 (F-15). [id] is its OpenStreetMap element.
+ * of as 地名と土地の話 (F-15). [id] is its OpenStreetMap element; [points] are a town's representative
+ * point, or a river's or road's line thinned to about 200 m (API-SPOT-TILES `points`).
  */
-data class AreaRef(val id: String, val name: String, val kind: Kind, val refs: List<SpotRef>) {
+data class AreaRef(val id: String, val name: String, val kind: Kind, val refs: List<SpotRef>, val points: List<LatLon> = emptyList()) {
     enum class Kind(val json: String) { TOWN("town"), RIVER("river"), ROAD("road") }
 
-    internal companion object {
-        fun fromJson(o: JSONObject): AreaRef? {
+    /** Meters from the point to the nearest of [points]; [Double.MAX_VALUE] with none. */
+    fun distanceM(lat: Double, lon: Double): Double {
+        val here = LatLon(lat, lon)
+        return points.minOfOrNull { RouteGeometry.distanceM(here, it) } ?: Double.MAX_VALUE
+    }
+
+    /** How near the point must be for this to be talked of there (REQ-RICH-TALK F-15). */
+    val reachM: Double get() = if (kind == Kind.TOWN) TOWN_REACH_M else LINE_REACH_M
+
+    companion object {
+        /** A town is talked of within this of its representative point (REQ-RICH-TALK F-15). */
+        const val TOWN_REACH_M = 1_000.0
+
+        /** A river or road is talked of within this of one of its points (REQ-RICH-TALK F-15). */
+        const val LINE_REACH_M = 300.0
+
+        internal fun fromJson(o: JSONObject): AreaRef? {
             val kind = Kind.entries.firstOrNull { it.json == o.optString("kind") } ?: return null
             val refs = SpotRef.list(o.optJSONArray("refs")).filter { it.isWikipedia && it.part != SpotRef.Part.LEGEND }
             if (refs.isEmpty()) return null
-            return AreaRef(o.getString("id"), o.getString("name"), kind, refs)
+            // Without its position it can't be told whether it is near (AP-16).
+            val points = points(o.optJSONArray("points")).ifEmpty { return null }
+            return AreaRef(o.getString("id"), o.getString("name"), kind, refs, points)
+        }
+
+        /** `[lat, lon, …]`, leaving out a pair that isn't a position. */
+        private fun points(a: JSONArray?): List<LatLon> {
+            if (a == null) return emptyList()
+            return (0 until a.length() / 2).mapNotNull { i ->
+                val lat = a.optDouble(2 * i)
+                val lon = a.optDouble(2 * i + 1)
+                if (lat.isNaN() || lon.isNaN() || lat !in -90.0..90.0 || lon !in -180.0..180.0) null else LatLon(lat, lon)
+            }
         }
     }
 }
@@ -100,6 +128,13 @@ data class SpotReferences(val spots: Map<String, List<SpotRef>>, val areas: List
     fun forGuide(poi: Poi): List<SpotRef> = fit(of(poi).sortedBy { order(it) }, GUIDE_MAX)
 
     val isEmpty: Boolean get() = spots.isEmpty() && areas.isEmpty()
+
+    /**
+     * These with only the areas near the point, nearest first (REQ-RICH-TALK F-15, API-SPOT-TILES AP-16): a tile is
+     * some 5 km across, so a town in the same tiles may be far from where one is.
+     */
+    fun near(lat: Double, lon: Double): SpotReferences =
+        copy(areas = areas.map { it to it.distanceM(lat, lon) }.filter { (a, d) -> d <= a.reachM }.sortedBy { it.second }.map { it.first })
 
     companion object {
         val NONE = SpotReferences(emptyMap(), emptyList())
@@ -147,14 +182,14 @@ data class SpotReferences(val spots: Map<String, List<SpotRef>>, val areas: List
                 .firstOrNull { it.length >= ONE_LINE_MIN }
                 ?.takeIf { it.length <= ONE_LINE_MAX }
 
-        /** Several tiles' `refs` as one: a spot's texts from its own tile, an area once (AP-16). */
+        /** Several tiles' `refs` as one: a spot's texts from its own tile, an area once with the points of all (AP-16). */
         internal fun merge(tiles: List<SpotReferences>): SpotReferences {
             if (tiles.isEmpty()) return NONE
             val spots = LinkedHashMap<String, List<SpotRef>>()
             val areas = LinkedHashMap<String, AreaRef>()
             for (t in tiles) {
                 spots.putAll(t.spots)
-                for (a in t.areas) areas.putIfAbsent(a.id, a)
+                for (a in t.areas) areas.merge(a.id, a) { old, new -> old.copy(points = (old.points + new.points).distinct()) }
             }
             return SpotReferences(spots, areas.values.toList())
         }
