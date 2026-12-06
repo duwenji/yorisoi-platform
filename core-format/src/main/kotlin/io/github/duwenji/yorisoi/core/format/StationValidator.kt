@@ -222,6 +222,12 @@ object StationValidator {
         val talkLevel = talk.string("level").let { parseEnum<TalkLevel>(it) ?: unknown("talk.level", it, restricts = true) ?: TalkLevel.QUIET }
         val guideLength = json.obj("guide").string("length").let { parseEnum<GuideLength>(it) ?: unknown("guide.length", it, restricts = true) ?: GuideLength.SHORT }
         val guideRefs = json.obj("guide").let { g -> if (g.optNullable("refs") != null) g.bool("refs") else true }
+        // narrator.styles (REQ-NARRATOR-STYLE F-3・F-4): optional; an id the app doesn't know only drops out.
+        val narrator = json.optNullable("narrator")?.let { it as? JSONObject ?: reject(RejectCode.BAD_MANIFEST, "narrator is not an object") }
+        val narratorStyles = narrator?.optNullable("styles")?.let {
+            val written = narrator.list("styles").strings("narrator.styles", RejectCode.BAD_MANIFEST).distinctOrReject("narrator.styles")
+            written.mapNotNull { s -> parseEnum<NarratorStyle>(s)?.takeIf { it != NarratorStyle.DEFAULT } ?: unknown("narrator.styles", s, restricts = false) }.toSet()
+        }
         val sound = mood.string("sound").let { parseEnum<SoundChoice>(it) ?: unknown("mood.sound", it, restricts = false) ?: SoundChoice.AUTO }
         // calendar (REQ-KOYOMI F-21〜F-23): optional; a kind the app doesn't know only drops out, as an
         // app that doesn't know it never tells it, so leaving it out loosens nothing (G-5).
@@ -255,6 +261,7 @@ object StationValidator {
             skip = skip,
             guideLength = guideLength,
             guideRefs = guideRefs,
+            narratorStyles = narratorStyles,
             moodTone = mood.bool("tone"),
             sound = sound,
             calendarPrefer = calendarPrefer,

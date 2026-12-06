@@ -127,6 +127,7 @@ resources/                   パッケージに入れる素材（任意）
     "skip": ["artwork"]
   },
   "guide": { "length": "long" },
+  "narrator": { "styles": ["scholar", "gentle"] },
   "mood": { "tone": true, "sound": "temple" },
   "resources": [],
   "collections": [],
@@ -164,6 +165,7 @@ resources/                   パッケージに入れる素材（任意）
 | `agent.topics` | string[] | 任意 | 調べ物に足す言葉。0〜10 個、1 つ 1〜20 字。URL と `{{` を含めない |
 | `guide.length` | string | ○ | スポット解説の長さ。`short`（100〜150 字）/ `normal`（200〜300 字）/ `long`（300〜450 字） |
 | `guide.refs` | bool | 任意 | スポットの解説・雑談・準備役に、参考の文章（Wikipedia・自治体のオープンデータ。API-SPOT-TILES ST-15）を渡すか。書かなければ `true`。`false` なら、アプリは `refs` を取らず、準備役の道具も参考の文章を返さない（REQ-SPOT-REFERENCES D-7・F-19） |
+| `narrator.styles` | string[] | 任意 | アプリ利用者が選べる語り手の型（REQ-NARRATOR-STYLE F-1・F-3）。`humor`（ユーモア多め）・`scholar`（物知り）・`gentle`（やさしい）から、重ねずに並べる。書かなければすべての型を使ってよい。空の配列なら型を使わない（いつも「おまかせ」）。利用者の型が並んでいなければ、そのチャンネルでは「おまかせ」で話す |
 | `mood.tone` | bool | ○ | スポット解説と話しかけの話し方のトーンを雰囲気に合わせるか |
 | `resources` | object[] | 任意 | 素材（[素材](#素材resources)） |
 | `cues` | object[] | 任意 | きっかけ（[きっかけ](#きっかけcues)） |
@@ -225,6 +227,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 | `agent.skip` の出どころの種類 | 台帳の出どころを使わない（チャンネルの出どころだけを読む） |
 | `talk.events` の知らない出来事 | その出来事を無視する（6 つの出来事は必須） |
 | `mood.sound` | `auto` として扱う |
+| `narrator.styles` | その値を無視する（REQ-NARRATOR-STYLE F-4） |
 | `cues[].trigger` の知らない種類・出来事 | そのきっかけを使わない |
 | `shorthands` の知らない素材提供者 | その値を無視する |
 | `cues[].present[].as` | その見せ方を飛ばす。残りがなければそのきっかけを使わない |
@@ -317,7 +320,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 **スポット解説（`guide/system` → `common/guide_system`）**
 
 1. `# 目的` → 固定: 話の空白をつくらず、楽しい旅になるように話す（P-1）
-2. `# 役割` → **`guide/persona`**
+2. `# 役割` → **`guide/persona`**、固定: `## 話しぶり`（アプリ利用者が選んだ語り手の型を、チャンネルが許すときだけ。`common/narrator_style`・`common/styles/{型}`。REQ-NARRATOR-STYLE F-9・F-10。スロットの字数には数えない）
 3. `# 話し方` → 固定: `common/speech`（`{{listening}}`、雰囲気のトーンを含む。依頼に雰囲気を渡すのは `mood.tone` が真のとき。`cycle` のときは注意喚起 `common/caution_cycle`、P-8 ②）、`{{guide_length}}`（SanpoGuide は `guide.length`、CycleGuide は走り方の話の長さ）
 4. `# 続き` → 固定: 本文のあとの「続き」1〜3 つ（P-4・S-4）
 5. `# 内容` → **`guide/focus`**
@@ -327,7 +330,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 **話しかけ（`companion/system` → `common/companion_system`）**
 
 1. `# 目的` → 固定: スポット解説と同じ
-2. `# 役割` → **`companion/persona`**（`{{companion_role}}` として話す）
+2. `# 役割` → **`companion/persona`**（`{{companion_role}}` として話す）、固定: `## 話しぶり`（スポット解説と同じ。安全の知らせ・人の発言の素材・終わりの振り返りには入れない、F-11）
 3. `# 話し方` → 固定: `common/speech`、`{{max_chars}}` 字以内
 4. `# 話題の選び方` → **`companion/topics`**、固定: 繰り返しを避ける・同じ話題が続いたら別の話題にする・体や安全を気づかう
 5. `# 事実と環境` → 固定: `common/facts`、天気は渡した「いま」と予報のとおりに話す

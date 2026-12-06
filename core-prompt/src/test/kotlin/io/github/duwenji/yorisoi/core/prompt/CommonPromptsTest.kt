@@ -107,4 +107,43 @@ class CommonPromptsTest {
         val t = CommonPrompts.templates { name -> if (name == "app/system") "{{> common/guard}}\n" else error(name) }
         assertTrue(t.render("app/system", mapOf("cycle" to false)).contains("事実でないことを、事実として話さない"))
     }
+
+    /** platform REQ-NARRATOR-STYLE F-9・F-10・AC-5: the style after the role, none without one. */
+    @Test
+    fun `a narrator style comes after the role, with its rules, and nothing without one`() {
+        for (render in listOf(::guide, ::companion)) {
+            val plain = render(walk)
+            assertFalse(plain.contains("話しぶり"))
+            for (style in CommonPrompts.STYLES) {
+                val text = render(walk.withStyle(style))
+                val role = text.substringAfter("# 役割").substringBefore("\n# ")
+                assertTrue(role.contains("## 話しぶり"))
+                assertTrue(role.contains("人・地域・信仰・体・名前をからかわない"))
+                assertTrue(role.contains("話しぶりの型の名前"))
+                for (other in CommonPrompts.STYLES - style) assertFalse(role.contains(LINES.getValue(other)))
+                assertTrue(role.contains(LINES.getValue(style)))
+                assertFalse(text.contains("{{"))
+            }
+        }
+        for (style in CommonPrompts.STYLES) {
+            assertEquals(style, CommonPrompts.styleOf(guide(cycle.withStyle(style))))
+            assertEquals(style, CommonPrompts.styleOf(companion(walk.withStyle(style))))
+        }
+        assertEquals(null, CommonPrompts.styleOf(guide(walk)))
+        assertEquals(null, walk.withStyle("default").style)
+        assertEquals(null, walk.withStyle("poet").style)
+    }
+
+    /** F-12: each style's words are 200 characters at most. */
+    @Test
+    fun `each style is 200 characters at most`() {
+        for (style in CommonPrompts.STYLES) {
+            val text = CommonPrompts.read("common/styles/$style").replace(Regex("\\{\\{![\\s\\S]*?\\}\\}"), "").trim()
+            assertTrue("$style is ${text.length}", text.length <= 200)
+        }
+    }
+
+    private companion object {
+        val LINES = mapOf("humor" to "ユーモアを多めにする", "scholar" to "物知りらしく", "gentle" to "やさしく、気づかい")
+    }
 }

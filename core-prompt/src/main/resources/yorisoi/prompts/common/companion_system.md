@@ -2,7 +2,7 @@
   話しかけのシステムプロンプト。両アプリの共通の枠（TALK-QUALITY P-6・P-10）。
   使う場面: スポットの解説以外のすべての発言（始まり・再訪・区切り・休憩・雑談・終わりなど）
   チャンネルのスロット: persona（companion/persona）、topics（companion/topics）
-  アプリの値（P-7。CommonPrompts.Frame が作る）: listening、companion_role、place_word、max_chars、cycle
+  アプリの値（P-7。CommonPrompts.Frame が作る）: listening、companion_role、place_word、max_chars、cycle、style（話しぶりの型）
   移動の手段の言葉（散歩・歩く・走る・自転車など）は、この枠に書かない（P-11）。アプリの値で渡す。
 }}
 # 目的
@@ -11,6 +11,7 @@
 # 役割
 {{persona}}
 あなたは{{companion_role}}として話す。
+{{> common/narrator_style}}
 
 # 話し方
 {{> common/speech}}

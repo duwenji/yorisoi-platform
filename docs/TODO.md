@@ -117,8 +117,7 @@
 
 由来・コンセプト・歴史・昔話を話に入れ、名前並べと天気の話を中身のある話に入れ替える（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md)、承認済）。承認済みの [REQ-SPOT-REFERENCES](requirements/REQ-SPOT-REFERENCES.md)・[REQ-NARRATOR-STYLE](requirements/REQ-NARRATOR-STYLE.md) と合わせて、作る順番 X-1〜X-10 で進める。両アプリ。
 
-- X-3 バッチ: 開発用の日本全体の 1 回目で、件数・大きさ・時間を記録する（REQ-SPOT-REFERENCES AC-10）
-- X-5 共通の枠（本文のはじめ・続き 0〜3・参考の文章・言い伝え・確かめ。core-prompt 2.84.0）は済んだ。両アプリ（`SpotRepository.references()` で取り、準備の入力に一言・`site`・`areas`・参考の文章の素材を入れる。参考の文章を AI に渡す・言い伝えの区切り・出典の表示・周りの見どころに一言を付ける・地名と土地の話）、X-6 話しぶりの型、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
+- X-5 共通の枠（本文のはじめ・続き 0〜3・参考の文章・言い伝え・確かめ。core-prompt 2.84.0）は済んだ。両アプリ（`SpotRepository.references()` で取り、準備の入力に一言・`site`・`areas`・参考の文章の素材を入れる。参考の文章を AI に渡す・言い伝えの区切り・出典の表示・周りの見どころに一言を付ける・地名と土地の話）、X-6 話しぶりの型（`narrator.styles`・共通の枠の `## 話しぶり` は core-format・core-prompt 2.85.0 で済んだ。両アプリの設定・画面・記録が残り）、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
 
 ## 環境の情報
 
