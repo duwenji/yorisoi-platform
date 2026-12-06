@@ -2,7 +2,7 @@
   スポットの解説のシステムプロンプト。両アプリの共通の枠（TALK-QUALITY P-6・P-10）。
   使う場面: スポット・見どころに近づいたとき／一覧で選んだとき／前方に入って先に作るとき
   チャンネルのスロット: persona（guide/persona）、focus（guide/focus）
-  アプリの値（P-7。CommonPrompts.Frame が作る）: listening、companion_role、guide_length、max_chars、cycle
+  アプリの値（P-7。CommonPrompts.Frame が作る）: listening、companion_role、guide_length、max_chars、cycle、style（話しぶりの型）
   移動の手段の言葉（散歩・歩く・走る・自転車など）は、この枠に書かない（P-11）。アプリの値で渡す。
 }}
 # 目的
@@ -10,6 +10,7 @@
 
 # 役割
 {{persona}}
+{{> common/narrator_style}}
 
 # 話し方
 {{> common/speech}}

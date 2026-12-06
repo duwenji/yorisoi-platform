@@ -28,11 +28,18 @@ object CommonPrompts {
         const val REWRITE = "common/review/rewrite"
     }
 
+    /**
+     * The narrator's styles with words of their own (platform REQ-NARRATOR-STYLE F-1・F-2), spelled as
+     * core-format's `NarratorStyle`; `default` has none. Each is `common/styles/{id}`.
+     */
+    val STYLES = listOf("humor", "scholar", "gentle")
+
     /** Every file of the frame, for the tests and the validator's samples. */
     val FILES = listOf(
         GUIDE_SYSTEM, COMPANION_SYSTEM, "common/purpose", "common/speech", "common/caution_cycle", "common/facts",
-        "common/guard", ENVIRONMENT, LOCAL_EVENT, STATION_EVENT, CHAT_BUNDLE, Review.SYSTEM, Review.USER, Review.REWRITE,
-    )
+        "common/guard", "common/narrator_style", ENVIRONMENT, LOCAL_EVENT, STATION_EVENT, CHAT_BUNDLE,
+        Review.SYSTEM, Review.USER, Review.REWRITE,
+    ) + STYLES.map { "common/styles/$it" }
 
     /** The one part that may name a way of moving: [Frame.cycle]'s caution (P-8 ②). */
     const val CYCLE_CAUTION = "common/caution_cycle"
@@ -61,6 +68,8 @@ object CommonPrompts {
      * @param placeWord what a spot is called (e.g. "スポット", "見どころ")
      * @param maxChars the longest line, in characters: a chat's line, a continuation, one part of a bundle
      * @param guideLength how long a spot talk's body is, as words (a channel's `guide.length`, or "120字以内")
+     * @param style the narrator's style (platform REQ-NARRATOR-STYLE F-1), one of [STYLES], or null for none
+     *   (おまかせ, or a talk that takes no style: a safety notice, the closing review, F-11)
      */
     data class Frame(
         val mode: Mode,
@@ -69,9 +78,18 @@ object CommonPrompts {
         val placeWord: String,
         val maxChars: Int,
         val guideLength: String,
+        val style: String? = null,
     ) {
+        init {
+            require(style == null || style in STYLES) { "Unknown narrator style $style" }
+        }
+
+        /** This frame with [style], or without any. */
+        fun withStyle(style: String?): Frame = copy(style = style?.takeIf { it in STYLES })
+
         /** The values the frame's files use, to merge with a prompt's own. */
         fun vars(): Map<String, Any?> = mapOf(
+            "style" to style?.let { s -> STYLES.associateWith { it == s } },
             "mode" to mode.name.lowercase(),
             "cycle" to (mode == Mode.CYCLE),
             "listening" to listening,

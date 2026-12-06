@@ -33,6 +33,11 @@ data class StationManifest(
     /** `guide.refs` (REQ-SPOT-REFERENCES D-7・F-19): whether the 参考の文章 are used; true when left out. */
     val guideRefs: Boolean = true,
     /**
+     * `narrator.styles` (REQ-NARRATOR-STYLE F-3・F-4): the narrator styles the channel allows; null when
+     * left out (every style), empty for none. Never holds [NarratorStyle.DEFAULT].
+     */
+    val narratorStyles: Set<NarratorStyle>? = null,
+    /**
      * Values read with [Strictness.APP] that this core-format doesn't know, where they'd restrict
      * the channel (API-CHANNEL-PACKAGE「アプリでの知らない値」). An app doesn't use such a channel
      * ([Compatibility]); empty with [Strictness.REVIEW], which turns such values away instead.
@@ -53,6 +58,25 @@ data class StationManifest(
 
     /** The greeting in [tag], or null: a line read out as is isn't read in another language than the app's (D-8). */
     fun greeting(tag: String): String? = greetings[tag]
+
+    /** Whether the channel allows [style]; [NarratorStyle.DEFAULT] always (REQ-NARRATOR-STYLE D-3). */
+    fun allows(style: NarratorStyle): Boolean = style == NarratorStyle.DEFAULT || narratorStyles == null || style in narratorStyles
+
+    /** The style to speak with when the user chose [chosen]: it, if the channel allows it, else [NarratorStyle.DEFAULT] (D-3・F-9). */
+    fun styleFor(chosen: NarratorStyle): NarratorStyle = if (allows(chosen)) chosen else NarratorStyle.DEFAULT
+}
+
+/**
+ * The narrator's styles (REQ-NARRATOR-STYLE F-1): a seasoning on the channel's narrator, chosen by the
+ * user. [DEFAULT] adds nothing and isn't written in `narrator.styles`.
+ */
+enum class NarratorStyle(override val json: String) : JsonValue {
+    DEFAULT("default"), HUMOR("humor"), SCHOLAR("scholar"), GENTLE("gentle");
+
+    companion object {
+        /** The style spelled [json], or [DEFAULT] for one this version doesn't know (a setting kept by a newer app). */
+        fun of(json: String?): NarratorStyle = entries.firstOrNull { it.json == json } ?: DEFAULT
+    }
 }
 
 /** A value of an enumerated field, with its spelling in `channel.json`. */
