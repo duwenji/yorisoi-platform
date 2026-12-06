@@ -51,6 +51,8 @@ data class ResearchPolicy(
                     AgentScene.EVENTS -> station.talksOn(TalkEventKind.LOCAL_EVENT)
                     // Spots are prepared with the preview (S-2), not in the chat's threads.
                     AgentScene.SPOT -> false
+                    // 土地の物語 (A-56): of the spots, from the 参考の文章 (A-7).
+                    AgentScene.STORY -> station.talksOn(TalkEventKind.SPOT) && station.manifest.guideRefs
                     AgentScene.SEASON, AgentScene.LIVELIHOOD -> true
                 }
             }.map { it.json }.toSet()
@@ -64,6 +66,7 @@ data class ResearchPolicy(
                     calendarSkip = station.calendarSkip.mapNotNull { kinds[it.json] }.toSet(),
                     spotsPrefer = station.preferredCategories,
                     spotsSkip = station.skippedCategories,
+                    references = station.manifest.guideRefs,
                     web = agent.web && webOn,
                 ),
                 paths = agent.paths.filter { p -> p.all { it.json in usable } }.map { p -> p.joinToString(">") { it.json } },

@@ -221,6 +221,7 @@ object StationValidator {
         val requires = f.distinctOrReject("requires.features").mapNotNull { parseEnum<Feature>(it) ?: unknown("requires.features", it, restricts = true) }.toSet()
         val talkLevel = talk.string("level").let { parseEnum<TalkLevel>(it) ?: unknown("talk.level", it, restricts = true) ?: TalkLevel.QUIET }
         val guideLength = json.obj("guide").string("length").let { parseEnum<GuideLength>(it) ?: unknown("guide.length", it, restricts = true) ?: GuideLength.SHORT }
+        val guideRefs = json.obj("guide").let { g -> if (g.optNullable("refs") != null) g.bool("refs") else true }
         val sound = mood.string("sound").let { parseEnum<SoundChoice>(it) ?: unknown("mood.sound", it, restricts = false) ?: SoundChoice.AUTO }
         // calendar (REQ-KOYOMI F-21〜F-23): optional; a kind the app doesn't know only drops out, as an
         // app that doesn't know it never tells it, so leaving it out loosens nothing (G-5).
@@ -253,6 +254,7 @@ object StationValidator {
             prefer = prefer,
             skip = skip,
             guideLength = guideLength,
+            guideRefs = guideRefs,
             moodTone = mood.bool("tone"),
             sound = sound,
             calendarPrefer = calendarPrefer,

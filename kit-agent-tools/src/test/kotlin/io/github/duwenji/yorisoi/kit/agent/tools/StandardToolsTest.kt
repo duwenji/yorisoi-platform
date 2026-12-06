@@ -147,4 +147,54 @@ class StandardToolsTest {
         assertEquals("なし", off.sourceList())
         assertEquals("ページは読めません", off.run("read_page", JSONObject("""{"ids":["P1"]}"""), ResultBook()).text)
     }
+
+    @Test
+    fun `the spots come with their one line, and the areas with numbers for materials`() = runBlocking {
+        val input = PrepInput(
+            today, "13",
+            spots = listOf(PrepSpot("node/1", "高木神社", "神社", 300, "北", oneLine = "高木神社は、東京都墨田区押上にある神社。")),
+            areas = listOf(PrepArea("way/10", "曳舟川", "川")),
+            materials = listOf(
+                MaterialText(null, null, "曳舟川は、江戸時代に本所上水として開かれた。" + "とても長い文で、六十字を超えるので途中で切らずに外すことになる、川の流れと周りの町の移り変わりと、舟の行き来と人々の暮らしについての、たいへん詳しい説明である。" + "のちに舟で人を引く川になった。", "曳舟川", reference = true, areaId = "way/10", url = "https://ja.wikipedia.org/wiki/x"),
+                MaterialText("node/1", null, "境内の銀杏の下で、旅の僧が休んだと伝わる。", "高木神社 (墨田区)", reference = true, legend = true),
+            ),
+        )
+        val t = tools(AgentPolicy(setOf("spot", "story")), input)
+        val book = ResultBook()
+        val near = t.run("nearby_spots", JSONObject("{}"), book)
+        assertTrue(near.text.contains("S1 高木神社（神社）、北に約 300 m"))
+        val line = near.results.single { it.text == "高木神社は、東京都墨田区押上にある神社。" }
+        assertEquals(StandardTools.REFERENCE_KIND, line.origin?.kind)
+        assertEquals(ResultRole.LINKS, near.results.single { it.text == "A1 曳舟川（川）" }.role)
+        assertFalse("no site outside a spot's preparation", near.text.contains("公式サイト"))
+
+        val river = t.run("materials", JSONObject("""{"area":"A1"}"""), book)
+        assertEquals(listOf("曳舟川は、江戸時代に本所上水として開かれた。", "のちに舟で人を引く川になった。"), river.results.map { it.text })
+        assertEquals("曳舟川", river.results[0].origin?.name)
+        val legend = t.run("materials", JSONObject("""{"spot":"S1"}"""), book).results.single()
+        assertEquals(StandardTools.LEGEND_KIND, legend.origin?.kind)
+
+        val none = tools(AgentPolicy(setOf("spot", "story"), references = false), input)
+        val plain = none.run("nearby_spots", JSONObject("{}"), ResultBook())
+        assertFalse(plain.text.contains("押上にある神社") || plain.text.contains("曳舟川"))
+        assertTrue(none.run("materials", JSONObject("""{"spot":"S1"}"""), ResultBook()).results.isEmpty())
+    }
+
+    @Test
+    fun `in a spot's preparation its official site may be read, two pages at most, and a shop's is not offered`() = runBlocking {
+        val site = server.url("/news/").toString()
+        val input = PrepInput(
+            today, "18", forSpot = true,
+            spots = listOf(PrepSpot("node/1", "養浩館", "庭園", 300, "北", site = site), PrepSpot("node/2", "菓子店", "お店", 100, "南", site = site)),
+        )
+        val t = tools(AgentPolicy(setOf("spot")), input)
+        val book = ResultBook()
+        val near = t.run("nearby_spots", JSONObject("{}"), book)
+        assertTrue(near.text.contains("S1 養浩館（庭園）、北に約 300 m 公式サイト W1"))
+        assertFalse(near.text.contains("公式サイト W2"))
+        assertTrue(t.run("read_page", JSONObject("""{"ids":["W1"]}"""), book).text.contains("L1 越前水仙の出荷"))
+        val hint = t.run("read_page", JSONObject("""{"ids":["L1"]}"""), book).results.single { it.role == ResultRole.FACT }
+        assertEquals(StandardTools.SITE_KIND, hint.origin?.kind)
+        assertTrue(t.run("read_page", JSONObject("""{"ids":["L1"]}"""), book).text.contains("2 ページ読みました"))
+    }
 }
