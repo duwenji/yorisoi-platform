@@ -125,6 +125,11 @@ class CommonPromptsTest {
                 assertFalse(text.contains("{{"))
             }
         }
+        for (style in CommonPrompts.STYLES) {
+            assertEquals(style, CommonPrompts.styleOf(guide(cycle.withStyle(style))))
+            assertEquals(style, CommonPrompts.styleOf(companion(walk.withStyle(style))))
+        }
+        assertEquals(null, CommonPrompts.styleOf(guide(walk)))
         assertEquals(null, walk.withStyle("default").style)
         assertEquals(null, walk.withStyle("poet").style)
     }

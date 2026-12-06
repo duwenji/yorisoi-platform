@@ -52,6 +52,17 @@ object CommonPrompts {
         return stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
     }
 
+    /**
+     * The narrator's style a rendered system prompt was given, or null for none (platform REQ-NARRATOR-STYLE
+     * F-13): for the developer's record of each call, which keeps the prompts but not the settings.
+     */
+    fun styleOf(system: String): String? = STYLES.firstOrNull { s ->
+        val first = read("common/styles/$s").replace(COMMENT, "").lineSequence().map { it.trim() }.first { it.isNotEmpty() }
+        system.contains(first)
+    }
+
+    private val COMMENT = Regex("\\{\\{![\\s\\S]*?\\}\\}")
+
     /** [appLoad] for an app's own files, with the `common/` names read from this library. */
     fun templates(appLoad: (String) -> String) = PromptTemplates { name ->
         if (name.startsWith(PREFIX)) read(name) else appLoad(name)
