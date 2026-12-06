@@ -128,3 +128,31 @@ data class ChannelAgent(
         }
     }
 }
+
+/**
+ * What the review warns of in a channel's `agent` (platform AGENT A-9): scenes it names that its other items turn
+ * off (A-7), and `plan` on a channel that never prepares (it talks quietly, or it doesn't chat and doesn't talk of
+ * spots). Not reasons to turn it away: the app narrows them the same way, so they only do nothing.
+ */
+fun StationManifest.agentWarnings(): List<String> {
+    if (!agent.plan) return emptyList()
+    val chat = TalkEventKind.CHAT in events
+    val spot = TalkEventKind.SPOT in events
+    if (talkLevel == TalkLevel.QUIET) return listOf("agent.mode is plan, but talk.level is quiet: nothing is prepared")
+    if (!chat && !spot) return listOf("agent.mode is plan, but talk.events.chat and talk.events.spot are off: nothing is prepared")
+    val off = agent.scenes.mapNotNull { scene ->
+        when (scene) {
+            AgentScene.CALENDAR -> "talk.events.calendar is off".takeIf { TalkEventKind.CALENDAR !in events }
+            AgentScene.EVENTS -> "talk.events.localEvent is off".takeIf { TalkEventKind.LOCAL_EVENT !in events }
+            AgentScene.SPOT -> "talk.events.spot is off".takeIf { !spot }
+            AgentScene.STORY -> when {
+                !spot -> "talk.events.spot is off"
+                !guideRefs -> "guide.refs is false"
+                else -> null
+            }
+            AgentScene.SEASON, AgentScene.LIVELIHOOD -> null
+        }?.let { "agent.scenes has ${scene.json}, but $it: it isn't used" }
+    }
+    val threads = if (!chat) listOf("agent.mode is plan, but talk.events.chat is off: only the spots ahead are prepared") else emptyList()
+    return threads + off
+}
