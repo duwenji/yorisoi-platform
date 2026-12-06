@@ -115,9 +115,10 @@
 
 ## 話の中身を豊かにする
 
-由来・コンセプト・歴史・昔話を話に入れ、名前並べと天気の話を中身のある話に入れ替える（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md)、承認待ち）。承認済みの [REQ-SPOT-REFERENCES](requirements/REQ-SPOT-REFERENCES.md)・[REQ-NARRATOR-STYLE](requirements/REQ-NARRATOR-STYLE.md) と合わせて、作る順番 X-1〜X-10 で進める。両アプリ。
+由来・コンセプト・歴史・昔話を話に入れ、名前並べと天気の話を中身のある話に入れ替える（[REQ-RICH-TALK](requirements/REQ-RICH-TALK.md)、承認済）。承認済みの [REQ-SPOT-REFERENCES](requirements/REQ-SPOT-REFERENCES.md)・[REQ-NARRATOR-STYLE](requirements/REQ-NARRATOR-STYLE.md) と合わせて、作る順番 X-1〜X-10 で進める。両アプリ。
 
-- X-1 契約、X-2 プロンプトだけで効くもの、X-3 バッチ、X-4 kit、X-5 両アプリ、X-6 話しぶりの型、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
+- X-1 契約（API-SPOT-TILES の `refs`・`spot-refs.schema.json`、AGENT A-55〜A-57、AI-ROLES の参考の文章と言い伝え、API-CHANNEL-PACKAGE の `guide.refs`・`story`）。道具の定義の写し（console）も合わせる
+- X-2 プロンプトだけで効くもの、X-3 バッチ、X-4 kit、X-5 両アプリ、X-6 話しぶりの型、X-7 validator、X-8 エミュレータと版、X-9 文書、X-10 実機
 
 ## 環境の情報
 
