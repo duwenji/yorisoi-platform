@@ -122,6 +122,18 @@ class SpotTiles(
         }.distinctBy { it.id }
     }
 
+    /**
+     * The `refs` of the tiles that a [OverpassClient.SPOT_RADIUS_M] circle around the point covers
+     * (API-SPOT-TILES AP-14〜AP-16), kept and asked about again as the other layers are; a tile that
+     * can't be had has none (AP-15). Ask only when the channel uses them (`guide.refs`).
+     */
+    internal suspend fun references(lat: Double, lon: Double, store: SpotTileStore?, freshMs: Long): SpotReferences =
+        SpotReferences.merge(
+            Geohash.covering(lat, lon, OverpassClient.SPOT_RADIUS_M.toDouble(), PRECISION).mapNotNull { hash ->
+                tile(REFS, hash, store, freshMs, forceRefresh = false).tile?.refs
+            },
+        )
+
     private fun Tile.pastUntil(today: LocalDate) = eventsUntil?.let { it < today } ?: false
 
     private fun layers(shops: Set<SpotKind>) = if (shops.isEmpty()) listOf(BASE) else listOf(BASE, SHOPS)
@@ -156,8 +168,8 @@ class SpotTiles(
                 remember(tile)
                 Got(tile, asked = true)
             }
-            // A tile with no events (API-SPOT-TILES ST-11): asked about again as a kept one would be.
-            Answer.OutOfRange -> if (layer == EVENTS) {
+            // A tile with no events or texts (API-SPOT-TILES ST-11, F-11): asked about again as a kept one would be.
+            Answer.OutOfRange -> if (layer == EVENTS || layer == REFS) {
                 store?.delete(layer, hash)
                 val none = Tile(layer, hash, null, now(), emptyList(), emptyList(), emptyList(), DoubleArray(0))
                 remember(none)
@@ -212,6 +224,8 @@ class SpotTiles(
         val eventsUntil: LocalDate? = null,
         /** The base layer's towns' readings (API-SPOT-TILES「町名の読み」): name to hiragana. */
         val places: Map<String, String> = emptyMap(),
+        /** The refs layer's texts; null for the other layers. */
+        val refs: SpotReferences? = null,
     )
 
     /** The tile, or null when it isn't one this version reads (API-SPOT-TILES AP-8). */
@@ -230,20 +244,26 @@ class SpotTiles(
         const val BASE = "base"
         const val SHOPS = "shops"
         const val EVENTS = "events"
+        const val REFS = "refs"
         const val PRECISION = 5
         private const val FORMAT = "yorisoi-spot-tile"
+        private const val REFS_FORMAT = "yorisoi-spot-refs"
         private const val VERSION = 1
 
-        /** The four tiles of a search, of the three layers. */
-        private const val MEMORY_TILES = 12
+        /** The four tiles of a search, of the four layers. */
+        private const val MEMORY_TILES = 16
 
         /** A tile past its `eventsUntil` (the week's batch failed) is asked about again at most this often. */
         private const val PAST_UNTIL_RETRY_MS = 60 * 60 * 1000L
 
         fun parse(json: String, layer: String, hash: String): Tile {
             val o = JSONObject(json)
-            if (o.optString("format") != FORMAT || o.optInt("version") != VERSION || o.optString("layer") != layer || o.optString("tile") != hash) {
-                throw JSONException("not a $FORMAT v$VERSION $layer/$hash")
+            val format = if (layer == REFS) REFS_FORMAT else FORMAT
+            if (o.optString("format") != format || o.optInt("version") != VERSION || o.optString("layer") != layer || o.optString("tile") != hash) {
+                throw JSONException("not a $format v$VERSION $layer/$hash")
+            }
+            if (layer == REFS) {
+                return Tile(layer, hash, null, 0L, emptyList(), emptyList(), emptyList(), DoubleArray(0), refs = SpotReferences.parse(o))
             }
             if (layer == EVENTS) {
                 val events = o.getJSONArray("events").objects().mapNotNull(LocalEvent::fromJson)
