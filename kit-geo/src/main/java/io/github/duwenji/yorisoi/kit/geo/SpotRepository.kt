@@ -232,6 +232,18 @@ class SpotRepository(
         return tiles.events(center.lat, center.lon, cache?.takeIf { useCache() }?.tiles, freshMs().coerceIn(0L, SpotCache.MAX_AGE_MS))
     }
 
+    /**
+     * The 参考の文章 from the operator's tiles around [at], by default the search centre of the last
+     * location (API-SPOT-TILES AP-14〜AP-16): the spots' texts by id and the towns, rivers and roads.
+     * [SpotReferences.NONE] without tiles or when they can't be had. Ask only when the channel
+     * uses them (`guide.refs`, REQ-SPOT-REFERENCES F-19).
+     */
+    suspend fun references(at: LatLon? = null): SpotReferences {
+        val tiles = tiles ?: return SpotReferences.NONE
+        val center = at ?: _location.value?.let(searchCenter) ?: return SpotReferences.NONE
+        return tiles.references(center.lat, center.lon, cache?.takeIf { useCache() }?.tiles, freshMs().coerceIn(0L, SpotCache.MAX_AGE_MS))
+    }
+
     /** Shows the nearest kept answer that still covers the point, if any. */
     private fun showFallback(cache: SpotCache, lat: Double, lon: Double, shops: Set<SpotKind>) {
         cache.find(lat, lon, shops, FALLBACK_DISTANCE_M, SpotCache.MAX_AGE_MS, signals, facilityKinds)?.let { show(it, SpotSource.FALLBACK) }

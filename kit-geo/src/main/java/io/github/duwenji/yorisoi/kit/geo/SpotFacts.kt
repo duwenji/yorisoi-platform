@@ -21,12 +21,14 @@ data class SpotLink(val label: String, val url: String)
  * - [summary]: a few words for a one-line card (religion, period or founding, heritage)
  * - [details]: the lines for a sheet, most telling first
  * - [links]: Wikipedia and the official site
+ * - [refs]: its 参考の文章 from the operator's tiles, for the AI (REQ-SPOT-REFERENCES F-15); not shown
  */
 data class SpotFacts(
     val reading: String?,
     val summary: List<String>,
     val details: List<SpotFact>,
     val links: List<SpotLink>,
+    val refs: List<SpotRef> = emptyList(),
 ) {
     val isEmpty: Boolean get() = reading == null && details.isEmpty() && links.isEmpty()
 
@@ -39,8 +41,9 @@ data class SpotFacts(
             "inscription", "wikipedia", "website", "contact:website",
         )
 
-        /** The spot's facts from its tags and its Wikidata values. */
-        fun of(poi: Poi): SpotFacts = of(poi.tags, poi.wikidata, poi.category)
+        /** The spot's facts from its tags and its Wikidata values, with its texts from [references]. */
+        fun of(poi: Poi, references: SpotReferences = SpotReferences.NONE): SpotFacts =
+            of(poi.tags, poi.wikidata, poi.category).copy(refs = references.of(poi))
 
         /** [category] is the spot's kind as shown ([Poi.category]); a Wikidata kind that says the same is left out. */
         fun of(tags: Map<String, String>, wikidata: SpotWikidata? = null, category: String? = null): SpotFacts {
