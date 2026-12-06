@@ -80,7 +80,7 @@
 ### Wikipedia の要約（バッチ）
 | ID | 要件 |
 |---|---|
-| F-1 | タイルを作るとき、スポットの日本語版 Wikipedia の記事名（OSM の `wikipedia` タグが `ja:` のもの、なければ `jawiki`）を集め、MediaWiki の API（`prop=extracts&exintro&explaintext`）で 20 件ずつ冒頭の節の文を取る。あわせて版の ID（`revid`）を取る |
+| F-1 | タイルを作るとき、スポットの日本語版 Wikipedia の記事名を集める。記事名は、REQ-WIKIDATA D-6 の確かめを通った Wikidata の項目の `jawiki`。Wikidata タグのないスポットだけ、OSM の `wikipedia` タグが `ja:` のものを使う（R-2）。版の ID（`revid`）を 50 件ずつ確かめ、変わった記事の文を MediaWiki の API（`prop=extracts&explaintext`）で取る。全文は 1 回に 12,000 件までとし、残りは冒頭の節（`exintro`、20 件ずつ）だけを取る（REQ-RICH-TALK N-2） |
 | F-2 | 曖昧さ回避のページ・転送の先が別の記事のもの・冒頭の文が 30 字に満たないものは使わない |
 | F-3 | 文は、読み（括弧の中のかな・ローマ字）・脚注の印・連絡先（URL・メールアドレス・電話番号。OutputCheck と同じ）を除き、文の区切りで 400 字以内に切る |
 | F-4 | `User-Agent` で運営を示し、並列に送らず、`maxlag` に従う（REQ-WIKIDATA F-7 と同じ）。前の週と同じ `revid` の記事は取り直さない |
