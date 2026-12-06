@@ -54,8 +54,9 @@ class RefsTilesTest {
           "node/3":[${ref("wikipedia", "summary", "とても長い最初の文で、六十字を超えるので一言には使えず、ほかにも使える文がひとつもないので、このスポットには一言がないことになるような、とても長い文である。")}]
         },
         "areas":[
-          {"id":"way/10","name":"曳舟川","kind":"river","refs":[${ref("wikipedia", "history", "江戸時代に本所上水として開かれた。")}]},
-          {"id":"node/20","name":"どこか","kind":"island","refs":[${ref("wikipedia", "summary", "知らない種類。")}]}
+          {"id":"way/10","name":"曳舟川","kind":"river","points":[35.0,139.001,35.002,139.001],"refs":[${ref("wikipedia", "history", "江戸時代に本所上水として開かれた。")}]},
+          {"id":"node/20","name":"どこか","kind":"island","points":[35.0,139.0],"refs":[${ref("wikipedia", "summary", "知らない種類。")}]},
+          {"id":"node/21","name":"位置なし","kind":"town","refs":[${ref("wikipedia", "summary", "位置のない町。")}]}
         ]}"""
 
     private val cache by lazy { SpotCache(folder.newFolder("spots"), now = { clock }) }
@@ -76,8 +77,9 @@ class RefsTilesTest {
             listOf(SpotRef.Source.MUNICIPAL_HERITAGE, SpotRef.Source.WIKIPEDIA, SpotRef.Source.WIKIPEDIA),
             refs.of(poi("node/1")).map { it.source },
         )
-        assertEquals(listOf("曳舟川"), refs.areas.map { it.name })
+        assertEquals("without a known kind or a position", listOf("曳舟川"), refs.areas.map { it.name })
         assertEquals(AreaRef.Kind.RIVER, refs.areas.single().kind)
+        assertEquals(listOf(LatLon(35.0, 139.001), LatLon(35.002, 139.001)), refs.areas.single().points)
         assertTrue(requests.all { it.startsWith("/v1/refs/") })
     }
 
@@ -109,6 +111,40 @@ class RefsTilesTest {
         down = true
         clock += SpotCache.MAX_AGE_MS + 1
         assertTrue(repository().references(point).isEmpty)
+    }
+}
+
+/** Only the towns, rivers and roads near where one is are talked of (REQ-RICH-TALK F-15, API-SPOT-TILES AP-16). */
+class NearAreasTest {
+    private val text = listOf(SpotRef(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, "文。", "t", "Wikipedia", "https://x", "CC-BY-SA-4.0", "2026-12-13"))
+
+    private fun area(id: String, kind: AreaRef.Kind, vararg points: LatLon) = AreaRef(id, id, kind, text, points.toList())
+
+    /** Asakusa; 神楽坂 is in the tiles around it but some 5 km away. */
+    private val here = LatLon(35.7148, 139.7967)
+    private val asakusa = area("node/1", AreaRef.Kind.TOWN, LatLon(35.7120, 139.7980))
+    private val kagurazaka = area("node/2", AreaRef.Kind.TOWN, LatLon(35.7016, 139.7404))
+    private val sumida = area("way/3", AreaRef.Kind.RIVER, LatLon(35.7300, 139.8000), LatLon(35.7140, 139.7990))
+    private val farRiver = area("way/4", AreaRef.Kind.RIVER, LatLon(35.7148, 139.8020))
+    private val refs = SpotReferences(emptyMap(), listOf(kagurazaka, farRiver, asakusa, sumida))
+
+    @Test
+    fun `a town within 1 km and a river within 300 m, nearest first`() {
+        assertEquals(listOf("way/3", "node/1"), refs.near(here.lat, here.lon).areas.map { it.id })
+    }
+
+    @Test
+    fun `none near, none to talk of`() {
+        assertTrue(refs.near(35.80, 139.90).areas.isEmpty())
+    }
+
+    @Test
+    fun `an area in several tiles keeps the points of each`() {
+        val a = SpotReferences(emptyMap(), listOf(area("way/3", AreaRef.Kind.RIVER, LatLon(35.7300, 139.8000))))
+        val b = SpotReferences(emptyMap(), listOf(area("way/3", AreaRef.Kind.RIVER, LatLon(35.7140, 139.7990))))
+        val merged = SpotReferences.merge(listOf(a, b))
+        assertEquals(2, merged.areas.single().points.size)
+        assertEquals(listOf("way/3"), merged.near(here.lat, here.lon).areas.map { it.id })
     }
 }
 
