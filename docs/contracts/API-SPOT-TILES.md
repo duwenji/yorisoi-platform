@@ -111,7 +111,7 @@ flowchart LR
 | No. | 論点 | 決定 |
 |---|---|---|
 | ST-1 | 接続先 | 配信の基点の URL はアプリに組み込む。デバッグ版は開発用の配信を使う。リリース版は本番用の配信（独自ドメイン `https://tiles.yorisoi-guide.com/`）を使う。アプリ利用者には設定させない |
-| ST-2 | 層 | `base`（スポット・施設・信号）・`shops`（お店）・`events`（地域の催し）。どれも同じタイルの番号で置く |
+| ST-2 | 層 | `base`（スポット・施設・信号）・`shops`（お店）・`events`（地域の催し）・`refs`（参考の文章）。どれも同じタイルの番号で置く |
 | ST-3 | 範囲 | `base`・`shops` は、Geofabrik の日本の抽出の範囲（`japan.poly`）に少しでもかかるタイルを、中身が空でもすべて置く。範囲にかからないタイルは置かない（404）。`events` は、催しのあるタイルだけ置く（ST-11） |
 | ST-4 | 新しさ | 週に 1 回作り直す。3 つの層を同じバッチで作る（REQ-LOCAL-EVENTS D-13）。作り直したタイルは、遅くとも 1 時間で配信に反映される |
 | ST-5 | 取り直し | URL は版を含まない。中身（時刻を除く）が変わったタイルだけを置き直すので、それ以外のタイルの `ETag` は変わらない。アプリは残っているタイルの `ETag` を `If-None-Match` で送り、変わっていなければ 304 を受ける |
@@ -123,6 +123,8 @@ flowchart LR
 | ST-12 | 催しのライセンス | `events` のタイルも、データベースとしては ODbL 1.0 で配る（催しの位置に OSM のスポットの位置を使うことがあるため）。各催しの中身（名前・概要など）は、出どころの自治体のライセンス（CC BY 4.0・PDL1.0 など）のままとし、催しごとの `source` に自治体名・データセットの頁・ライセンスを入れる。`LICENSE.txt` に、使ったデータセットの一覧と、運営が選び、位置を求め、形を変えたこと、位置を求めるのに使った国土交通省の位置参照情報の出典（整備年・ファイル名を添える）を書く（REQ-LOCAL-EVENTS F-19） |
 | ST-13 | 町名の読み | `base` に、町名とその読みを任意の項目 `places` として入れる（[町名の読み](#町名の読み)）。町名と位置は国土交通省の位置参照情報（大字・町丁目レベル）から、読みは日本郵便の郵便番号データから取る |
 | ST-14 | 町名の読みの出典 | `LICENSE.txt` に、位置参照情報（整備年・ファイル名を添える）と郵便番号データ（取得した日を添える）の出典を書く |
+| ST-15 | 参考の文章の層 | `refs` に、スポットと町・川・街道の参考の文章（Wikipedia の記事の要約・歴史・言い伝えの節、自治体の観光施設一覧・文化財一覧の説明）を入れる（[参考の文章の層](#参考の文章の層)、[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md)・[REQ-RICH-TALK](../requirements/REQ-RICH-TALK.md)）。スポットのタイルと同じ geohash・同じ週 1 回のバッチで作り、参考の文章のないタイルは置かない（404） |
+| ST-16 | 参考の文章のライセンス | `refs` は OSM のタイルと別のファイルにし、CC BY-SA 4.0 で配る（Wikipedia の文の継承。自治体の CC BY の文も、出典を付けて同じファイルに入れる）。1 件ごとに `license`・`publisher`・`title`・`url` を持ち、アプリが出典を出す。`LICENSE.txt` に、`refs` がスポットのタイルと別のライセンスであることと、ライセンスごとの表示の文を書く |
 | ST-9 | 形式の置き場所 | タイルを読むのはアプリだけなので、読み込みは `kit-geo` に置き、core-format には置かない。機械可読な形は JSON Schema [`api/spot-tile.schema.json`](api/spot-tile.schema.json) とし、バッチは書き出したタイルをこれで確かめる |
 
 ```mermaid
@@ -156,6 +158,7 @@ sequenceDiagram
 | GET | `{base}/v1/base/{geohash}.json` | 基本の層 |
 | GET | `{base}/v1/shops/{geohash}.json` | お店の層 |
 | GET | `{base}/v1/events/{geohash}.json` | 地域の催しの層 |
+| GET | `{base}/v1/refs/{geohash}.json` | 参考の文章の層 |
 | GET | `{base}/LICENSE.txt` | ライセンスと出典 |
 
 `{geohash}` は geohash の 5 桁（小文字、`0-9b-hjkmnp-z`）。
@@ -164,7 +167,7 @@ sequenceDiagram
 
 ### URL と層
 
-アプリは、チャンネルが店の種類を探すとき（`searchedKinds` が空でないとき）だけ `shops` を取る。`events` は、近くの催しを話すとき（AP-9）だけ取る。`base` はいつも取る。
+アプリは、チャンネルが店の種類を探すとき（`searchedKinds` が空でないとき）だけ `shops` を取る。`events` は、近くの催しを話すとき（AP-9）だけ取る。`refs` は、チャンネルが参考の文章を使うとき（AP-14）に、`base` と同じタイルを取る。`base` はいつも取る。
 
 ### HTTP の応答
 
@@ -172,7 +175,7 @@ sequenceDiagram
 |---|---|---|
 | 200 | タイル。`ETag`・`Content-Encoding: gzip`・`Content-Type: application/json` | 使い、`ETag` と取った時刻と一緒に残す |
 | 304 | `If-None-Match` のタイルから変わっていない | 残っているタイルを使い、取った時刻を新しくする |
-| 404 | `base`・`shops`: 範囲外のタイル（ST-3）。`events`: 催しのないタイル（ST-11） | 残っているそのタイルを消す。`base`・`shops` は、その検索を Overpass に問い合わせる。`events` は、そのタイルに催しがないものとする |
+| 404 | `base`・`shops`: 範囲外のタイル（ST-3）。`events`: 催しのないタイル（ST-11）。`refs`: 参考の文章のないタイル（ST-15） | 残っているそのタイルを消す。`base`・`shops` は、その検索を Overpass に問い合わせる。`events`・`refs` は、そのタイルに催し・参考の文章がないものとする |
 | その他（5xx・通信の失敗・10 秒の時間切れ） | 取れない | 残っていれば古くても（90 日まで）使う。なければ Overpass に問い合わせる |
 
 配信は、範囲外のタイルに 404 を返す（403 を返さない）。
@@ -187,7 +190,7 @@ sequenceDiagram
 |---|---|---|
 | `format` | 文字列 | `yorisoi-spot-tile` |
 | `version` | 整数 | `1`。互換の変更（項目を足す）では上げない |
-| `layer` | 文字列 | `base`・`shops`・`events` |
+| `layer` | 文字列 | `base`・`shops`・`events`（`refs` は[参考の文章の層](#参考の文章の層)の形） |
 | `tile` | 文字列 | geohash の 5 桁 |
 | `osmTimestamp` | 文字列 | タイルの中身を作った OSM データの時刻（ISO 8601、UTC）。中身が変わらない週は作り直さないので、中身が最後に変わった週のもの |
 | `generatedAt` | 文字列 | タイルを作った時刻（ISO 8601、UTC）。`osmTimestamp` と同じく、中身が最後に変わった週のもの |
@@ -281,7 +284,7 @@ sequenceDiagram
 | `founders` | 文字列の配列 | P112 のラベル | |
 | `jawiki` | 文字列 | 日本語版 Wikipedia の記事名 | |
 | `image` | 文字列 | P18 | Commons のファイル名（`File:` なし） |
-| `website` | 文字列 | P856 | `http`・`https` の URL |
+| `website` | 文字列 | P856 | `http`・`https` の URL。準備役がスポットの公式サイトとして読む（[AGENT](../overview/agent.md) A-55） |
 
 例:
 
@@ -322,6 +325,78 @@ sequenceDiagram
   { "name": "大谷田", "reading": "おおやた" },
   { "name": "谷中", "reading": "やなか" }
 ]
+```
+
+### 参考の文章の層
+
+`refs` は、スポットのタイルと同じ geohash で、別の形のファイル（`spot-refs.schema.json`）にする。
+
+| 項目 | 型 | 内容 |
+|---|---|---|
+| `format` | 文字列 | `yorisoi-spot-refs` |
+| `version` | 整数 | `1` |
+| `layer` | 文字列 | `refs` |
+| `tile` | 文字列 | geohash の 5 桁 |
+| `generatedAt` | 文字列 | 中身が最後に変わった週に作った時刻（ISO 8601、UTC） |
+| `license` | 文字列 | `CC-BY-SA-4.0`（ファイル全体） |
+| `attribution` | 文字列 | `Wikipedia の記事（CC BY-SA 4.0）と各自治体のオープンデータ（CC BY 4.0）をもとに、整えて切ったもの` |
+| `notices` | オブジェクト | ライセンス（`license` の値）から、その表示の文。ファイルに出てくるライセンスだけ |
+| `spots` | オブジェクト | スポットの `id`（`base` の要素と同じ）から、参考の文章の配列（1〜5 件）。そのタイルの `base` にあるスポットだけ。ないときは項目を置かない |
+| `areas` | 配列 | 町・川・街道（下の「土地」）。このタイルにかかるものだけ。ないときは項目を置かない |
+
+`spots` と `areas` の少なくとも一方がある。
+
+参考の文章の 1 件:
+
+| 項目 | 型 | 内容 |
+|---|---|---|
+| `source` | 文字列 | `wikipedia`・`municipal-tourism`（観光施設一覧）・`municipal-heritage`（文化財一覧） |
+| `part` | 文字列 | `summary`（記事の冒頭の要約・自治体の説明）・`history`（歴史・沿革・由緒・由来・縁起・概要・地名の由来の節）・`legend`（伝承・伝説・逸話の節。言い伝えとして話す）。自治体は `summary` だけ |
+| `text` | 文字列 | 文。読み（括弧の中のかな・ローマ字）・脚注の印・URL・メールアドレス・電話番号を除き、文の区切りで切る。`summary` 400 字・`history` 600 字・`legend` 400 字・自治体 300 字まで、30 字以上。文化財一覧は `文化財分類` を頭に添える |
+| `title` | 文字列 | 記事名・データセットの名前 |
+| `publisher` | 文字列 | `Wikipedia`・自治体の名前（`沖縄県南風原町` など） |
+| `url` | 文字列 | 記事・データセットのページ |
+| `license` | 文字列 | `CC-BY-SA-4.0`（Wikipedia）・`CC-BY-4.0`・`CC-BY-2.1-JP`・`CC0-1.0` |
+| `retrieved` | 文字列 | 取った日（`YYYY-MM-DD`） |
+
+1 つのスポットに、自治体は情報源ごとに 1 件、Wikipedia は `part` ごとに 1 件まで。並びは、自治体（文化財一覧・観光施設一覧）を先に、Wikipedia は `summary`・`history`・`legend` の順。
+
+土地（`areas` の 1 つ）:
+
+| 項目 | 型 | 内容 |
+|---|---|---|
+| `id` | 文字列 | OSM の要素（`node/…`・`way/…`・`relation/…`） |
+| `name` | 文字列 | `name:ja`、なければ `name` |
+| `kind` | 文字列 | `town`（OSM の `place` が `suburb`・`quarter`・`neighbourhood`・`village`・`hamlet`）・`river`（`waterway` が `river`・`canal`）・`road`（`historic=road`、名前に「街道」「道」を含む道） |
+| `refs` | 配列 | Wikipedia の参考の文章 1〜2 件（`summary`・`history`。`history` は地名の由来の節を先にする） |
+
+`areas` を入れるタイル: 町は代表点から 1 km 以内にかかるタイル、川と街道は線が通るタイルすべて。市区町村（`admin_level` 7 以上の境界）の記事は入れない。`id` の順に並べる。
+
+作り方は [REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md) F-1〜F-10 と [REQ-RICH-TALK](../requirements/REQ-RICH-TALK.md) F-1〜F-8 のとおり。中身が変わらない週に `ETag` を変えないよう、`spots` のキーは `id` の順に並べる。
+
+例:
+
+```json
+{
+  "format": "yorisoi-spot-refs",
+  "version": 1,
+  "layer": "refs",
+  "tile": "xn77k",
+  "generatedAt": "2026-12-13T03:10:44Z",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "Wikipedia の記事（CC BY-SA 4.0）と各自治体のオープンデータ（CC BY 4.0）をもとに、整えて切ったもの",
+  "notices": { "CC-BY-SA-4.0": "Wikipedia の記事をもとに改変（CC BY-SA 4.0）" },
+  "spots": {
+    "way/123456": [
+      { "source": "wikipedia", "part": "summary", "text": "東京都墨田区にある神社。…", "title": "高木神社 (墨田区)", "publisher": "Wikipedia", "url": "https://ja.wikipedia.org/wiki/…", "license": "CC-BY-SA-4.0", "retrieved": "2026-12-13" }
+    ]
+  },
+  "areas": [
+    { "id": "way/456", "name": "曳舟川", "kind": "river", "refs": [
+      { "source": "wikipedia", "part": "history", "text": "…", "title": "曳舟川", "publisher": "Wikipedia", "url": "https://ja.wikipedia.org/wiki/…", "license": "CC-BY-SA-4.0", "retrieved": "2026-12-13" }
+    ] }
+  ]
+}
 ```
 
 ### 催しの層
@@ -461,6 +536,9 @@ sequenceDiagram
 | AP-10 | 残し方・取り直しは AP-4・AP-5 と同じ。ただし、今日が `eventsUntil` を過ぎたタイルは使わない |
 | AP-11 | `events` が取れず残ってもいないときは、近くの催しがないものとして続ける。Overpass には問い合わせない |
 | AP-12 | 近くの催しを選ぶときは、端末で今日の日付と時刻、距離（1,000m）で絞る（REQ-LOCAL-EVENTS F-24）。`source` の値は AI に渡し、記録に残す |
+| AP-14 | `refs` は、チャンネルの `guide.refs`（API-CHANNEL-PACKAGE）が偽でないとき、`base` と同じタイル（AP-1 の 1〜4 枚）を取る。残し方・取り直しは AP-4・AP-5 と同じ |
+| AP-15 | `refs` が取れず残ってもいないときは、参考の文章がないものとして続ける。スポットの検索と Overpass への問い合わせは変えない。Overpass から取ったスポットには参考の文章を付けない |
+| AP-16 | `areas` は、取った `refs`（AP-14 の 1〜4 枚）のものを `id` でまとめて使う。知らない `source`・`part`・`kind` の件は使わない |
 | AP-13 | `places` は、スポットの検索で取った `base`（AP-1 の 1〜4 枚）のものを合わせて使う。同じ町名に違う読みがあれば、その町名を使わない。`places` のないタイルは、町名の読みがないものとする |
 
 ## エラー表
@@ -489,6 +567,8 @@ sequenceDiagram
 | CK-11 | 催しのなくなったタイルが消され（404）、アプリが残っていたそのタイルを消す |
 | CK-12 | `talk.events.localEvent` が偽のチャンネルでは `events` を取らない。`events` が取れなくても、`base` の検索は今と同じに動く |
 | CK-13 | `places` が[町名の読み](#町名の読み)の作り方どおりで（1 字の名前・読みが 2 つある名前・一覧の名前がない）、`name` の順に並ぶ |
+| CK-14 | `refs` のファイルが `spot-refs.schema.json` に合い、`spots` のキーがそのタイルの `base` のスポットだけで、文に URL・メールアドレス・電話番号が残らない |
+| CK-15 | `guide.refs` が偽のチャンネルでは `refs` を取らない。`refs` が取れなくても、`base` の検索は今と同じ |
 
 ## 互換性方針・移行メモ
 
@@ -496,6 +576,7 @@ sequenceDiagram
 - 抜き出しの条件を広げること（スポットやお店の種類を足す）、`wikidata` に項目を足すことは互換の変更とする。アプリは自分が知る条件で分け、合わない要素を使わない
 - `events` の層を足すこと、催しに項目を足すこと、`source.license` に値を足すことは互換の変更とする。古いアプリは `events` を取らない。アプリは知らない `license` の値の催しも使う（ライセンスは運営がバッチで確かめている）
 - `base` に `places` を足すことは互換の変更とする。古いアプリは `places` を無視する。足した週には、町のあるタイルの `ETag` がすべて変わる
+- `refs` の層を足すこと、`part`・`source`・`kind`・`license` に値を足すことは互換の変更とする。古いアプリは `refs` を取らない
 - 項目の削除・意味の変更・タイルの単位の変更は `/v2` で行い、`/v1` は古いアプリが残る間置き続ける（期間は運営が決める）
 - 移行: `kit-geo` がタイルを読めるようになるまでは、アプリは今のまま Overpass を使う。タイルを読めるアプリでも、タイルが取れなければ Overpass に戻るので、配信を作る前に出してよい
 

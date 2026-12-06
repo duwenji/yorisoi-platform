@@ -15,6 +15,7 @@
 | `agent-tools.v1.json` | 準備役が頼む道具の定義（AGENT A-11・A-12・A-15・A-45）。中継が写しを持つ |
 | `web-sources.schema.json` | 出どころの台帳の配信ファイルの形（AGENT A-21・A-22・A-26） |
 | `web-exclusion.schema.json` | 除外リストの配信ファイルの形（AGENT A-24〜A-26） |
+| `spot-refs.schema.json` | スポットのタイルの参考の文章の層（`refs`）の JSON Schema（[API-SPOT-TILES](../API-SPOT-TILES.md) ST-15）。バッチが書き出したものを確かめる |
 | `season-obs.schema.json` | 季節の観測の配信ファイルの形（AGENT A-27・A-28） |
 | `text-safety-vectors.json` | 機械の確認（core-text）の見本。Kotlin と運営の画面（TypeScript）がどちらも満たす（AGENT A-52） |
 | `web-url-vectors.json` | 読んでよい URL・同じサイト・除外の照合の見本（AGENT A-17・A-24） |

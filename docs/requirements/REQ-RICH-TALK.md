@@ -7,7 +7,7 @@
 | ドキュメント種別 | 要件定義書 |
 | 対象システム/機能 | スポットと土地の話に、由来・コンセプト・歴史・昔話を入れ、話の筋をつなぐ。名前と種類だけの話・名前を並べる話・天気と時間帯の話を、中身のある話に入れ替える。platform core-prompt・core-agent・kit-geo・kit-companion、yorisoi-console（スポットのタイルのバッチ・validator）、yorisoi-sanpoguide、yorisoi-cycleguide |
 | 承認者 | 開発者（duwenji） |
-| ステータス | 承認待ち |
+| ステータス | 承認済（2026-12-06） |
 
 ## 目的・背景
 
@@ -78,7 +78,7 @@
 ### A-4 スポットの公式サイト（準備役）
 | ID | 要件 |
 |---|---|
-| F-9 | タイルのスポットに、Wikidata の公式サイト（P856）の URL を `site` として足す（D-5 の種類だけ）。準備役の道具 `nearby_spots` は、`site` のあるスポットにその URL を返す |
+| F-9 | 公式サイトは、タイルのスポットの `wikidata.website`（Wikidata の P856。API-SPOT-TILES）を使う。準備役の道具 `nearby_spots` は、D-5 の種類のスポットにだけ、その URL を `site` として返す |
 | F-10 | スポットの準備（AGENT A-32 ③）で、準備役は `site` の URL と、そのページのリンクのうち同じサイトのものを `read_page` で読める（台帳になくてもよい）。読むのは 1 つのスポットに 2 ページまで。除外リスト（AGENT A-25）・機械の確認・手がかり作り（A-18）はそのままかける。手がかりの出どころの種類は「スポットの公式サイト」とし、「〜と紹介されていました」と話す（AGENT A-30 の観光協会・団体と同じ） |
 
 ### B-1・C-1 解説の本文と続き
@@ -105,11 +105,11 @@
 ### B-2 いくつかのスポットをつなぐ話の筋
 | ID | 要件 |
 |---|---|
-| F-20 | 準備役の場面に `story`（土地の物語）を足す。`story` の段は、`nearby_spots`（参考の文章の一言と `refs` の番号つきの結果）・`materials`・`refs` を読む道具 `spot_refs` の結果を指す |
-| F-21 | 道具 `spot_refs` を足す。引数はスポットか `areas` の番号で、その参考の文章を、結果 1 つにつき 1 文（60 字以内、AGENT A-12）に切って返す。1 回 5 件・1,500 字まで |
+| F-20 | 準備役の場面に `story`（土地の物語）を足す。`story` の段は、`nearby_spots`（参考の文章の一言）と `materials`（参考の文章）の結果を指す |
+| F-21 | 道具 `materials` が、スポットの番号に加えて `areas` の番号を受け、その参考の文章を、結果 1 つにつき 1 文（60 字以内、AGENT A-12）に切って返す。1 回 5 件・1,500 字まで。`nearby_spots` は、周りの `areas` の名前と番号も返す |
 | F-22 | 散歩・走行を始めたときと市区町村が変わったときの準備（AGENT A-32 ⓪①②）で、準備役は、周りと前方のスポットと `areas` から、共通のもの（同じ川・同じ時代・同じ人物・同じ言い伝え）でつながる 2〜4 段の `story` の筋を 1 本まで作れる。段は別のスポットか `areas` の結果を指す。つながりがなければ作らない |
 | F-23 | `story` の筋は、調べた話（AGENT A-39）として 1 回の番に 1 段ずつ話す。段のスポットから 1.5 km を超えて離れたら、残りの段を捨てる |
-| F-24 | チャンネルの `agent.scenes` と `agent.paths` に `story` を書ける（AGENT A-6）。`talk.events.spot` が偽のチャンネルでは使わない（A-7） |
+| F-24 | チャンネルの `agent.scenes` に `story` を書ける。筋の型（`agent.paths`）には入れない（`spot` と同じ。AGENT A-6）。`talk.events.spot` が偽か `guide.refs` が偽のチャンネルでは使わない（A-7） |
 
 ### B-3 止まっているときの長い話
 | ID | 要件 |
@@ -129,12 +129,12 @@
 | F-29 | 開発者の記録に、AI の呼び出しごとに渡した参考の文章の `source`・`part`・字数、選んだ話題、作った続きの数と役割、`story` の筋を残す |
 | F-30 | 記録の集計（`tools/prompt_replay.py` など）に、名前と種類だけの解説の割合、周りの見どころの名前を 2 つ以上並べた発言の数、話題ごとの数を足す |
 | F-31 | validator は、`history`・`legend`・`areas` のある見本で、解説と雑談を話させ、審査の画面で並べる。言い伝えの見本で、言い切っていないかを見る |
-| F-32 | AGENT（`story`・`spot_refs`・公式サイト）・TALK-QUALITY（本文と続き・話題の順）・REQ-NEARBY-TALK（続きの数・周りの見どころ・話題）・API-SPOT-TILES（`refs` の `part`・`areas`・`site`）・API-CHANNEL-PACKAGE（`story`）・AI-ROLES（言い伝え）・両アプリの prompts.md・利用者の手引き・チャンネル提供者の手引き・技術チュートリアルを追従させる |
+| F-32 | AGENT（`story`・`materials` の `area`・公式サイト）・TALK-QUALITY（本文と続き・話題の順）・REQ-NEARBY-TALK（続きの数・周りの見どころ・話題）・API-SPOT-TILES（`refs` の `part`・`areas`）・API-CHANNEL-PACKAGE（`story`）・AI-ROLES（言い伝え）・両アプリの prompts.md・利用者の手引き・チャンネル提供者の手引き・技術チュートリアルを追従させる |
 
 ## 非機能要件
 | ID | 内容 |
 |---|---|
-| N-1 | AI の費用: 解説の入力は、参考の文章（REQ-SPOT-REFERENCES F-16 の 700 字）を 1,300 字まで（要約 400・歴史 600・言い伝え 300 を目安）に上げる。雑談の入力は、一言（F-14）で最大 300 字ほど増える。作る呼び出しの数は増やさない（D-1） |
+| N-1 | AI の費用: 解説の入力の参考の文章は、1,300 字まで（REQ-SPOT-REFERENCES F-16。要約 400・歴史 600・言い伝え 300 を目安）。雑談の入力は、一言（F-14）で最大 300 字ほど増える。作る呼び出しの数は増やさない（D-1） |
 | N-2 | バッチの時間: 記事の全文は 1 件ずつ取るので、初回は記事の数（REQ-SPOT-REFERENCES U-6）× 約 1 秒かかる。2 回目からは版が変わった記事だけを取る |
 | N-3 | 配信の大きさ: `refs` は 1 スポット 2 KB ほどまで増える。`areas` は川と街道で複数のタイルに同じ文が入る。初回のバッチで合計の大きさを記録する |
 | N-4 | 準備役の回数: 公式サイトを読むのは AGENT A-33 の回数の内で、スポットの準備の手がかり作り 1 回に含める。`story` は今の準備の中で作り、準備の回数を増やさない |
@@ -185,10 +185,10 @@
 
 | No. | 段階 | 中身 | 場所 |
 |---|---|---|---|
-| X-1 | 契約 | SR X-1（AI-ROLES・API-SPOT-TILES の `refs`・API-CHANNEL-PACKAGE の `guide.refs`）に、`part`・`areas`・`site`（F-4・F-7・F-9）、AGENT の `story`・`spot_refs`・公式サイト（F-10・F-20〜F-24）、AI-ROLES の言い伝え（F-27）を足す | platform |
+| X-1 | 契約 | SR X-1（AI-ROLES・API-SPOT-TILES の `refs`・API-CHANNEL-PACKAGE の `guide.refs`）に、`part`・`areas`（F-4・F-7）、AGENT の `story`・`materials` の `area`・公式サイト（F-10・F-20〜F-24）、AI-ROLES の言い伝え（F-27）を足す | platform |
 | X-2 | プロンプトだけで効くもの | F-13（名前を並べない）・F-17（話題の順）・F-18・F-19（繰り返さない）。参考の文章がなくても効く | platform core-prompt・両アプリ |
 | X-3 | バッチ | SR X-2 に F-1〜F-9 を足す。開発用に配備し、日本全体で流す（AC-1・AC-2） | yorisoi-console |
-| X-4 | kit | SR X-3（kit-geo の `refs`）に `part`・`areas`・`site`・一言を足す。core-agent・kit-agent-tools に `story`・`spot_refs`・公式サイト | platform |
+| X-4 | kit | SR X-3（kit-geo の `refs`）に `part`・`areas`・一言を足す。core-agent・kit-agent-tools に `story`・`materials` の `area`・公式サイト | platform |
 | X-5 | 両アプリ | SR X-4・X-5 に F-11〜F-16・F-20〜F-29 を足す。共通の枠の変更（F-11・F-12・F-27） | platform core-prompt・両アプリ |
 | X-6 | 話しぶりの型 | NS の全部（型・設定・プロンプト） | platform・両アプリ |
 | X-7 | validator | SR X-6・NS F-14・F-31 | yorisoi-console |

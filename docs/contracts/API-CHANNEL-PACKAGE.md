@@ -158,11 +158,12 @@ resources/                   パッケージに入れる素材（任意）
 | `agent.mode` | string | 任意 | `off`（準備役を使わない）/ `plan`（使う）。書かなければ `off`（[AGENT](../overview/agent.md) A-6） |
 | `agent.web` | string | 任意 | `off`（ページを読まない）/ `on`（台帳とチャンネルの出どころを読む）。書かなければ `on` |
 | `agent.scenes` | string[] | 任意 | 調べてよい場面（[場面](#場面)）。重ねない。書かなければ全部 |
-| `agent.paths` | string[] | 任意 | 目指す筋の型。`scenes` にある `spot` 以外の場面を `>` でつないだ 2〜4 個（例: `"calendar>livelihood>events"`）。0〜5 個 |
+| `agent.paths` | string[] | 任意 | 目指す筋の型。`scenes` にある `spot`・`story` 以外の場面を `>` でつないだ 2〜4 個（例: `"calendar>livelihood>events"`）。0〜5 個 |
 | `agent.sources` | object[] | 任意 | チャンネルの出どころ。0〜10 個。1 つは `name`（1〜20 字）・`urls`（`https://` で始まる 1〜3 個、500 字まで）・`scenes`（1 つ以上）。書けるのはチャンネル提供者自身のサイトか公の出どころのページだけ（審査で確かめる。AGENT A-23） |
 | `agent.skip` | string[] | 任意 | 使わない台帳の出どころの種類（[出どころの種類](#出どころの種類)）、読まないドメイン（下位のドメインも含む）、URL の前方一致。0〜20 個。運営の除外リストに足すだけで、減らせない |
 | `agent.topics` | string[] | 任意 | 調べ物に足す言葉。0〜10 個、1 つ 1〜20 字。URL と `{{` を含めない |
 | `guide.length` | string | ○ | スポット解説の長さ。`short`（100〜150 字）/ `normal`（200〜300 字）/ `long`（300〜450 字） |
+| `guide.refs` | bool | 任意 | スポットの解説・雑談・準備役に、参考の文章（Wikipedia・自治体のオープンデータ。API-SPOT-TILES ST-15）を渡すか。書かなければ `true`。`false` なら、アプリは `refs` を取らず、準備役の道具も参考の文章を返さない（REQ-SPOT-REFERENCES D-7・F-19） |
 | `mood.tone` | bool | ○ | スポット解説と話しかけの話し方のトーンを雰囲気に合わせるか |
 | `resources` | object[] | 任意 | 素材（[素材](#素材resources)） |
 | `cues` | object[] | 任意 | きっかけ（[きっかけ](#きっかけcues)） |
@@ -301,6 +302,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 | `livelihood` | 暮らし・なりわい | いつでも |
 | `events` | 地域の催し | `talk.events.localEvent` が真 |
 | `spot` | スポット | `talk.events.spot` が真。筋の型（`paths`）には入れない |
+| `story` | 土地の物語（いくつかのスポットと町・川・街道を、共通のものでつなぐ筋。AGENT A-56） | `talk.events.spot` が真で、`guide.refs` が偽でない。筋の型（`paths`）には入れない |
 
 ### 出どころの種類
 
@@ -635,7 +637,7 @@ API-CHANNEL-LIST の `package_rejected` の詳細の理由。審査用の道具�
 | `publisher_mismatch` | 公開鍵から計算したアカウントIDが `channel.json`・リストと違う |
 | `unsupported_format` | `format` を知らない |
 | `bad_manifest` | `channel.json` が読めない。必須項目がない。型が違う。`id`・`version` がリストと違う |
-| `bad_value` | 列挙の外の値、文字数の上限超え、`prefer` と `skip` の重なり。`agent` の `scenes` にない場面か `spot` を含む `paths`、形の誤った `sources`・`skip`、除外リストに当たる `sources`（審査用の道具が除外リストを渡したとき） |
+| `bad_value` | 列挙の外の値、文字数の上限超え、`prefer` と `skip` の重なり。`agent` の `scenes` にない場面か `spot`・`story` を含む `paths`、形の誤った `sources`・`skip`、除外リストに当たる `sources`（審査用の道具が除外リストを渡したとき） |
 | `slot_too_long` | スロットの文字数・合計の上限超え |
 | `forbidden_text` | スロットに `{{`・URL・見出しがある |
 | `render_failed` | 組み立てたプロンプトにエラーがある |
@@ -680,7 +682,7 @@ API-CHANNEL-LIST の `package_rejected` の詳細の理由。審査用の道具�
 | V-28 | `calendar.prefer`・`calendar.skip` に同じ種類・知らない種類・11 個以上を書いたチャンネルを、審査で拒む（`bad_value`）。アプリは知らない種類だけを無視してチャンネルを使う |
 | V-29 | `talk.events.chat` が偽のチャンネルでは、`calendar` が真でも暦の雑談を出さない |
 | V-30 | `talk.events.localEvent` が偽のチャンネルでは、近くの催しを雑談でも予告でも話さない。`chat` が偽なら雑談で、`preview` が偽なら予告で話さない。`localEvent` を書かないチャンネルでは、両方で話す |
-| V-31 | `agent` の知らない値・`scenes` にない場面か `spot` を含む `paths`・形の誤った `sources` と `skip`・数と長さを超える値を、審査で拒む（`bad_value`）。アプリは知らない `mode`・`web` を `off` とし、知らない場面とそれを含む `paths` を使わない。今の項目（`talk.events`・`talk.level`）で使えない場面を書いたもの、準備しないチャンネル（`talk.level` が `quiet`、または `chat` と `spot` がどちらも偽）の `plan` は、審査で警告にする（AGENT A-9） |
+| V-31 | `agent` の知らない値・`scenes` にない場面か `spot`・`story` を含む `paths`・形の誤った `sources` と `skip`・数と長さを超える値を、審査で拒む（`bad_value`）。アプリは知らない `mode`・`web` を `off` とし、知らない場面とそれを含む `paths` を使わない。今の項目（`talk.events`・`talk.level`）で使えない場面を書いたもの、準備しないチャンネル（`talk.level` が `quiet`、または `chat` と `spot` がどちらも偽）の `plan` は、審査で警告にする（AGENT A-9） |
 
 ## 互換性方針・移行メモ
 
