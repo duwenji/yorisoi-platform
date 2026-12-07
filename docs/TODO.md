@@ -31,7 +31,6 @@
 
 ## 話の中身
 
-- [ ] 送り直しで、環境との食い違いと事実の言い切りを、変える前（SanpoGuide 45 件中 1・5、CycleGuide 72 件中 1・4）と比べる（TALK-QUALITY AC-5・AC-6。`tools/prompt_replay.py`。もとにする記録は SanpoGuide `history-data/sanpoguide-walks-20261129-0727.json` の 1795861194634、CycleGuide `history-data/emu-cycleguide-rides-20261129-0241.json` の 1795917956376）
 - [ ] 散策の見つけ方の値（300 m）を散歩の記録で確かめる（REQ-FREQUENT-WAYS U-1）
 - [ ] 季節の歌の時間帯を、太陽の時刻（kit-mood `MoodSource`）に合わせる（REQ-ENVIRONMENT。アプリ）
 

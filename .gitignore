@@ -5,3 +5,4 @@ local.properties
 *.iml
 .kotlin/
 docs/contracts/api/api.html
+__pycache__/
