@@ -32,7 +32,6 @@
 ## 話の中身
 
 - [ ] 散策の見つけ方の値（300 m）を散歩の記録で確かめる（REQ-FREQUENT-WAYS U-1）
-- [ ] 季節の歌の時間帯を、太陽の時刻（kit-mood `MoodSource`）に合わせる（REQ-ENVIRONMENT。アプリ）
 
 決めること:
 - 確かめる AI のモデルを Qwen3・Kimi K2.5 とも比べるか（TALK-QUALITY U-5）、準備役の指示も共通の枠にするか（U-3）、比べる道具を promptfoo に替えるか（U-9）
