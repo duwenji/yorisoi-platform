@@ -1,18 +1,24 @@
-"""Compares prompts on the same inputs (ADR-PROMPT-PRINCIPLES AC-3 to AC-5).
+"""Compares prompts on the same inputs (docs/overview/talk-quality.md AC-4 to AC-6).
 
 Reads a developer export of either app (SanpoGuide walks, CycleGuide rides). Each AI call in the
 detailed record keeps the system and user it sent, so the calls can be sent again with the same user
 and the recorded or a new system, and the replies compared.
 
-  # the numbers of the record itself (AC-3)
+  # the numbers of the record itself (AC-4)
   python tools/prompt_replay.py metrics export.json --id 1795861194634
 
   # send the spot talks and chats again, 3 times each, to the development relay
   python tools/prompt_replay.py replay export.json --id 1795861194634 --runs 3 --out before.json
   python tools/prompt_replay.py replay export.json --id ... --system guide=guide.txt --system chat=chat.txt --out after.json
 
+  # the same, each reply reviewed and rewritten as the apps do before saying it (TALK-QUALITY C-1 to C-4, C-7):
+  # a system given per length (CycleGuide's systems carry the ride's length) goes to the calls whose recorded
+  # system has that length; --month is the month of the record, for the machine's check of months
+  python tools/prompt_replay.py replay export.json --id ... --system chat=chat.txt --system chat@75=chat-75.txt \
+      --review --month 11 --workers 4 --out after.json
+
   # first pass by the operator's AI (U-2): replies that contradict the situation, and replies that
-  # assert as fact a history, date, person or event not given; then the counts (AC-4, AC-5)
+  # assert as fact a history, date, person or event not given; then the counts (AC-5, AC-6)
   python tools/prompt_replay.py judge before.json --out before-judged.json
   python tools/prompt_replay.py summary before-judged.json after-judged.json
 
@@ -21,7 +27,11 @@ Only the standard library. The development relay checks no Play Integrity verdic
 
 import argparse
 import json
+import os
+import re
 import statistics
+import threading
+from concurrent.futures import ThreadPoolExecutor
 import sys
 import time
 import urllib.error
@@ -31,6 +41,7 @@ import uuid
 RELAY = "https://teevxbmiaj.execute-api.ap-northeast-1.amazonaws.com/api/"
 PACKAGES = {"walks": "io.github.duwenji.yorisoi.sanpoguide", "rides": "io.github.duwenji.yorisoi.cycleguide"}
 KINDS = ("guide", "chat")
+REVIEW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core-prompt", "src", "main", "resources", "yorisoi", "prompts", "common", "review")
 
 JUDGE_SYSTEM = """# 役割
 あなたは、旅の話し相手の AI の発言を確かめる係です。発言 1 つと、その発言を作るときに AI に渡した情報（状況・スポット・資料）を読み、2 つの点を判定します。
@@ -75,19 +86,158 @@ class Relay:
     def __init__(self, package):
         self.package, self.token = package, session(package)
 
-    def generate(self, kind, system, user):
+    def generate(self, kind, system, user, review_of=None, with_id=False):
+        body = {"kind": kind, "system": system, "user": user}
+        if review_of:
+            body["reviewOf"] = review_of
         for _ in range(3):
             try:
-                return post("v1/generate", {"kind": kind, "system": system, "user": user}, self.token)["text"]
+                res = post("v1/generate", body, self.token)
+                return (res["text"], res.get("reviewId")) if with_id else res["text"]
             except urllib.error.HTTPError as e:
                 if e.code in (401, 429):
                     self.token = session(self.package)
                     continue
                 if e.code >= 500:
+                    detail = e.read().decode("utf-8", "replace")
+                    if "relay_paused" in detail:
+                        sys.exit("the relay is paused for this month: its budget is spent (console docs/operations/ai-relay.md)")
                     time.sleep(3)
                     continue
                 raise
         raise RuntimeError("the relay refused three times")
+
+
+class Relays:
+    """A [Relay] for each worker thread."""
+
+    def __init__(self, package):
+        self.package, self.local = package, threading.local()
+
+    def get(self):
+        if not hasattr(self.local, "relay"):
+            self.local.relay = Relay(self.package)
+        return self.local.relay
+
+
+# The machine's check before a narration is said (kit-llm GroundingCheck, TALK-QUALITY C-7): a sentence naming a
+# year, a month or a sect the request didn't give is taken out.
+ERAS = ("令和 平成 昭和 大正 明治 慶応 元治 文久 万延 安政 嘉永 弘化 天保 文政 文化 享和 寛政 天明 安永 明和 宝暦 寛延 延享 寛保 元文 享保 正徳 宝永 "
+        "元禄 貞享 天和 延宝 寛文 万治 明暦 承応 慶安 正保 寛永 元和 慶長 文禄 天正 元亀 永禄 弘治 天文 享禄 大永 永正 文亀 明応 延徳 長享 文明 応仁 応永 "
+        "永享 嘉吉 宝徳").split()
+SENTENCE = re.compile(r"[^。！？!?\n]+[。！？!?]?")
+LINE_MARK = re.compile(r"^[ 　]*(?:[0-9０-９]{1,2}[ 　]*[-－ー―‐][ 　]*[0-9０-９]{1,2}|[0-9０-９]{1,2}|[続续續]き)[ 　]*[：:・][ 　]*")
+MONTH = re.compile(r"(?<![0-9０-９一二三四五六七八九十])([0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})[ 　]*[月월]")
+WESTERN_YEAR = re.compile(r"([0-9０-９]{3,4})[ 　]*年")
+ERA_YEAR = re.compile("(" + "|".join(ERAS) + r")(?:[ 　]*(?:[0-9０-９]{1,2}|[一二三四五六七八九十]{1,3}|元)[ 　]*年|年間)")
+SECT = re.compile(r"([\u3400-\u9fff]{1,4})宗(?![教務派])")
+NOT_SECTS = set("改開祖正大諸各同他其一")
+SECT_CORES = ("真宗", "浄土宗", "禅宗", "律宗")
+
+
+def normalize(text):
+    return text.translate(str.maketrans("０１２３４５６７８９", "0123456789"))
+
+
+def month_of(text):
+    t = normalize(text)
+    if t.isdigit():
+        n = int(t)
+    else:
+        digits = "一二三四五六七八九"
+        n = 10 if t == "十" else digits.index(t) + 1 if len(t) == 1 and t in digits else \
+            digits.index(t[1]) + 11 if len(t) == 2 and t[0] == "十" and t[1] in digits else None
+    return n if n and 1 <= n <= 12 else None
+
+
+def ungrounded(text, given, this_month):
+    known = normalize(given)
+    known_months = {m for m in (month_of(x) for x in MONTH.findall(given)) if m} | {(this_month + 10) % 12 + 1, this_month, this_month % 12 + 1}
+    unmarked = "\n".join(LINE_MARK.sub("", line) for line in text.split("\n"))
+    out = []
+    for m in SENTENCE.finditer(unmarked):
+        sentence = m.group(0).strip()
+        if not sentence:
+            continue
+        years = [normalize(y) for y in WESTERN_YEAR.findall(sentence)]
+        months = [x for x in (month_of(y) for y in MONTH.findall(sentence)) if x]
+        eras = ERA_YEAR.findall(sentence)
+        sects = [f"{x}宗" for x in SECT.findall(sentence) if x not in NOT_SECTS and x[-1] not in NOT_SECTS]
+        if any(y not in known for y in years) or any(e not in known for e in eras) or any(x not in known_months for x in months) or \
+                any(not any(sc.endswith(c) and c in known for c in SECT_CORES) and sc not in known for sc in sects):
+            out.append(sentence)
+    return out
+
+
+def remove(text, sentences):
+    for s in sentences:
+        if s.strip():
+            text = text.replace(s.strip(), "")
+    lines = [re.sub(r"[ 　]{2,}", " ", line).rstrip() for line in text.split("\n")]
+    lines = [line if any(c.isalnum() for c in LINE_MARK.sub("", line)) else LINE_MARK.match(line).group(0).rstrip() if LINE_MARK.match(line) else ""
+             for line in lines]
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
+
+
+def template(name):
+    text = open(os.path.join(REVIEW_DIR, name + ".md"), encoding="utf-8").read()
+    return re.sub(r"\{\{!.*?\}\}\n?", "", text, flags=re.S)
+
+
+def review_user(given, draft):
+    return template("user").replace("{{given}}", given).replace("{{draft}}", draft)
+
+
+def rewrite_request(user, draft, issues):
+    t = template("rewrite")
+    item = re.search(r"\{\{#issues\}\}\n(.*?)\{\{/issues\}\}\n", t, flags=re.S)
+    listed = "".join(item.group(1).replace("{{text}}", i["text"]).replace("{{why}}", i["why"]) for i in issues)
+    return user + "\n\n" + t[:item.start()] + listed + t[item.end():].replace("{{draft}}", draft)
+
+
+def parse_issues(reply, draft):
+    try:
+        found = json.loads(reply[reply.index("{"): reply.rindex("}") + 1]).get("issues") or []
+    except ValueError:
+        return []
+    issues = [{"text": str(i.get("text", "")).strip(), "kind": i.get("kind", ""), "why": i.get("why", "")} for i in found if isinstance(i, dict)]
+    return [i for i in issues if i["text"] and i["text"] in draft]
+
+
+def reviewed(relay, kind, system, user, rounds, month):
+    """kit-llm ContentReview.make: the first draft, the machine's check, then review and rewrite up to [rounds] times."""
+    first, review_of = relay.generate(kind, system, user, with_id=True)
+    removed = []
+
+    def machine(text):
+        drop = ungrounded(text, user, month)
+        removed.extend(drop)
+        return remove(text, drop)
+
+    drafts, issues = [machine(first)], []
+    review_system = template("system")
+    while rounds > 0:
+        try:
+            found = parse_issues(relay.generate("review", review_system, review_user(user, drafts[-1]), review_of), drafts[-1])
+        except Exception:
+            break
+        issues.append(found)
+        if not found or len(issues) > rounds:
+            break
+        try:
+            rewritten = relay.generate(kind, system, rewrite_request(user, drafts[-1], found), review_of)
+        except Exception:
+            break
+        drafts.append(machine(rewritten))
+    # settle (C-4)
+    if not issues or not issues[-1]:
+        text = drafts[len(issues) - 1] if issues else drafts[-1]
+    else:
+        best = min(range(len(issues)), key=lambda i: (len(issues[i]), 0 if i == 0 else 1))
+        drop = [i["text"] for i in issues[best]]
+        removed.extend(drop)
+        text = remove(drafts[best], drop) or remove(drafts[0], [i["text"] for i in issues[0]])
+    return {"first": first, "drafts": drafts, "issues": issues, "removed": removed, "reply": text}
 
 
 def metrics(args):
@@ -113,27 +263,39 @@ def replay(args):
     for s in args.system or []:
         kind, path = s.split("=", 1)
         systems[kind] = open(path, encoding="utf-8").read()
-    relay = Relay(PACKAGES[key])
+    relays = Relays(PACKAGES[key])
     calls = [e for e in ev if e.get("type") == "ai" and e.get("kind") in KINDS and e.get("user")]
-    out = []
-    for i, e in enumerate(calls):
-        system = systems.get(e["kind"], e["system"])
-        for run in range(args.runs):
-            text = relay.generate(e["kind"], system, e["user"])
-            out.append({"call": i, "kind": e["kind"], "run": run, "user": e["user"], "reply": text})
-            print(f"{i}/{len(calls)} {e['kind']} {run}: {text[:60]!r}", flush=True)
-    json.dump({"export": args.export, "id": args.id, "app": key, "systems": sorted(systems), "replies": out},
+
+    def system_for(e):
+        length = re.search(r"(\d+)字", e["system"])
+        return systems.get(f"{e['kind']}@{length.group(1)}" if length else "", systems.get(e["kind"], e["system"]))
+
+    def one(job):
+        i, e, run = job
+        relay, system = relays.get(), system_for(e)
+        if args.review:
+            r = reviewed(relay, e["kind"], system, e["user"], args.rounds, args.month)
+        else:
+            r = {"reply": relay.generate(e["kind"], system, e["user"])}
+        print(f"{i}/{len(calls)} {e['kind']} {run}: {r['reply'][:60]!r}", flush=True)
+        return {"call": i, "kind": e["kind"], "run": run, "user": e["user"], **r}
+
+    jobs = [(i, e, run) for i, e in enumerate(calls) for run in range(args.runs)]
+    with ThreadPoolExecutor(args.workers) as pool:
+        out = list(pool.map(one, jobs))
+    json.dump({"export": args.export, "id": args.id, "app": key, "systems": sorted(systems), "review": args.review, "replies": out},
               open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
 def judge(args):
     d = json.load(open(args.replies, encoding="utf-8"))
-    relay = Relay(PACKAGES[d["app"]])
-    for r in d["replies"]:
+    relays = Relays(PACKAGES[d["app"]])
+
+    def one(r):
         if not r["reply"]:
-            continue
+            return
         user = f"# AI に渡した情報\n{r['user']}\n\n# 判定する発言\n{r['reply']}"
-        raw = relay.generate("chat", JUDGE_SYSTEM, user)
+        raw = relays.get().generate("chat", JUDGE_SYSTEM, user)
         try:
             r["judged"] = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
         except ValueError:
@@ -141,6 +303,9 @@ def judge(args):
         j = r["judged"]
         if j.get("env") or j.get("fact"):
             print(f"{r['call']}.{r['run']} env={j.get('env')} fact={j.get('fact')} {j.get('why')} | {r['reply'][:70]!r}", flush=True)
+
+    with ThreadPoolExecutor(args.workers) as pool:
+        list(pool.map(one, d["replies"]))
     json.dump(d, open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
@@ -155,7 +320,11 @@ def summary(args):
             env = sum(1 for r in sel if r.get("judged", {}).get("env"))
             fact = sum(1 for r in sel if r.get("judged", {}).get("fact"))
             chars = statistics.median(len(r["reply"] or "") for r in sel)
-            print(f"{path} {kind:5} replies {len(sel):3}  env {env:2} ({env / len(sel):.0%})  fact {fact:2} ({fact / len(sel):.0%})  chars median {chars:.0f}")
+            total = sum(len(r["reply"] or "") for r in sel)
+            # AC-6: the chars after the review against the first drafts'
+            first = sum(len(r["first"]) for r in sel if "first" in r)
+            before = f"  chars {total} of the first drafts' {first} ({total / first - 1:+.0%})" if first else f"  chars {total}"
+            print(f"{path} {kind:5} replies {len(sel):3}  env {env:2} ({env / len(sel):.0%})  fact {fact:2} ({fact / len(sel):.0%})  chars median {chars:.0f}{before}")
 
 
 def main():
@@ -168,10 +337,15 @@ def main():
     r.add_argument("export")
     r.add_argument("--id", type=int, required=True)
     r.add_argument("--runs", type=int, default=3)
-    r.add_argument("--system", action="append", help="kind=path: send this system instead of the recorded one")
+    r.add_argument("--system", action="append", help="kind=path or kind@length=path: send this system instead of the recorded one")
+    r.add_argument("--review", action="store_true", help="review and rewrite each reply as the apps do (TALK-QUALITY C-1 to C-4, C-7)")
+    r.add_argument("--rounds", type=int, default=3, help="the most rewrites (C-4, C-12)")
+    r.add_argument("--month", type=int, default=time.localtime().tm_mon, help="the record's month, for the machine's check (C-7)")
+    r.add_argument("--workers", type=int, default=4)
     r.add_argument("--out", required=True)
     j = sub.add_parser("judge")
     j.add_argument("replies")
+    j.add_argument("--workers", type=int, default=4)
     j.add_argument("--out", required=True)
     s = sub.add_parser("summary")
     s.add_argument("judged", nargs="+")
