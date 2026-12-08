@@ -12,6 +12,16 @@
 
 - [ ] 新しいアプリの雛形と、要望からプロファイル・ルール・プロンプト・組み込みのチャンネルを生成するスキル（ECOSYSTEM E-20）
 
+## TabiGuide（3 本目のアプリ、ECOSYSTEM E-29）
+
+- [ ] core-format に `Activity.TRAVEL`・`AppIds.TABIGUIDE`（マイナー版）
+- [ ] GitHub に `yorisoi-tabiguide` を作り、要件（REQ-TABIGUIDE）を書く。最初の版は SanpoGuide と同じ機能に、名所を先に話す・よく通る道はオフ・施設に観光案内所とコインロッカー・内蔵の「標準」（旅行者向け）を加える
+- [ ] SanpoGuide のアプリ側のコードのうち TabiGuide に要るものを platform に移す
+- [ ] console: validator にプロンプト・パックと `travel` の見本、中継の `packages`、`appStageVersions`
+- [ ] yorisoi-channels: 浅草界隈ガイドの `activities` に `travel` を足した版を申請する
+- [ ] Google Play: アプリの作成、内部テスト→クローズドテスト、商品 `plus`、プライバシーポリシー（`site/`）
+- [ ] 最初の版のあと、行く前の計画（回る場所を並べる）と地域のデータを先に落とす機能を要件にする。SanpoGuide でも役に立つなら両方に入れる
+
 ## 運営の AI（中継）
 
 [API-AI-RELAY](contracts/API-AI-RELAY.md)。中継は開発用（yorisoi-console の `YorisoiAiRelay-dev`）と本番（`YorisoiAiRelay-prod`）。
