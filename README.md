@@ -1,6 +1,6 @@
 # yorisoi-platform
 
-付き添いアプリのエコシステム **yorisoi**（寄り添い）の共通パッケージです。場所と状況に応じて AI が語りかけるアプリ（付き添いアプリ）が共通に使う部品を置いています。アプリは [SanpoGuide](https://github.com/duwenji/yorisoi-sanpoguide) と [CycleGuide](https://github.com/duwenji/yorisoi-cycleguide)、管理システムは [yorisoi-console](https://github.com/duwenji/yorisoi-console) です。
+付き添いアプリのエコシステム **yorisoi**（寄り添い）の共通パッケージです。場所と状況に応じて AI が語りかけるアプリ（付き添いアプリ）が共通に使う部品を置いています。アプリは [SanpoGuide](https://github.com/duwenji/yorisoi-sanpoguide)・[CycleGuide](https://github.com/duwenji/yorisoi-cycleguide)・[TabiGuide](https://github.com/duwenji/yorisoi-tabiguide)、管理システムは [yorisoi-console](https://github.com/duwenji/yorisoi-console) です。
 
 方針は [ECOSYSTEM](docs/overview/yorisoi-ecosystem.md) にあります。
 

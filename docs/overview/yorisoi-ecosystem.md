@@ -8,14 +8,14 @@
 | ステータス | 承認済 |
 | 関連 | [関係者と用語](roles-and-vocabulary.md)、[方針](#決まり)、[技術契約](../contracts/README.md) |
 
-**yorisoi** は、場所や状況に応じてアプリ利用者に語りかける付き添いアプリと、それらが共通に使う仕組みからなるエコシステムです。アプリは、散策を支援する **SanpoGuide** と、自転車の走行に付き添う **CycleGuide** です。
+**yorisoi** は、場所や状況に応じてアプリ利用者に語りかける付き添いアプリと、それらが共通に使う仕組みからなるエコシステムです。アプリは、散策を支援する **SanpoGuide**、自転車の走行に付き添う **CycleGuide**、旅先の散策に付き添う **TabiGuide** です。
 
 ## 構成
 
 | 名前 | 役割 | 文書の置き場所 |
 |---|---|---|
 | **yorisoi-platform** | 付き添いアプリ間で共有するライブラリ、形式、語彙を提供する | このリポジトリの [共通文書](../README.md) と実装 |
-| **アプリ** | 共通基盤を使い、対象の過ごし方に合った体験を提供する | 各アプリのリポジトリ（[yorisoi-sanpoguide](https://github.com/duwenji/yorisoi-sanpoguide)・[yorisoi-cycleguide](https://github.com/duwenji/yorisoi-cycleguide)）。SanpoGuide は[アプリ別手引き](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/manual/README.md)も参照 |
+| **アプリ** | 共通基盤を使い、対象の過ごし方に合った体験を提供する | 各アプリのリポジトリ（[yorisoi-sanpoguide](https://github.com/duwenji/yorisoi-sanpoguide)・[yorisoi-cycleguide](https://github.com/duwenji/yorisoi-cycleguide)・[yorisoi-tabiguide](https://github.com/duwenji/yorisoi-tabiguide)）。SanpoGuide は[アプリ別手引き](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/manual/README.md)も参照 |
 | **yorisoi-console** | チャンネルや素材集の申請・審査・配信を扱う管理システム。運営の AI の中継、スポットのタイルの配信、その場の素材（スタジオと一言）の配信も置く | [yorisoi-console の文書](https://github.com/duwenji/yorisoi-console/tree/main/docs) |
 | **yorisoi-tutorial** | 仕組みを学ぶための説明を提供する。規範や契約の正本にはしない | [yorisoi-tutorial](https://github.com/duwenji/yorisoi-tutorial) |
 
@@ -69,15 +69,16 @@
 | E-19 | リポジトリ | 共通パッケージ（コアとキット）は `yorisoi-platform`、アプリはアプリごとのリポジトリ（SanpoGuide は `yorisoi-sanpoguide`）、管理システムは `yorisoi-console` に置く。アプリと管理システムは、`yorisoi-platform` が GitHub Packages に公開した版と、アプリが公開するプロンプト・パックを版で固定して使う。コアとアプリを同時に直すときは、手元の Gradle の設定で `yorisoi-platform` のソースに差し替える（composite build）。エコシステム全体の文書（方針・要件・契約・規程・共通用語・関係者の課題。[docs の案内](../README.md#文書の置き場所)）は `yorisoi-platform` に置く。理由: アプリごとに出す時期・権限・Play の設定が変わり、1 つのアプリの変更がほかのアプリの CI を壊すのを避ける。アプリが自分の都合で共通パッケージの版を上げられる |
 | E-20 | 進め方 | 共通部分は、2 本目のアプリ（E-23）を作りながら直す。散歩だけに合わせた抽象を先に固めない |
 
-### 名前・2 本目のアプリ・語彙
+### 名前・アプリ・語彙
 
 | No. | 論点 | 決定 |
 |---|---|---|
 | E-22 | エコシステムの名前 | **yorisoi**（寄り添い。移動のそばにいて支える相手）。プラットフォームの Kotlin のパッケージと公開の座標は `io.github.duwenji.yorisoi`（例: `io.github.duwenji.yorisoi.core.format`）。管理システムは `yorisoi-console`、チュートリアルは `yorisoi-tutorial`。アプリの `applicationId`・パッケージ名もこの下に置く（SanpoGuide は `io.github.duwenji.yorisoi.sanpoguide`）。github.com/Yorisoi は別の人のアカウントのため、`io.github.yorisoi` は使わない |
 | E-23 | 2 本目のアプリ | **サイクリングの伴走**（`cycle`）。名前は **CycleGuide**（リポジトリ `yorisoi-cycleguide`、アプリの ID `cycleguide`）。地図・天気・日の入りの部品をそのまま使え、速度の違いで距離・間隔・判定の抽象を試せ、歴史探訪などのチャンネルを散歩と共有できるため。多くの都道府県で、周りの音が聞こえない状態での自転車の運転が規則で禁じられていることから、プロファイルは次を前提にする: イヤホンを前提にせず、周りの音が聞こえる状態で使うよう注意を促す（音の出先は端末に任せる。Bluetooth のイヤホンがつながると Android は音をそちらに出すため）、背景音は使わない、走行中の画面は既定では出さない（設定で選んだときだけ、地図と話の文字を操作なしで出す。CycleGuide の要件 F-36・S-1）。この前提で成り立たないと分かったときの次点は、乗り物の車窓ガイド |
-| E-24 | `activities` の最初の一覧 | `walk`・`cycle` の 2 つだけで始める。値は、そのアプリを作ると決めたときにコアのマイナー版で足す（実装しているアプリのない値は、どのアプリでも確かめられない宣言になるため） |
+| E-24 | `activities` の一覧 | `walk`・`cycle`・`travel` の 3 つ。値は、そのアプリを作ると決めたときにコアのマイナー版で足す（実装しているアプリのない値は、どのアプリでも確かめられない宣言になるため） |
 | E-25 | チャンネル提供者によるアプリの除外 | 入れない。出す範囲は `activities`・`requires` で絞る。アプリ単位の除外を認めると、互換性の判定と審査の見本がアプリごとに戻るため。要望が出たら `excludeApps` を足すことを検討する（見直しの条件） |
-| E-26 | 審査の見本 | 2 段に分ける。① **組み立ての確認**は、互換性のあるすべてのアプリのプロンプト・パックで行う（AI を呼ばず、組み立てとスロット・上限の確認だけなので費用がかからない）。② **AI に話させる見本**は、`activities` の値ごとに代表のアプリ 1 つで作る（費用と運営の確認の量を、アプリの数ではなく過ごし方の数に比例させる）。最初の代表は `walk` が SanpoGuide、`cycle` が CycleGuide |
+| E-26 | 審査の見本 | 2 段に分ける。① **組み立ての確認**は、互換性のあるすべてのアプリのプロンプト・パックで行う（AI を呼ばず、組み立てとスロット・上限の確認だけなので費用がかからない）。② **AI に話させる見本**は、`activities` の値ごとに代表のアプリ 1 つで作る（費用と運営の確認の量を、アプリの数ではなく過ごし方の数に比例させる）。代表は `walk` が SanpoGuide、`cycle` が CycleGuide、`travel` が TabiGuide |
+| E-29 | 3 本目のアプリ | **旅先の散策の付き添い**（`travel`）。名前は **TabiGuide**（リポジトリ `yorisoi-tabiguide`、`applicationId` は `io.github.duwenji.yorisoi.tabiguide`、アプリの ID `tabiguide`）。相手は、日本の各地から来る旅行者と外国から来る旅行者の両方。別のアプリにするのは、Google Play で「旅行」の名前で見つかるようにするため（カテゴリは「旅行＆地域」、日本語の名前に「旅行」、英語・中国語（簡体字）・韓国語の掲載に「travel」「旅行」「여행」を入れる）。SanpoGuide のアプリ側にあるコードのうち TabiGuide に要るものは platform に移して両アプリで使い、写さない（E-20）。プロンプト・パックは TabiGuide のものを持ち、SanpoGuide のものをもとに、はじめての土地の人に向けて書く（目の前のものの意味から入り、名所を先に話す）。過ごし方を `walk` と分けるのは、地元住民向けのチャンネルを旅行者に出さないため（チャンネルにはアプリの ID を書かない。API-CHANNEL-PACKAGE G-1、E-25）。お金は両アプリと同じ（無料 30 回とたっぷりプラン。TabiGuide でも別に売る）。アイコンは両アプリと同じ緑で、絵はスーツケース。iOS・Web は作らず、iPhone の人と、Google Play が使えない中国本土の人には届かないことを承知で始める |
 | E-27 | アプリ利用者の呼び方 | エコシステム全体の文書では「**アプリ利用者**」と呼び、各アプリの画面と文書ではアプリの呼び方を使う（SanpoGuide は「散策者」）。対応する共通語彙は [関係者と共通用語](roles-and-vocabulary.md) に記載する。チャンネル提供者・素材提供者・運営はアプリをまたいで同じ呼び方にする |
 
 
@@ -97,12 +98,17 @@ flowchart TB
         B2["組み込みのチャンネル"]
         P2["プロファイル"]
     end
-    POOL --> F1 & F2
+    subgraph A3["TabiGuide（travel）"]
+        F3["絞り込み"]
+        B3["組み込みのチャンネル"]
+        P3["プロファイル"]
+    end
+    POOL --> F1 & F2 & F3
     subgraph PF["プラットフォーム（yorisoi）"]
         K["キット<br/>llm・voice・geo・mood・ui・companion・channel・local-materials"]
         C["コア（JVM）<br/>format・prompt<br/>エコシステム共通の語彙・素材の方針"]
     end
-    A1 & A2 --> K --> C
+    A1 & A2 & A3 --> K --> C
     OPS["管理システム（yorisoi-console）<br/>コアで機械審査・全アプリで組み立て・代表アプリで見本"] -- "署名" --> POOL
     OPS --> C
 ```
@@ -120,6 +126,8 @@ flowchart TB
 - チャンネル提供者から、特定のアプリにだけ出したい・出したくないという要望が出たとき（E-25）
 - 代表のアプリだけの見本では、審査で見落としが出たとき（E-26）
 - サイクリングのアプリで、音の出し方の前提（E-23）が規則やアプリ利用者の使い方と合わなかったとき
+- 旅行者にも地元の人にも向くチャンネルが、`walk` と `travel` の両方を書き忘れて TabiGuide に出ないことが多いとき（E-29。審査で両方を勧めるか決める）
+- iPhone・中国本土の人に届かないことが、TabiGuide の使われ方の妨げだと分かったとき（E-29）
 
 ## 未決事項・リスク
 
