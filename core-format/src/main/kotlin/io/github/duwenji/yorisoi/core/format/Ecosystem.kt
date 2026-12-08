@@ -1,7 +1,7 @@
 package io.github.duwenji.yorisoi.core.format
 
 /** What a channel is for (API-CHANNEL-PACKAGE `activities`, ECOSYSTEM E-24). */
-enum class Activity(override val json: String) : JsonValue { WALK("walk"), CYCLE("cycle") }
+enum class Activity(override val json: String) : JsonValue { WALK("walk"), CYCLE("cycle"), TRAVEL("travel") }
 
 /** How users look for channels (API-CHANNEL-PACKAGE `genres`). */
 enum class Genre(override val json: String) : JsonValue {
@@ -47,7 +47,8 @@ enum class Strictness { REVIEW, APP }
 object AppIds {
     const val SANPOGUIDE = "sanpoguide"
     const val CYCLEGUIDE = "cycleguide"
-    val KNOWN: Set<String> = setOf(SANPOGUIDE, CYCLEGUIDE)
+    const val TABIGUIDE = "tabiguide"
+    val KNOWN: Set<String> = setOf(SANPOGUIDE, CYCLEGUIDE, TABIGUIDE)
 }
 
 /**

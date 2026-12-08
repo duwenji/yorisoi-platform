@@ -125,6 +125,16 @@ class EcosystemFieldsTest {
     }
 
     @Test
+    fun `a walk channel isn't offered to travellers until it names travel (ECOSYSTEM E-29)`() {
+        val travellingApp = AppProfile(AppIds.TABIGUIDE, Activity.TRAVEL, Feature.entries.toSet(), versionCode = 1)
+        val walkOnly = ok(read(files(manifest { put("activities", JSONArray().put("walk")) }), Strictness.REVIEW)).manifest
+        assertEquals(listOf("not for travel (walk)"), Compatibility.reasons(walkOnly, travellingApp))
+        val forBoth = ok(read(files(manifest { put("activities", JSONArray().put("walk").put("travel")) }), Strictness.REVIEW)).manifest
+        assertEquals(emptyList<String>(), Compatibility.reasons(forBoth, travellingApp))
+        assertEquals(emptyList<String>(), Compatibility.reasons(forBoth, walkingApp))
+    }
+
+    @Test
     fun `an app leaves out cues and presentations it doesn't know`() {
         var n = 0
         fun cue(trigger: JSONObject, vararg present: String): JSONObject =
