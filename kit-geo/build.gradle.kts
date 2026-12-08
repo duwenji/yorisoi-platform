@@ -49,6 +49,8 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.kotlinx.coroutines.android)
+    // Searching ahead along the frequent ways in the background (WayPrefetchWorker).
+    implementation(libs.androidx.work.runtime)
     implementation(libs.osmdroid.android)
     implementation(libs.okhttp)
 
