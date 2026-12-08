@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The walk's notifications; an app may give a string of the same name to say it its own way. -->
+<resources>
+    <string name="notif_walking">Walking</string>
+    <string name="notif_end">End</string>
+    <string name="notif_spot">%1$s (%2$s)</string>
+    <string name="notif_thunder">Thunderstorm forecast</string>
+    <string name="notif_resume_failed">Couldn\'t resume the walk</string>
+    <string name="notif_resume_failed_text">The plan couldn\'t be read. Open the app and start the walk again.</string>
+    <string name="notif_channel_cue">Channel notices</string>
+    <string name="notif_channel_cue_note">Notices the chosen channel gives at places and at the start and end of a walk</string>
+    <string name="notif_channel_walk">Walk mode</string>
+    <string name="notif_channel_spot">Spot guide</string>
+    <string name="notif_channel_alert_note">Sounds an alert when a thunderstorm comes near during a walk</string>
+    <string name="notif_walk_started">Have a good walk. I will let you know when you come near something.</string>
+</resources>

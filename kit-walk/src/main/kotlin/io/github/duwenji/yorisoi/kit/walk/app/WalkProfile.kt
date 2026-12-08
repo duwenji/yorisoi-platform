@@ -1,0 +1,49 @@
+package io.github.duwenji.yorisoi.kit.walk.app
+
+import android.app.Activity
+import androidx.annotation.DrawableRes
+import io.github.duwenji.yorisoi.core.format.AppProfile
+import io.github.duwenji.yorisoi.core.walk.prompts.WalkPromptPack
+import io.github.duwenji.yorisoi.kit.channel.ResourceChannels
+import io.github.duwenji.yorisoi.kit.channel.report.Report
+
+/**
+ * What one walking app is, where the two differ (yorisoi-tabiguide docs/design/architecture.md W-3): the app
+ * gives it to [WalkApplication], and the parts read it from there.
+ */
+class WalkProfile(
+    /** The app's name for the servers it calls, e.g. `SanpoGuide`. */
+    val name: String,
+    val versionName: String,
+    /** The build for development: it may read a provider over plain HTTP on the developer's network. */
+    val debug: Boolean,
+    /** The app as the ecosystem sees it: its id, activity, features and version code (ECOSYSTEM E-6 ①). */
+    val app: AppProfile,
+    /** The app's prompt pack (core-walk-prompts). */
+    val prompts: WalkPromptPack,
+    /** The channels that ship with the app, in the order it lists them. */
+    val channels: ResourceChannels,
+    /** Where the build's services are. */
+    val urls: WalkUrls,
+    /** The screen a notification opens. */
+    val mainActivity: Class<out Activity>,
+    /** The notifications' small icon. */
+    @DrawableRes val notificationIcon: Int,
+    /** Where the app's reports go (kit-channel). */
+    val report: Report,
+) {
+    /** The name and version the app gives the servers it calls. */
+    val userAgent: String get() = "$name/$versionName"
+}
+
+/** The services one build calls: the development or the production ones. An empty URL is a service the build has not. */
+data class WalkUrls(
+    /** The operator's AI relay (platform API-AI-RELAY); empty: the build has no relay, and no たっぷりプラン. */
+    val aiRelay: String,
+    /** The Google Cloud project Play Integrity answers for; 0 in a build that doesn't ask. */
+    val playCloudProject: Long,
+    val spotTiles: String,
+    val localMaterials: String,
+    val channelList: String,
+    val channelListId: String,
+)

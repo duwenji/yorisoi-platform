@@ -4,6 +4,8 @@
 
 | パッケージ | 内容 |
 |---|---|
+| `app` | 部品の組み立て（`WalkApplication`）と、アプリごとの違い（`WalkProfile`） |
+| `service` | 散策モードの常駐サービス（`WalkService`）、きっかけの見せ方（`CueShow`）、散策中の計画の保存 |
 | `companion` | 話の決め方（`TalkDecider`・`WalkCompanion`・`WalkSession`）、スポットの選び方、施設の案内、天気の急変、周りの見どころ、散策の計画 |
 | `guide` | スポットの解説とキャッシュ（`GuideRepository`）、参考の文章（`References`） |
 | `material` | 散策の素材の窓口（`Narration`）と、組み込みの素材提供者、見せ方（`CueLayout`） |
@@ -12,8 +14,20 @@
 | `diagnostics` | 開発者モードの詳しい記録の項目と書き出し（`WalkExport`） |
 | `station` | チャンネルの変数をアプリのプロンプト・パックに入れる、AI の回数の目安、チャンネルの値の画面での呼び方 |
 
-アプリが渡すもの:
+アプリは `WalkApplication` を継いだ `Application` を作り、`WalkProfile` を渡します:
 
-- プロンプト・パック（[core-walk-prompts](../core-walk-prompts) の `WalkPromptPack`）を `GuideRepository` と `WalkCompanion` に
-- 運営の AI の中継があるビルドかどうかを、設定を読む前に `GuideSettings.operatorAiAvailable` に
-- アプリの ID（`AppIds`）を書き出しの名前に（`WalkExport`）
+```kotlin
+class SanpoApp : WalkApplication() {
+    override val profile = WalkProfile(
+        name = "SanpoGuide", versionName = BuildConfig.VERSION_NAME, debug = BuildConfig.DEBUG,
+        app = SanpoProfile.of(BuildConfig.VERSION_CODE), prompts = Prompts, channels = BuiltInChannels,
+        urls = WalkUrls(/* BuildConfig のつなぐ先 */),
+        mainActivity = MainActivity::class.java, notificationIcon = R.drawable.ic_walk, report = AppReport.report,
+    )
+}
+```
+
+- `WalkProfile` の中身: 名前（サーバーに伝える）・版・開発用のビルドか、`AppProfile`（ID・過ごし方・出せる範囲・版のコード）、プロンプト・パック（[core-walk-prompts](../core-walk-prompts) の `WalkPromptPack`）、組み込みのチャンネル（kit-channel の `ResourceChannels`）、つなぐ先（`WalkUrls`）、通知から開く画面、通知のアイコン、問題の知らせ先（kit-channel の `Report`）
+- `WalkService` は kit-walk のマニフェストにあり、アプリのマニフェストには書きません。アプリの画面は `WalkService.start`・`WalkService.stop` で散策を始め・終えます
+- 通知の文字列（`notif_*`、4 言語）は kit-walk の資源です。アプリで言い方を変えるときは、同じ名前の文字列をアプリに置きます
+- 通知から解説を開くときの `Intent` の extra は `WalkApplication.EXTRA_CUE` です
