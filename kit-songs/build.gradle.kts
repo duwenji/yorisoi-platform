@@ -29,6 +29,9 @@ kotlin {
 
 dependencies {
     implementation(libs.kotlinx.coroutines.android)
+    // The songs' background work (SongFetchWorker).
+    implementation(libs.androidx.work.runtime)
+    implementation(project(":core-text"))
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)
