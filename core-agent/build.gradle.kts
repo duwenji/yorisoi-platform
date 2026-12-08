@@ -23,6 +23,8 @@ kotlin {
 
 dependencies {
     api(project(":core-text"))
+    // The kinds of the pages a thread's facts came from (ThreadVars).
+    implementation(project(":core-web"))
     // Android ships org.json; other users add it themselves (same as core-format).
     compileOnly(libs.json)
 
