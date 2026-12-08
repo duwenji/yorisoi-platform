@@ -70,12 +70,12 @@ SanpoGuide は近所の散歩を前提にした名前と掲載で、旅行で来
 
 | ID | 決定 | 理由 |
 |---|---|---|
-| T-1 | 名前は **TabiGuide**（仮）。`applicationId` は `io.github.duwenji.yorisoi.tabiguide`、`AppIds` の値は `tabiguide` | SanpoGuide にそろえ、日本語の言葉＋Guide にする（E-22）。外国の人にも短く読める。最終の名前は開発者が決める |
+| T-1 | 名前は **TabiGuide**。リポジトリは `yorisoi-tabiguide`、`applicationId` は `io.github.duwenji.yorisoi.tabiguide`、`AppIds` の値は `tabiguide` | 開発者の決定（2026-12-08）。SanpoGuide にそろえ、日本語の言葉＋Guide にする（E-22）。外国の人にも短く読める |
 | T-2 | 過ごし方は **`walk`** のまま。新しい `activities` の値は足さない | 移動の手段は歩くことと乗り物で、SanpoGuide と同じ。`walk` のチャンネル（浅草界隈ガイドなど）がそのまま出る。審査の見本の代表は SanpoGuide のまま（E-26）で、運営の確認は増えない |
-| T-3 | コードは **SanpoGuide のリポジトリに product flavor として置く**（`sanpo`・`tabi`）。違いは flavor ごとの設定（名前・アイコン・`applicationId`・既定値・施設の種類）と、旅行の話の向け方（W-1）に限る | 違いは振る舞いの決まりではなく既定値と掲載（W-1〜W-6）。CycleGuide のように別のリポジトリにすると、コードを platform に移す作業と、版を出す作業がもう 1 本分かかる（CycleGuide D-4）。違いが決まりに及んだら、別のリポジトリに分ける（見直しの条件） |
-| T-4 | プロンプト・パックは SanpoGuide のものを使い、旅行の向け方（W-1）は状況の値（例: `visitor`）で切り替える。別のパックは作らない | 固定部分が同じなら、機械審査の組み立ての確認（E-26 ①）も 1 つで済む |
-| T-5 | 最初の版は、SanpoGuide と同じ機能に次の既定値を加えたものにする。① 名所を先に話す（スポットの選び方）② よく通る道はオフ ③ 施設に観光案内所・コインロッカーを足す ④ 言語は端末の言語から（REQ-LANGUAGES D-3 のまま）⑤ 組み込みのチャンネル・リストで旅行者向けのチャンネルを上に出す | すでにある仕組みの設定で作れる範囲にとどめ、早く Play に出す |
-| T-6 | 行く前の計画（W-3、回る場所を並べる）と、地域のデータを先に落とす機能（W-4）は、最初の版のあとに要件（REQ）として決める。SanpoGuide でも役に立つなら両方に入れる | どちらも新しい仕組みで、要件を決めずに入れると flavor の違いが決まりに広がる |
+| T-3 | コードは**別のリポジトリ** `yorisoi-tabiguide` に置く。SanpoGuide のアプリ側にあるコードのうち TabiGuide に要るものは、platform に移して両アプリで使う。写さない | 開発者の決定（2026-12-08）。旅行の違い（W-1〜W-6）を SanpoGuide の決まりと切り離して育てられる。コードを 2 つに増やさないのは CycleGuide D-4 と同じ |
+| T-4 | プロンプト・パックは TabiGuide のものを持ち、公開する（E-18）。中身は SanpoGuide のパックをもとに、はじめての土地の人に向けて書く（W-1）。AI に話させる審査の見本は、`walk` の代表の SanpoGuide のまま | 別のリポジトリのアプリは、それぞれパックを公開する（E-18）。組み立ての確認（E-26 ①）は TabiGuide のパックでも行うが、AI を呼ばないので費用はかからない |
+| T-5 | 最初の版は、SanpoGuide と同じ機能に次の既定値を加えたものにする。① 名所を先に話す（スポットの選び方）② よく通る道はオフ ③ 施設に観光案内所・コインロッカーを足す ④ 言語は端末の言語から（REQ-LANGUAGES D-3 のまま）⑤ チャンネルは、TabiGuide に内蔵する「標準」（旅行者向けに書く）と、運営の内蔵のリストの浅草界隈ガイドを最初の選択肢にする | すでにある仕組みの設定で作れる範囲にとどめ、早く Play に出す |
+| T-6 | 行く前の計画（W-3、回る場所を並べる）と、地域のデータを先に落とす機能（W-4）は、最初の版のあとに要件（REQ）として決める。SanpoGuide でも役に立つなら両方に入れる | どちらも新しい仕組みで、要件を決めずに入れると、両アプリの決まりがずれる |
 | T-7 | iOS・Web は作らない。外国から来る旅行者のうち iPhone の人と、Google Play が使えない中国本土の人には届かないことを、承知のうえで始める | Android だけのエコシステム（platform のキットは Android）。届かない人が多いと分かったら見直す |
 | T-8 | お金は SanpoGuide・CycleGuide と同じ: 無料 30 回、たっぷりプラン（月 980 円）を TabiGuide でも別に売る（CycleGuide と同じ形）。商品 ID は `plus` | 開発者の決定（2026-12-08）。Play の購入はアプリごと |
 | T-9 | Google Play では、カテゴリを「旅行＆地域」にし、日本語の名前に「旅行」、英語・中国語（簡体字）・韓国語の掲載に「travel」「旅行」「여행」を入れる | 開発者の目的（W-6）。Play の検索は掲載の名前と説明を見る |
@@ -85,23 +85,22 @@ SanpoGuide は近所の散歩を前提にした名前と掲載で、旅行で来
 | 場所 | 中身 |
 |---|---|
 | platform core-format | `AppIds.TABIGUIDE`、`KNOWN` に足す（マイナー版） |
-| SanpoGuide | flavor `tabi`、既定値・施設・状況の値 `visitor`、アイコン・掲載、`tools/play.mjs` の対象 |
-| SanpoGuide prompts | 状況の値 `visitor` で話の向け方を変える（マイナー版） |
-| console | 中継の `packages` に `io.github.duwenji.yorisoi.tabiguide`、`appStageVersions` に `tabiguide`、validator の対象のアプリ |
+| platform のキット | SanpoGuide のアプリ側にあるコード（散歩の進め方・話の決め方など）のうち TabiGuide に要るものを移す。SanpoGuide もそれを使うように直す |
+| yorisoi-tabiguide | 新しいリポジトリ（GitHub）。アプリ・プロンプト・パック・内蔵の「標準」・アイコン・掲載・`tools/play.mjs` |
+| console | validator にプロンプト・パックを足す、中継の `packages` に `io.github.duwenji.yorisoi.tabiguide`、`appStageVersions` に `tabiguide` |
 | Google Play | 新しいアプリの作成、内部テスト→クローズドテスト（alpha）、テスターの登録、商品 `plus` |
 | サイト | プライバシーポリシー（platform `site/`） |
-| tutorial | 3 本目のアプリと flavor の説明 |
+| tutorial | 3 本目のアプリの説明 |
 
 ## 見直しの条件
 
-- flavor の違いが、既定値・掲載を超えて振る舞いの決まりに及んだとき（T-3。別のリポジトリに分け、`activities` に値を足すかも決め直す）
-- 旅行の向け方で、SanpoGuide のプロンプト・パックの固定部分を変える必要が出たとき（T-4）
+- 旅行の決まりが散歩と合わなくなり、`walk` のチャンネルが TabiGuide でうまく働かないとき（T-2。`activities` に値を足すかを決め直す）
+- `walk` の見本を SanpoGuide だけで作ると、TabiGuide の審査で見落としが出たとき（T-4）
 - iPhone・中国本土の人に届かないことが、使われ方の妨げだと分かったとき（T-7）
 
 ## 未決事項
 
 | No. | 内容 |
 |---|---|
-| 1 | 名前（T-1）。TabiGuide のほかに、TravelGuide・TabiSanpo など |
-| 2 | アイコンの絵（今の 2 つのアプリと同じ緑にし、絵で見分ける） |
-| 3 | 最初の版で、旅行者向けのチャンネルとして組み込みのチャンネル・リストに何を載せるか（今は浅草界隈ガイドだけ） |
+| 1 | アイコンの絵の題材。色は今の 2 つのアプリと同じ緑にし、絵で見分ける（開発者の決定、2026-12-08） |
+| 2 | 運営の内蔵のリストには北綾瀬の地元住民向けのチャンネルも `walk` で載っており、アプリごとに外せない（E-25）ため、TabiGuide にも出る。そのまま出すか、旅行者向けを上に並べるか、`excludeApps` を足すか |
