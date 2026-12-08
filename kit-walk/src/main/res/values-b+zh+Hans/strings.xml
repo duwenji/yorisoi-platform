@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The walk's notifications; an app may give a string of the same name to say it its own way. -->
+<resources>
+    <string name="notif_walking">散步中</string>
+    <string name="notif_end">结束</string>
+    <string name="notif_spot">%1$s（%2$s）</string>
+    <string name="notif_thunder">雷雨预报</string>
+    <string name="notif_resume_failed">无法恢复散步</string>
+    <string name="notif_resume_failed_text">无法读取计划。请打开应用，重新开始散步。</string>
+    <string name="notif_channel_cue">频道导览</string>
+    <string name="notif_channel_cue_note">所选频道根据地点以及散步的开始和结束发出的通知</string>
+    <string name="notif_channel_walk">散步模式</string>
+    <string name="notif_channel_spot">地点导览</string>
+    <string name="notif_channel_alert_note">散步中雷雨临近时，用声音通知</string>
+    <string name="notif_walk_started">出发吧。快到附近时我会通知您</string>
+</resources>

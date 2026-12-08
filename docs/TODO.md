@@ -16,7 +16,7 @@
 
 - [x] core-format に `Activity.TRAVEL`・`AppIds.TABIGUIDE`（マイナー版）
 - [x] GitHub に `yorisoi-tabiguide` を作り、要件（REQ-TABIGUIDE）を書く。最初の版は SanpoGuide と同じ機能に、名所を先に話す・よく通る道はオフ・施設に観光案内所とコインロッカー・内蔵の「標準」（旅行者向け）を加える
-- [ ] SanpoGuide のアプリ側のコードのうち TabiGuide に要るものを platform に移す（yorisoi-tabiguide docs/design/architecture.md）。段 1（3 つのアプリで共通）は済み。段 2a は `core-walk-prompts`・`kit-walk`（散策の部品）と、常駐サービスとアプリの組み立て（`WalkApplication`・`WalkProfile`）、段 2b は画面
+- [ ] SanpoGuide のアプリ側のコードのうち TabiGuide に要るものを platform に移す（yorisoi-tabiguide docs/design/architecture.md）。段 1（3 つのアプリで共通）は済み。段 2a（`core-walk-prompts`・`kit-walk` の散策の部品・常駐サービス・アプリの組み立て `WalkApplication`・`WalkProfile`）は済み。残りは段 2b の画面。`WalkProfile` のうちスポットの選び方・施設の種類・よく通る道を使うか・課金の商品は、TabiGuide で違いが要るときに足す
 - [ ] console: SanpoGuide のプロンプト・パックを `core-walk-prompts` を使う版に上げるとき、validator の `Prompts.Agent.SYSTEM` を `WalkPrompts.Agent.SYSTEM` に直す
 - [ ] console: validator にプロンプト・パックと `travel` の見本、中継の `packages`、`appStageVersions`
 - [ ] yorisoi-channels: 浅草界隈ガイドの `activities` に `travel` を足した版を申請する
