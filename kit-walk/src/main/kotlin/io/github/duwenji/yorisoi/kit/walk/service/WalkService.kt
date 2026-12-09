@@ -67,6 +67,7 @@ import io.github.duwenji.yorisoi.kit.walk.companion.FacilityAdvice
 import io.github.duwenji.yorisoi.kit.walk.companion.LineSource
 import io.github.duwenji.yorisoi.kit.walk.companion.NearbySpot
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkDecider
+import io.github.duwenji.yorisoi.kit.walk.companion.SpotChooser
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkDecision
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkEvent
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkSituation
@@ -151,7 +152,7 @@ class WalkService : LifecycleService() {
     /** The spots within reach, the point cue and the spots ahead, kept until the location or the walk changes (N-5). */
     private var nearbyMemo: Pair<List<Any?>, Nearby>? = null
 
-    private class Nearby(val spots: List<NearbySpot>, val pointCue: CueFire?, val ahead: List<AheadSpot>)
+    private class Nearby(val spots: List<NearbySpot>, val pointCue: CueFire?, val ahead: List<AheadSpot>, val landmarkNear: Boolean)
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -806,6 +807,8 @@ class WalkService : LifecycleService() {
             events = station.events,
             preferredCategories = station.preferredCategories,
             skippedCategories = station.skippedCategories,
+            landmarksFirst = app.profile.landmarksFirst,
+            landmarkNear = nearby.landmarkNear,
             spots = nearby.spots,
             facilities = app.spots.facilities.value.map { it to it.distanceFrom(location) },
             pointCue = nearby.pointCue,
@@ -874,7 +877,17 @@ class WalkService : LifecycleService() {
                 )
             }
         val pointCue = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
-        return Nearby(spots, pointCue, ahead(s, location, station, now)).also { nearbyMemo = key to it }
+        return Nearby(spots, pointCue, ahead(s, location, station, now), landmarkNear(s, location, station, now)).also { nearbyMemo = key to it }
+    }
+
+    /** Whether a well-known spot not yet talked of is near, where those come first (TalkSituation.landmarkNear). */
+    private fun landmarkNear(s: WalkSession, location: Location, station: Station, now: Long): Boolean {
+        if (!app.profile.landmarksFirst) return false
+        return app.spots.spots.value.any { poi ->
+            SpotChooser.isLandmark(poi) && poi.category !in station.skippedCategories && poi.distanceFrom(location) <= TalkDecider.LANDMARK_NEAR_M &&
+                poi.id !in s.talkedAbout && s.visits.none { it.matches(poi) } &&
+                app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()?.let { now - it.at < RECENT_VISIT_MS } != true
+        }
     }
 
     /**
@@ -1279,7 +1292,7 @@ class WalkService : LifecycleService() {
         val summarize = station.talksOn(TalkEventKind.FINISH)
         app.appScope.launch {
             app.history.save(app.withWays(record))
-            WayPrefetchWorker.afterOuting(app)
+            if (app.profile.frequentWays) WayPrefetchWorker.afterOuting(app)
             if (summarize) {
                 val line = app.narration.line(TalkEvent.Finish(record), null, lastWeather)
                 val text = CueShow.textOf(line).orEmpty()

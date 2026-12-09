@@ -48,7 +48,7 @@ val spots = SpotRepository(
 |---|---|---|
 | `searchCenter` | 位置そのもの | 位置から、検索の中心を決める。速く動くアプリは、進む向きの少し先の点にする（`RouteGeometry.destination`・`bearingDeg`）。上の「中心から 500m」も、この中心で数える |
 | `signals` | `false` | `true` なら、信号（OSM の `highway=traffic_signals`）の位置も 600m 以内で探し、`trafficSignals` に出す。信号の近くで話さないアプリ用。信号ありの答えと信号なしの答えは、別のものとして残す |
-| `facilityKinds` | `FacilityKind.WALK` | 探す施設の種類。散歩はトイレ・水飲み場・自動販売機・休憩所・ベンチ（ベンチと自動販売機は 250m 以内だけ）。自転車のアプリは、駐輪場・コンビニ・自転車店・空気入れ（`bicycle_repair_station` で `service:bicycle:pump=yes` のもの、`compressed_air`）も選べる。散歩の種類のときだけ、選べるようになる前に残した答えをそのまま使う。ほかの種類の答えは別のものとして残す |
+| `facilityKinds` | `FacilityKind.WALK` | 探す施設の種類。散歩はトイレ・水飲み場・自動販売機・休憩所・ベンチ（ベンチと自動販売機は 250m 以内だけ）。自転車のアプリは、駐輪場・コンビニ・自転車店・空気入れ（`bicycle_repair_station` で `service:bicycle:pump=yes` のもの、`compressed_air`）も選べる。旅行のアプリは `FacilityKind.TRAVEL`（散歩の種類に、観光案内所 `tourism=information` で `information=office` と、コインロッカー `amenity=luggage_locker` を足したもの）。散歩の種類のときだけ、選べるようになる前に残した答えをそのまま使う。ほかの種類の答えは別のものとして残す |
 
 ### 失敗したあとに待つ
 

@@ -738,11 +738,13 @@ private fun DeviceDataSection(draft: GuideSettings, viewModel: SettingsViewModel
         TextButton(onClick = viewModel::clearSpotCache, enabled = !spotCacheCleared) {
             Text(if (spotCacheCleared) stringResource(R.string.set_spot_cache_cleared) else stringResource(R.string.set_spot_cache_clear))
         }
-        SwitchRow(
-            stringResource(R.string.set_find_ways),
-            stringResource(R.string.set_find_ways_note),
-            draft.findWays, viewModel::setFindWays,
-        )
+        if (viewModel.profile.frequentWays) {
+            SwitchRow(
+                stringResource(R.string.set_find_ways),
+                stringResource(R.string.set_find_ways_note),
+                draft.findWays, viewModel::setFindWays,
+            )
+        }
         Note(
             stringResource(R.string.set_device_data_note),
         )

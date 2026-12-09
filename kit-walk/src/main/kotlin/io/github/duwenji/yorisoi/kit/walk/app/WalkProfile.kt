@@ -6,6 +6,7 @@ import io.github.duwenji.yorisoi.core.format.AppProfile
 import io.github.duwenji.yorisoi.core.walk.prompts.WalkPromptPack
 import io.github.duwenji.yorisoi.kit.channel.ResourceChannels
 import io.github.duwenji.yorisoi.kit.channel.report.Report
+import io.github.duwenji.yorisoi.kit.geo.FacilityKind
 
 /**
  * What one walking app is, where the two differ (yorisoi-tabiguide docs/design/architecture.md W-3): the app
@@ -31,6 +32,18 @@ class WalkProfile(
     @DrawableRes val notificationIcon: Int,
     /** Where the app's reports go (kit-channel). */
     val report: Report,
+    /** The facilities searched, shown on the map and told of. */
+    val facilities: Set<FacilityKind> = FacilityKind.WALK,
+    /**
+     * Whether the frequent ways are found, kept and searched ahead along (platform REQ-FREQUENT-WAYS); without,
+     * neither the settings nor the walks kept show them.
+     */
+    val frequentWays: Boolean = true,
+    /**
+     * Whether the well-known spots come first (yorisoi-tabiguide REQ-TABIGUIDE F-2): a spot marked an attraction or
+     * historic ranks with the documented ones, and a small one waits while such a spot not yet talked of is near.
+     */
+    val landmarksFirst: Boolean = false,
 ) {
     /** The name and version the app gives the servers it calls. */
     val userAgent: String get() = "$name/$versionName"

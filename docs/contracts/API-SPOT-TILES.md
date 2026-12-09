@@ -502,6 +502,8 @@ sequenceDiagram
 | `CONVENIENCE_STORE` | `shop=convenience` |
 | `BICYCLE_SHOP` | `shop=bicycle` |
 | `BICYCLE_PUMP` | `amenity=bicycle_repair_station` で `service:bicycle:pump=yes`、または `amenity=compressed_air` で `access` が `private`・`no` でない |
+| `TOURIST_INFO` | `tourism=information` で `information=office` |
+| `LUGGAGE_LOCKER` | `amenity=luggage_locker`、`access` が `private`・`no` でない |
 
 施設の条件に合う要素は、スポットやお店に入れない。
 

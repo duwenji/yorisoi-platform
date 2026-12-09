@@ -14,7 +14,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Chair
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalConvenienceStore
+import androidx.compose.material.icons.filled.Luggage
 import androidx.compose.material.icons.filled.LocalDrink
 import androidx.compose.material.icons.filled.PedalBike
 import androidx.compose.material.icons.filled.Roofing
@@ -82,6 +84,8 @@ fun facilityIcon(kind: FacilityKind): ImageVector = when (kind) {
     FacilityKind.BENCH -> Icons.Filled.Chair
     FacilityKind.BICYCLE_PARKING, FacilityKind.BICYCLE_SHOP, FacilityKind.BICYCLE_PUMP -> Icons.Filled.PedalBike
     FacilityKind.CONVENIENCE_STORE -> Icons.Filled.LocalConvenienceStore
+    FacilityKind.TOURIST_INFO -> Icons.Filled.Info
+    FacilityKind.LUGGAGE_LOCKER -> Icons.Filled.Luggage
 }
 
 /**
