@@ -72,6 +72,16 @@ class OverpassFacilitiesTest {
     }
 
     @Test
+    fun `a tourist information office is one, an office for adult entertainment is none`() {
+        val office = mapOf("tourism" to "information", "information" to "office")
+        assertEquals(FacilityKind.TOURIST_INFO, FacilityKind.of(office + ("name" to "浅草文化観光センター")))
+        assertNull(FacilityKind.of(office + ("name" to "吉原優良店 無料案内所")))
+        assertNull(FacilityKind.of(office + ("name" to "無料情報館YASUポケ")))
+        assertNull(FacilityKind.of(office + mapOf("name" to "北口総合案内所", "min_age" to "18")))
+        assertNull(FacilityKind.of(mapOf("tourism" to "information", "information" to "board")))
+    }
+
+    @Test
     fun `a place's side is told from the way the user goes`() {
         assertEquals("前方", relativeDirection(heading = 350f, bearing = 10f))
         assertEquals("右手", relativeDirection(heading = 0f, bearing = 90f))

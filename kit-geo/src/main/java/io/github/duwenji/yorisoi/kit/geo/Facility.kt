@@ -7,6 +7,13 @@ import android.location.Location
 private const val OPEN = """["access"!~"^(private|no)$"]"""
 
 /**
+ * Offices for adult entertainment are tagged as tourist information too: no tag tells them apart but an age limit
+ * on some, and these words in their names (API-SPOT-TILES「施設の種類」).
+ */
+private const val ADULT_OFFICE_NAME = "無料案内所|無料情報館|優良店"
+private val ADULT_OFFICE = Regex(ADULT_OFFICE_NAME)
+
+/**
  * Amenities shown on the map and mentioned when needed; not spots to talk about. An app searches
  * the kinds it needs ([WALK] by default); [filters] are the Overpass filters each kind is searched
  * with, and [near] kinds (everywhere along a street) only close by.
@@ -39,8 +46,11 @@ enum class FacilityKind(
     // What a traveler looks for (yorisoi-tabiguide REQ-TABIGUIDE F-3): a staffed tourist information office, not a board or a map.
     TOURIST_INFO(
         Words("観光案内所", "tourist information", "旅游咨询处", "관광안내소"),
-        listOf("""["tourism"="information"]["information"="office"]"""),
-        matches = { it["tourism"] == "information" && it["information"] == "office" },
+        listOf("""["tourism"="information"]["information"="office"][!"min_age"]["name"!~"$ADULT_OFFICE_NAME"]"""),
+        matches = {
+            it["tourism"] == "information" && it["information"] == "office" &&
+                "min_age" !in it && !ADULT_OFFICE.containsMatchIn(it["name"].orEmpty())
+        },
     ),
     LUGGAGE_LOCKER(Words("コインロッカー", "luggage lockers", "储物柜", "물품보관함"), listOf("""["amenity"="luggage_locker"]$OPEN"""), matches = { it["amenity"] == "luggage_locker" }),
     ;

@@ -502,7 +502,7 @@ sequenceDiagram
 | `CONVENIENCE_STORE` | `shop=convenience` |
 | `BICYCLE_SHOP` | `shop=bicycle` |
 | `BICYCLE_PUMP` | `amenity=bicycle_repair_station` で `service:bicycle:pump=yes`、または `amenity=compressed_air` で `access` が `private`・`no` でない |
-| `TOURIST_INFO` | `tourism=information` で `information=office` |
+| `TOURIST_INFO` | `tourism=information` で `information=office`。`min_age` があるもの、名前に「無料案内所」「無料情報館」「優良店」を含むもの（夜の店の案内所）を除く |
 | `LUGGAGE_LOCKER` | `amenity=luggage_locker`、`access` が `private`・`no` でない |
 
 施設の条件に合う要素は、スポットやお店に入れない。
