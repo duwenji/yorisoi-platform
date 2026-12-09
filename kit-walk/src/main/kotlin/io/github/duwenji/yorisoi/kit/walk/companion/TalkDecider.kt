@@ -57,6 +57,13 @@ data class TalkSituation(
     val events: Set<TalkEventKind>,
     val preferredCategories: Set<String>,
     val skippedCategories: Set<String>,
+    /** Whether the well-known spots come first (`WalkProfile.landmarksFirst`). */
+    val landmarksFirst: Boolean = false,
+    /**
+     * A well-known spot within [TalkDecider.LANDMARK_NEAR_M], not talked of on this walk nor visited less than a day
+     * ago: while there is, a small spot waits (yorisoi-tabiguide REQ-TABIGUIDE F-2). Read only with [landmarksFirst].
+     */
+    val landmarkNear: Boolean = false,
     /** Spots within [TalkDecider.ANNOUNCE_RADIUS_M] (or a little more); the decider checks the radius itself. */
     val spots: List<NearbySpot>,
     /** Facilities around, with their distance from the user. */
@@ -175,6 +182,9 @@ private typealias Rule = TalkRule<TalkSituation, TalkDecision, WalkGate>
 object TalkDecider {
     /** Spot talks cover this far from the user (measured from the user, not around each spot). */
     const val ANNOUNCE_RADIUS_M = 60f
+
+    /** A well-known spot this near holds back the small ones, where the well-known come first. */
+    const val LANDMARK_NEAR_M = 300f
     /** Standing this long counts as staying put: no running through the spots within reach. */
     const val STATIONARY_MINUTES = 2
     /** A rest remark comes after standing this long. */
@@ -212,6 +222,7 @@ object TalkDecider {
                     nearby.map { SpotCandidate(it.poi, it.distanceM, it.visitedBefore, planned = it.planned) },
                     s.preferredCategories, s.skippedCategories,
                     newSpots = TalkEventKind.SPOT in s.events, revisits = TalkEventKind.REVISIT in s.events,
+                    landmarks = s.landmarksFirst, onlyLandmarks = s.landmarksFirst && s.landmarkNear,
                 )?.let { chosen ->
                     // A plan can't jump ahead of an active point cue; ordinary spot ordering stays unchanged.
                     s.pointCue?.takeIf { chosen.planned }?.let(TalkDecision::PointCue)

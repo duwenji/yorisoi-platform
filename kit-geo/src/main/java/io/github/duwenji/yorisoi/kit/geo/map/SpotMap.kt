@@ -62,6 +62,8 @@ fun facilityDot(kind: FacilityKind) = when (kind) {
     FacilityKind.CONVENIENCE_STORE -> R.drawable.facility_convenience_dot
     FacilityKind.BICYCLE_SHOP -> R.drawable.facility_bicycle_shop_dot
     FacilityKind.BICYCLE_PUMP -> R.drawable.facility_bicycle_pump_dot
+    FacilityKind.TOURIST_INFO -> R.drawable.facility_tourist_info_dot
+    FacilityKind.LUGGAGE_LOCKER -> R.drawable.facility_luggage_locker_dot
 }
 
 /**
@@ -78,6 +80,8 @@ fun facilityColor(kind: FacilityKind) = when (kind) {
     FacilityKind.CONVENIENCE_STORE -> Color(0xFF2E7D32)
     FacilityKind.BICYCLE_SHOP -> Color(0xFFC62828)
     FacilityKind.BICYCLE_PUMP -> Color(0xFFAD1457)
+    FacilityKind.TOURIST_INFO -> Color(0xFF283593)
+    FacilityKind.LUGGAGE_LOCKER -> Color(0xFF5D4037)
 }
 
 /**

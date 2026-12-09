@@ -71,6 +71,16 @@ class TalkDeciderTest {
     private fun decide(s: TalkSituation) = TalkDecider.decide(s)
 
     @Test
+    fun `where the well-known come first, a small spot waits while one is near`() {
+        // A plain park nearby, a well-known temple 200 m off (yorisoi-tabiguide REQ-TABIGUIDE F-2).
+        val small = calm.copy(spots = listOf(spot("小公園", 20f, category = "公園")))
+        assertEquals(TalkDecision.Spot(poi("小公園", "公園"), 20), decide(small))
+        assertEquals(TalkDecision.Spot(poi("小公園", "公園"), 20), decide(small.copy(landmarkNear = true)))
+        assertFalse(decide(small.copy(landmarksFirst = true, landmarkNear = true)) is TalkDecision.Spot)
+        assertEquals(TalkDecision.Spot(poi("小公園", "公園"), 20), decide(small.copy(landmarksFirst = true)))
+    }
+
+    @Test
     fun `nothing due, nothing said`() {
         assertEquals(TalkDecision.Nothing, decide(calm))
     }

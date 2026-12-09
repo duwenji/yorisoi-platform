@@ -70,6 +70,9 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     private val stations = app.stations
     val walks = history.walks
 
+    /** Whether this app keeps the frequent ways (`WalkProfile.frequentWays`). */
+    val frequentWays: Boolean get() = app.profile.frequentWays
+
     /** The export is for the developer, to review walks afterwards; it shows only in developer mode. */
     val developerMode = app.settings.settings.map { it.developerMode }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), app.settings.settings.value.developerMode)
@@ -151,7 +154,7 @@ fun HistoryScreen(viewModel: HistoryViewModel, onClose: () -> Unit, onOpenWays: 
             ScreenBar(
                 stringResource(R.string.walk_history), onBack = onClose,
                 actions = {
-                    TextButton(onClick = onOpenWays) { Text(stringResource(R.string.frequent_ways)) }
+                    if (viewModel.frequentWays) TextButton(onClick = onOpenWays) { Text(stringResource(R.string.frequent_ways)) }
                     if (walks.isNotEmpty() && developerMode) {
                         IconButton(onClick = { exporter.launch(viewModel.exportFileName()) }) {
                             Icon(Icons.Filled.FileDownload, contentDescription = stringResource(R.string.hist_export))
@@ -177,7 +180,7 @@ fun HistoryScreen(viewModel: HistoryViewModel, onClose: () -> Unit, onOpenWays: 
             item { Summary(walks) }
             items(walks, key = { it.id }) { walk ->
                 WalkRow(walk, viewModel.stationsOf(walk))
-                if (walk.route.size >= 2) {
+                if (viewModel.frequentWays && walk.route.size >= 2) {
                     TextButton(onClick = { makingWay = walk.id }, modifier = Modifier.padding(start = 8.dp)) {
                         Text(stringResource(R.string.hist_make_way))
                     }

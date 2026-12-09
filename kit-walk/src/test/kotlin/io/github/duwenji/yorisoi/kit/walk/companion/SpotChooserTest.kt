@@ -83,4 +83,31 @@ class SpotChooserTest {
 
         assertNull(result)
     }
+
+    // The well-known first (yorisoi-tabiguide REQ-TABIGUIDE F-2).
+    private val gate = Poi("gate", "山門", 0.0, 0.0, "寺院", mapOf("historic" to "gate"))
+    private val bench = spot("記念ベンチ", "公園")
+
+    @Test
+    fun `where the well-known come first, a spot marked historic beats a nearer plain one`() {
+        val plainShrine = spot("稲荷", "神社")
+        assertEquals("稲荷", SpotChooser.pick(listOf(candidate(plainShrine, 10f), candidate(gate, 50f)), emptySet(), emptySet(), true, true)?.poi?.name)
+        assertEquals("山門", SpotChooser.pick(listOf(candidate(plainShrine, 10f), candidate(gate, 50f)), emptySet(), emptySet(), true, true, landmarks = true)?.poi?.name)
+    }
+
+    @Test
+    fun `while a well-known spot is near, only the well-known and the planned are picked`() {
+        val planned = SpotCandidate(bench, 5f, visitedBefore = false, planned = true)
+        assertNull(SpotChooser.pick(listOf(candidate(bench, 10f)), emptySet(), emptySet(), true, true, landmarks = true, onlyLandmarks = true))
+        assertEquals("記念ベンチ", SpotChooser.pick(listOf(planned), emptySet(), emptySet(), true, true, landmarks = true, onlyLandmarks = true)?.poi?.name)
+        assertEquals("源氏山公園", SpotChooser.pick(listOf(candidate(bench, 10f), candidate(documentedPark, 50f)), emptySet(), emptySet(), true, true, landmarks = true, onlyLandmarks = true)?.poi?.name)
+    }
+
+    @Test
+    fun `a landmark is documented, designated, an attraction or historic`() {
+        assertEquals(true, SpotChooser.isLandmark(documentedPark))
+        assertEquals(true, SpotChooser.isLandmark(gate))
+        assertEquals(true, SpotChooser.isLandmark(Poi("a", "展望", 0.0, 0.0, "観光", mapOf("tourism" to "attraction"))))
+        assertEquals(false, SpotChooser.isLandmark(park))
+    }
 }

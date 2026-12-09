@@ -35,7 +35,15 @@ enum class FacilityKind(
         Words("空気入れ", "air pump", "打气筒", "공기 주입기"),
         listOf("""["amenity"="bicycle_repair_station"]["service:bicycle:pump"="yes"]""", """["amenity"="compressed_air"]$OPEN"""),
         matches = { it["amenity"] == "compressed_air" || (it["amenity"] == "bicycle_repair_station" && it["service:bicycle:pump"] == "yes") },
-    );
+    ),
+    // What a traveler looks for (yorisoi-tabiguide REQ-TABIGUIDE F-3): a staffed tourist information office, not a board or a map.
+    TOURIST_INFO(
+        Words("観光案内所", "tourist information", "旅游咨询处", "관광안내소"),
+        listOf("""["tourism"="information"]["information"="office"]"""),
+        matches = { it["tourism"] == "information" && it["information"] == "office" },
+    ),
+    LUGGAGE_LOCKER(Words("コインロッカー", "luggage lockers", "储物柜", "물품보관함"), listOf("""["amenity"="luggage_locker"]$OPEN"""), matches = { it["amenity"] == "luggage_locker" }),
+    ;
 
     /** The kind's name, in the app's language (said in fixed lines and shown on the map). */
     val label: String get() = words.text
@@ -46,6 +54,9 @@ enum class FacilityKind(
     companion object {
         /** What a walker looks for; the kinds searched unless an app asks for others. */
         val WALK: Set<FacilityKind> = setOf(TOILETS, DRINKING_WATER, VENDING_MACHINE, SHELTER, BENCH)
+
+        /** What a traveler looks for: a walker's, and where to ask and leave the luggage (REQ-TABIGUIDE F-3). */
+        val TRAVEL: Set<FacilityKind> = WALK + setOf(TOURIST_INFO, LUGGAGE_LOCKER)
 
         /** The kind an OpenStreetMap element with these [tags] is, if any. */
         fun of(tags: Map<String, String>): FacilityKind? = entries.firstOrNull { it.matches(tags) }

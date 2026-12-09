@@ -28,7 +28,7 @@ class SanpoApp : WalkApplication() {
 }
 ```
 
-- `WalkProfile` の中身: 名前（サーバーに伝える）・版・開発用のビルドか、`AppProfile`（ID・過ごし方・出せる範囲・版のコード）、プロンプト・パック（[core-walk-prompts](../core-walk-prompts) の `WalkPromptPack`）、組み込みのチャンネル（kit-channel の `ResourceChannels`）、つなぐ先（`WalkUrls`）、通知から開く画面、通知のアイコン、問題の知らせ先（kit-channel の `Report`）
+- `WalkProfile` の中身: 名前（サーバーに伝える）・版・開発用のビルドか、`AppProfile`（ID・過ごし方・出せる範囲・版のコード）、プロンプト・パック（[core-walk-prompts](../core-walk-prompts) の `WalkPromptPack`）、組み込みのチャンネル（kit-channel の `ResourceChannels`）、つなぐ先（`WalkUrls`）、通知から開く画面、通知のアイコン、問題の知らせ先（kit-channel の `Report`）。アプリで違う振る舞いは、探す施設の種類（`facilities`）、よく通る道を使うか（`frequentWays`。使わないときは設定と散策の記録にも出さない）、名所を先に話すか（`landmarksFirst`。Wikipedia・文化財の印のあるもの、`tourism=attraction`・`historic` を先にし、まだ話していない名所が 300m 以内にあるあいだは小さな見どころを待たせる）
 - `WalkService` は kit-walk のマニフェストにあり、アプリのマニフェストには書きません。アプリの画面は `WalkService.start`・`WalkService.stop` で散策を始め・終えます
 - 画面と通知の文字列（4 言語）は kit-walk の資源です。アプリで言い方を変えるとき（「散策者」と「旅行者」など）は、同じ名前の文字列をアプリに置きます。アプリの名前 `app_name` はアプリが持ちます
 - 通知から解説を開くときの `Intent` の extra は `WalkApplication.EXTRA_CUE` です

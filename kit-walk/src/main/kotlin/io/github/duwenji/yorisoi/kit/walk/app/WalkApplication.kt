@@ -316,6 +316,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             useCache = { settings.settings.value.spotCacheEnabled },
             freshMs = { TimeUnit.DAYS.toMillis(settings.settings.value.spotCacheFreshDays.toLong()) },
             tiles = SpotTiles(profile.urls.spotTiles, profile.userAgent, tilesHttp()),
+            facilityKinds = profile.facilities,
         )
         references = References(
             { spots.references(it) },
@@ -437,7 +438,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         history = HistoryStore(this)
         ways = FrequentWayStore(File(filesDir, "ways.json"), WAY_FINDER) { Log.w("FrequentWayStore", "Could not keep the ways", it) }
         areaTalks = AreaTalks(File(filesDir, "area-talks.json"))
-        WayPrefetchWorker.scheduleDaily(this)
+        if (profile.frequentWays) WayPrefetchWorker.scheduleDaily(this)
         activeWalkPlan = ActiveWalkPlanStore(File(filesDir, "active_walk_plan.json"))
         mood = MoodSource(spots, feed.weather, appScope)
         skies = Skies(
@@ -561,7 +562,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
      * The walk that ended, with the frequent ways it went along or made (platform REQ-FREQUENT-WAYS
      * F-3, F-4, F-12), among the walks of the last 60 days. Named after a spot visited along the way.
      */
-    suspend fun withWays(walk: WalkRecord): WalkRecord = withContext(Dispatchers.IO) {
+    suspend fun withWays(walk: WalkRecord): WalkRecord = if (!profile.frequentWays) walk else withContext(Dispatchers.IO) {
         val earlier = history.walks.value.filter { it.id != walk.id && it.endedAt >= walk.endedAt - FrequentWayStore.WINDOW_MS }
         val visited = walk.visits.map { Poi(it.poiId, it.name, it.lat, it.lon, it.category, emptyMap()) }
         val passed = ways.afterTrip(trip(walk), earlier.map(::trip), find = settings.settings.value.findWays) { points ->
