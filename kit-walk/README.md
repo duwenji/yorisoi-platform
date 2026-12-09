@@ -6,6 +6,7 @@
 |---|---|
 | `app` | 部品の組み立て（`WalkApplication`）と、アプリごとの違い（`WalkProfile`） |
 | `service` | 散策モードの常駐サービス（`WalkService`）、きっかけの見せ方（`CueShow`）、散策中の計画の保存 |
+| `ui` | 画面（`WalkActivity` の中のメイン・散策の計画・設定・散策の記録・よく通る道・チャンネル）と ViewModel、問題を知らせる入口（`ReportLink`） |
 | `companion` | 話の決め方（`TalkDecider`・`WalkCompanion`・`WalkSession`）、スポットの選び方、施設の案内、天気の急変、周りの見どころ、散策の計画 |
 | `guide` | スポットの解説とキャッシュ（`GuideRepository`）、参考の文章（`References`） |
 | `material` | 散策の素材の窓口（`Narration`）と、組み込みの素材提供者、見せ方（`CueLayout`） |
@@ -14,7 +15,7 @@
 | `diagnostics` | 開発者モードの詳しい記録の項目と書き出し（`WalkExport`） |
 | `station` | チャンネルの変数をアプリのプロンプト・パックに入れる、AI の回数の目安、チャンネルの値の画面での呼び方 |
 
-アプリは `WalkApplication` を継いだ `Application` を作り、`WalkProfile` を渡します:
+アプリは `WalkApplication` を継いだ `Application` と、`WalkActivity` を継いだ `MainActivity`（中身なし。マニフェストで起動の画面にする）を作り、`WalkProfile` を渡します:
 
 ```kotlin
 class SanpoApp : WalkApplication() {
@@ -29,5 +30,5 @@ class SanpoApp : WalkApplication() {
 
 - `WalkProfile` の中身: 名前（サーバーに伝える）・版・開発用のビルドか、`AppProfile`（ID・過ごし方・出せる範囲・版のコード）、プロンプト・パック（[core-walk-prompts](../core-walk-prompts) の `WalkPromptPack`）、組み込みのチャンネル（kit-channel の `ResourceChannels`）、つなぐ先（`WalkUrls`）、通知から開く画面、通知のアイコン、問題の知らせ先（kit-channel の `Report`）
 - `WalkService` は kit-walk のマニフェストにあり、アプリのマニフェストには書きません。アプリの画面は `WalkService.start`・`WalkService.stop` で散策を始め・終えます
-- 通知の文字列（`notif_*`、4 言語）は kit-walk の資源です。アプリで言い方を変えるときは、同じ名前の文字列をアプリに置きます
+- 画面と通知の文字列（4 言語）は kit-walk の資源です。アプリで言い方を変えるとき（「散策者」と「旅行者」など）は、同じ名前の文字列をアプリに置きます。アプリの名前 `app_name` はアプリが持ちます
 - 通知から解説を開くときの `Intent` の extra は `WalkApplication.EXTRA_CUE` です
