@@ -31,6 +31,7 @@ import io.github.duwenji.yorisoi.core.format.StationFiles
 import io.github.duwenji.yorisoi.core.format.StationMedia
 import io.github.duwenji.yorisoi.core.format.StationPackage
 import io.github.duwenji.yorisoi.core.format.StationValidator
+import io.github.duwenji.yorisoi.core.format.ZipStationFiles
 import org.json.JSONObject
 import java.io.IOException
 import java.net.URI
@@ -43,6 +44,12 @@ import java.util.Base64
 fun interface ProviderHttp {
     @Throws(IOException::class)
     fun get(url: String, maxBytes: Int): ByteArray
+
+    /** Writes what [url] serves to [to], at most [maxBytes]: for a collection, without holding it in memory. */
+    @Throws(IOException::class)
+    fun download(url: String, maxBytes: Long, to: java.io.File) {
+        to.writeBytes(get(url, maxBytes.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()))
+    }
 }
 
 class TooLargeException(url: String) : IOException("$url is too large")
@@ -53,7 +60,17 @@ class ChannelSyncException(message: String) : Exception(message)
 /** How a listed channel stands on this device. */
 enum class ListedStatus { AVAILABLE, INSTALLED, UPDATE_PENDING, BLOCKED, NEEDS_APP_UPDATE, UNSUPPORTED }
 
-data class ListedView(val channel: ListedChannel, val status: ListedStatus, val installed: InstalledChannel?)
+data class ListedView(val channel: ListedChannel, val status: ListedStatus, val installed: InstalledChannel?) {
+    /** What choosing it fetches: the package, and what the list says is fetched ahead with it, collections included (P-14). */
+    val downloadBytes: Long get() = channel.pkg.size + channel.resourcesSize
+
+    /** Shown with the channel when it is this large (REQ-LARGE-COLLECTIONS D-8). */
+    val showsSize: Boolean get() = downloadBytes > SHOW_SIZE_OVER
+
+    companion object {
+        const val SHOW_SIZE_OVER = 10L * 1024 * 1024
+    }
+}
 
 data class ProviderView(
     val record: ProviderRecord,
@@ -80,6 +97,7 @@ data class ProviderView(
  * @param profile what this app is, for choosing the channels it can use (API-CHANNEL-PACKAGE G-4) and the
  *   version it is against `minAppVersions` (API-CHANNEL-LIST P-20).
  * @param builtIn the operator's list built into this build (API-CHANNEL-LIST 内蔵のリスト), or null for none.
+ * @param freeBytes the space free on the device; nothing is fetched into less than twice its size (REQ-LARGE-COLLECTIONS F-7).
  */
 class ChannelSync(
     private val store: ChannelStore,
@@ -92,6 +110,7 @@ class ChannelSync(
     private val region: () -> Set<String>? = { null },
     private val profile: AppProfile,
     private val builtIn: BuiltInList? = null,
+    private val freeBytes: () -> Long = store::freeBytes,
 ) {
     companion object {
         /** The app shows text and images. */
@@ -232,17 +251,16 @@ class ChannelSync(
                     collectGarbage()
                     notice(SyncMessages.revoked(listed?.name ?: c.name.ifEmpty { c.id }, info.name, revoked.reason))
                 }
-                listed != null && listed.version > c.version && unmetered -> runCatching { download(providerId, listed, c, list, unmetered) }
+                listed != null && listed.version > c.version -> runCatching { download(providerId, listed, c, list, unmetered) }
             }
         }
-        // New versions of collections, and material a metered network left behind, come on Wi-Fi.
-        if (unmetered) {
-            for (c in state.installed.filter { it.provider == providerId }) {
-                open(c.sha256, ListedAs(c.id, c.version, c.publisher))?.let { fetchMaterials(providerId, list, it.pkg, c.publisher, unmetered) }
-            }
-            for (t in state.trials.filter { it.provider == providerId }) open(t.sha256, null)?.let { fetchMaterials(providerId, list, it.pkg, t.publisher, unmetered) }
-            collectGarbage()
+        // New versions of collections, and material an earlier try left behind, come on any network
+        // (REQ-LARGE-COLLECTIONS D-6); only the selectors' collections wait for an unmetered one.
+        for (c in state.installed.filter { it.provider == providerId }) {
+            open(c.sha256, ListedAs(c.id, c.version, c.publisher))?.let { fetchMaterials(providerId, list, it.pkg, c.publisher, unmetered) }
         }
+        for (t in state.trials.filter { it.provider == providerId }) open(t.sha256, null)?.let { fetchMaterials(providerId, list, it.pkg, t.publisher, unmetered) }
+        collectGarbage()
     }
 
     // ---- channels ----
@@ -445,14 +463,24 @@ class ChannelSync(
     /** API-CHANNEL-LIST P-20: this app's own minimum, if the list has one. */
     private fun needsUpdate(entry: ListedChannel): Boolean = (entry.minAppVersionFor(profile.id) ?: 0) > appVersion
 
-    private val collectionCache = HashMap<String, Pair<CollectionPackage, StationFiles>>()
+    /** The collections opened so far: their manifest and texts, and their ZIP kept open on the device to read from. */
+    private val collectionCache = HashMap<String, Pair<CollectionPackage, ZipStationFiles>>()
 
-    /** A collection on the device, with its own checks (API-MATERIALS 手順 1・2); the list's are the caller's. */
-    private fun openCollection(sha256: String): Pair<CollectionPackage, StationFiles>? = collectionCache.getOrPut(sha256) {
-        val zip = store.readCollection(sha256) ?: return null
-        val files = runCatching { PackageArchive.open(zip) }.getOrNull() ?: return null
-        val pkg = (CollectionValidator.check(files, null, verifier, Strictness.APP) as? CollectionCheck.Ok)?.collection ?: return null
-        pkg to files
+    /**
+     * A collection on the device, with its own checks (API-MATERIALS 手順 1・2); the list's are the caller's.
+     * Read from its file one file at a time, never unpacked into memory (REQ-LARGE-COLLECTIONS D-7).
+     */
+    private fun openCollection(sha256: String): Pair<CollectionPackage, StationFiles>? {
+        collectionCache[sha256]?.let { return it }
+        val file = store.collectionFile(sha256).takeIf { it.isFile } ?: return null
+        val (check, files) = CollectionValidator.checkFile(file, null, verifier, Strictness.APP)
+        val pkg = (check as? CollectionCheck.Ok)?.collection ?: return null
+        return (pkg to files!!).also { collectionCache[sha256] = it }
+    }
+
+    private fun forgetCollection(sha256: String) {
+        collectionCache.remove(sha256)?.second?.close()
+        store.deleteCollection(sha256)
     }
 
     /** The collections kept for [providerId] at the version [list] names, signed by the producer it names, by id. */
@@ -536,22 +564,41 @@ class ChannelSync(
         collectGarbage()
     }
 
+    /**
+     * Fetches a collection into a file, checks its size, SHA-256 and contents there, and only then
+     * keeps it (REQ-LARGE-COLLECTIONS D-7・N-2). Nothing is held in memory but what the check reads.
+     */
     private fun fetchCollection(providerId: String, listed: ListedCollection, list: ChannelList) {
-        val bytes = http.get(checkedUrl(listed.pkg.url), minOf(listed.pkg.size, ProviderDocuments.MAX_PACKAGE_BYTES))
-        if (bytes.size != listed.pkg.size || sha256(bytes) != listed.pkg.sha256) throw IOException("hash_mismatch")
-        val listedAs = CollectionListedAs(listed.id, listed.version, listed.producer, list.formerProducerIds(listed.producer))
-        if (CollectionValidator.checkArchive(bytes, listedAs, verifier, Strictness.APP) !is CollectionCheck.Ok) throw IOException("collection_invalid")
-        store.writeCollection(listed.pkg.sha256, bytes)
+        val size = listed.pkg.size.toLong()
+        if (size > ProviderDocuments.MAX_COLLECTION_PACKAGE_BYTES) throw IOException("${listed.id} is too large")
+        ensureSpace(size)
+        val tmp = store.newCollectionTemp()
+        try {
+            http.download(checkedUrl(listed.pkg.url), size, tmp)
+            if (tmp.length() != size || sha256(tmp) != listed.pkg.sha256) throw IOException("hash_mismatch")
+            val listedAs = CollectionListedAs(listed.id, listed.version, listed.producer, list.formerProducerIds(listed.producer))
+            val (check, files) = CollectionValidator.checkFile(tmp, listedAs, verifier, Strictness.APP)
+            files?.close()
+            if (check !is CollectionCheck.Ok) throw IOException("collection_invalid")
+            store.keepCollection(tmp, listed.pkg.sha256)
+        } finally {
+            tmp.delete()
+        }
         val next = FetchedCollection(providerId, listed.id, listed.version, listed.pkg.sha256)
         val previous = state.collections.filter { it.provider == providerId && it.id == listed.id }
         update { s -> s.copy(collections = s.collections - previous.toSet() + next) }
-        previous.filter { it.sha256 != next.sha256 }.forEach {
-            store.deleteCollection(it.sha256)
-            collectionCache.remove(it.sha256)
-        }
+        previous.filter { it.sha256 != next.sha256 }.forEach { forgetCollection(it.sha256) }
+    }
+
+    /** Refuses to fetch [bytes] into less than twice that free, and tells the user once (REQ-LARGE-COLLECTIONS F-7). */
+    private fun ensureSpace(bytes: Long) {
+        if (freeBytes() >= 2 * bytes) return
+        if (state.notices.none { it.text == SyncMessages.noSpace }) notice(SyncMessages.noSpace)
+        throw IOException("no_space")
     }
 
     private fun fetchResource(item: Prefetch) {
+        ensureSpace(item.size)
         val bytes = http.get(checkedUrl(item.url), item.size.toInt())
         if (bytes.size.toLong() != item.size || sha256(bytes) != item.sha256) throw IOException("hash_mismatch")
         store.writeResource(item.sha256, bytes)
@@ -597,13 +644,11 @@ class ChannelSync(
         }
         val dropped = state.collections.filter { (it.provider to it.id) !in collections }
         if (dropped.isNotEmpty()) {
-            dropped.forEach {
-                store.deleteCollection(it.sha256)
-                collectionCache.remove(it.sha256)
-            }
+            dropped.forEach { forgetCollection(it.sha256) }
             update { s -> s.copy(collections = s.collections - dropped.toSet()) }
         }
         (store.resourceNames() - resources).forEach(store::deleteResource)
+        store.dropPartials()
     }
 
     // ---- helpers ----
@@ -662,4 +707,17 @@ class ChannelSync(
     private fun resolve(base: String, path: String): String = checkedUrl(URI("$base/").resolve(path).toString())
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    private fun sha256(file: java.io.File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
 }

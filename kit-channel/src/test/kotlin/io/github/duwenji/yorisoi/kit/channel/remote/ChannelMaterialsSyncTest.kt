@@ -35,6 +35,7 @@ class ChannelMaterialsSyncTest {
     private val producer = TestPublisher()
     private val standard = TestChannels.standard()
     private lateinit var sync: ChannelSync
+    private var free = Long.MAX_VALUE
 
     private val http = ProviderHttp { url, max ->
         fetched += url
@@ -54,7 +55,7 @@ class ChannelMaterialsSyncTest {
         files["$base/res/gate.png"] = gate
         files["$base/col/photo.png"] = photo
         files["$base/col/voice.ogg"] = voice
-        sync = ChannelSync(ChannelStore(folder.root), http, TinkEd25519, appVersion = 1, now = { clock }, profile = walkProfile(1))
+        sync = ChannelSync(ChannelStore(folder.root), http, TinkEd25519, appVersion = 1, now = { clock }, profile = walkProfile(1), freeBytes = { free })
     }
 
     private fun external(id: String, type: String, url: String, bytes: ByteArray, mime: String) = JSONObject()
@@ -93,7 +94,7 @@ class ChannelMaterialsSyncTest {
         return producer.collectionZip("kamakura-guide", version, resources, mapOf("resources/text/intro.md" to "本宮は石段の上にあります。\n".toByteArray()), grants)
     }
 
-    private fun publish(seq: Int, channel: ByteArray, collection: ByteArray?, collectionVersion: Int = 1, revokedCollections: JSONArray? = null) {
+    private fun publish(seq: Int, channel: ByteArray, collection: ByteArray?, collectionVersion: Int = 1, revokedCollections: JSONArray? = null, resourcesSize: Long? = null) {
         val sha = sha256(channel)
         files["$base/pkg/$sha.zip"] = channel
         val entry = JSONObject()
@@ -102,6 +103,7 @@ class ChannelMaterialsSyncTest {
             .put("icon", JSONObject().put("url", "$base/icons/x.png").put("sha256", "0".repeat(64)))
             .put("package", JSONObject().put("url", "$base/pkg/$sha.zip").put("sha256", sha).put("size", channel.size).put("format", 1))
             .put("approvedAt", clock.toString())
+            .apply { if (resourcesSize != null) put("resourcesSize", resourcesSize) }
         val collections = collection?.let {
             val colSha = sha256(it)
             files["$base/col/$colSha.zip"] = it
@@ -151,17 +153,16 @@ class ChannelMaterialsSyncTest {
     }
 
     @Test
-    fun `material that can't be fetched is left out, and comes on the next unmetered refresh`() {
+    fun `material that can't be fetched is left out, and comes on the next refresh, metered or not`() {
         files.remove("$base/col/photo.png")
         publish(1, channelZip(), collectionZip(1))
         install()
         val m = materials()
         assertNull(m.bytes(m.collection("kamakura")!!.pkg.resources["photo"]!!, "kamakura"))
 
+        // REQ-LARGE-COLLECTIONS D-6: a mobile network brings it too.
         files["$base/col/photo.png"] = photo
         sync.refreshAll(unmetered = false)
-        assertFalse(stored(photo))
-        sync.refreshAll(unmetered = true)
         assertTrue(stored(photo))
 
         // A file that isn't what the collection says is never kept.
@@ -172,7 +173,7 @@ class ChannelMaterialsSyncTest {
     }
 
     @Test
-    fun `a new version of a collection comes on Wi-Fi, and until then the collection waits`() {
+    fun `a new version of a collection comes on a mobile network too, and the old one goes`() {
         publish(1, channelZip(), collectionZip(1))
         install()
         val first = sync.state.collections.single()
@@ -180,11 +181,59 @@ class ChannelMaterialsSyncTest {
         clock = clock.plus(Duration.ofDays(1))
         publish(2, channelZip(), collectionZip(2), collectionVersion = 2)
         sync.refreshAll(unmetered = false)
-        assertTrue(materials().collections["kamakura"] is CollectionStatus.NotFetched)
-
-        sync.refreshAll(unmetered = true)
         assertEquals(2, materials().collection("kamakura")!!.pkg.manifest.version)
-        assertNull(ChannelStore(folder.root).readCollection(first.sha256))
+        assertFalse(ChannelStore(folder.root).collectionFile(first.sha256).isFile)
+    }
+
+    @Test
+    fun `the list shows how much a large channel fetches`() {
+        val channel = channelZip()
+        publish(1, channel, collectionZip(1))
+        sync.addProvider(base, provider.id)
+        val small = sync.providers().single().channels.single()
+        assertEquals(channel.size.toLong(), small.downloadBytes)
+        assertFalse(small.showsSize)
+
+        clock = clock.plus(Duration.ofDays(1))
+        publish(2, channel, collectionZip(1), resourcesSize = 12L * 1024 * 1024)
+        sync.refreshAll(unmetered = false)
+        val large = sync.providers().single().channels.single()
+        assertEquals(channel.size + 12L * 1024 * 1024, large.downloadBytes)
+        assertTrue(large.showsSize)
+    }
+
+    @Test
+    fun `nothing is fetched into less than twice its size free, and the user hears it once`() {
+        free = 0
+        publish(1, channelZip(), collectionZip(1))
+        install()
+        assertTrue(materials().collections["kamakura"] is CollectionStatus.NotFetched)
+        assertFalse(stored(gate))
+        sync.refreshAll(unmetered = true)
+        assertEquals(1, sync.state.notices.count { it.text.contains("空き") })
+
+        free = Long.MAX_VALUE
+        sync.refreshAll(unmetered = false)
+        assertEquals(1, materials().collection("kamakura")!!.pkg.manifest.version)
+        assertTrue(stored(gate))
+    }
+
+    @Test
+    fun `a fetch cut off leaves nothing behind, and a bad one is not kept`() {
+        // A collection whose bytes aren't what the list says: refused, and no file is left.
+        publish(1, channelZip(), collectionZip(1))
+        val colUrl = files.keys.single { it.startsWith("$base/col/") && it.endsWith(".zip") }
+        files[colUrl] = files.getValue(colUrl).copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
+        install()
+        assertTrue(materials().collections["kamakura"] is CollectionStatus.NotFetched)
+        assertTrue(folder.root.resolve("col").listFiles().orEmpty().none { it.name.endsWith(".tmp") || it.name.endsWith(".zip") })
+
+        // What an earlier process left behind goes with the next tidy-up.
+        val partial = folder.root.resolve("col/fetch123.tmp").apply { writeBytes(ByteArray(10)) }
+        publish(2, channelZip(), collectionZip(1))
+        sync.refreshAll(unmetered = false)
+        assertFalse(partial.exists())
+        assertEquals(1, materials().collection("kamakura")!!.pkg.manifest.version)
     }
 
     @Test

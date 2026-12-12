@@ -105,15 +105,38 @@ class ChannelStore(private val dir: File) {
         File(packages, "$sha256.zip").delete()
     }
 
-    fun readCollection(sha256: String): ByteArray? = File(collections, "$sha256.zip").takeIf { it.isFile }?.readBytes()
+    /** Where the collection is kept; it is read from there one file at a time (REQ-LARGE-COLLECTIONS D-7). */
+    fun collectionFile(sha256: String): File = File(collections, "$sha256.zip")
 
-    fun writeCollection(sha256: String, bytes: ByteArray) {
+    /** A new file to fetch a collection into; [keepCollection] makes it the collection once it checks out. */
+    fun newCollectionTemp(): File {
         collections.mkdirs()
-        File(collections, "$sha256.zip").writeBytes(bytes)
+        return File.createTempFile("fetch", ".tmp", collections)
+    }
+
+    /** Moves a fetched and checked [tmp] into place, so a cut-off fetch never looks complete. */
+    fun keepCollection(tmp: File, sha256: String) {
+        val target = collectionFile(sha256)
+        if (!tmp.renameTo(target)) {
+            target.delete()
+            if (!tmp.renameTo(target)) throw java.io.IOException("could not keep $sha256")
+        }
     }
 
     fun deleteCollection(sha256: String) {
-        File(collections, "$sha256.zip").delete()
+        collectionFile(sha256).delete()
+    }
+
+    /** Bytes free where the channels are kept. */
+    fun freeBytes(): Long {
+        dir.mkdirs()
+        return dir.usableSpace
+    }
+
+    /** Drops what fetches cut off left behind (REQ-LARGE-COLLECTIONS N-2). */
+    fun dropPartials() {
+        collections.listFiles { f -> f.name.endsWith(".tmp") }?.forEach { it.delete() }
+        resources.listFiles { f -> f.name.endsWith(".tmp") }?.forEach { it.delete() }
     }
 
     fun readResource(sha256: String): ByteArray? = File(resources, sha256).takeIf { it.isFile }?.readBytes()

@@ -212,6 +212,7 @@
     <string name="ch_remove">外す</string>
     <string name="ch_row">%1$s（チャンネル提供者: %2$s、版 %3$s）</string>
     <string name="ch_key_moved">チャンネル提供者の鍵が移し替えられました: %1$s</string>
+    <string name="ch_size">取り込むと約 %1$d MB を取ります（モバイル通信でも取ります）</string>
     <string name="ch_take_in">取り込んで使う</string>
     <string name="ch_taken_in">取り込み済み</string>
     <string name="ch_take_update">新しい版を取り込む</string>

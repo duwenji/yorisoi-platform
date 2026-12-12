@@ -8,6 +8,10 @@ internal object SyncMessages {
         "リストIDの形が正しくありません（sc1 で始まる 35 文字）", "The list ID is not well formed (35 characters starting with sc1)",
         "列表 ID 的格式不正确（以 sc1 开头的 35 个字符）", "목록 ID 형식이 올바르지 않습니다(sc1로 시작하는 35자)",
     )
+    val noSpace get() = localized(
+        "端末の空きが足りないため、素材を取れませんでした", "There wasn't enough free space on the device to fetch the material",
+        "设备的可用空间不足，无法获取素材", "기기의 여유 공간이 부족해 소재를 가져오지 못했습니다",
+    )
     val alreadyAdded get() = localized("このリストはもう登録されています", "This list is already added", "此列表已经添加过了", "이 목록은 이미 등록되어 있습니다")
     fun cantCheckList(detail: String?) = localized(
         "リストの情報を確かめられませんでした（$detail）", "Could not check the list ($detail)", "无法确认列表信息（$detail）", "목록 정보를 확인할 수 없었습니다($detail)",

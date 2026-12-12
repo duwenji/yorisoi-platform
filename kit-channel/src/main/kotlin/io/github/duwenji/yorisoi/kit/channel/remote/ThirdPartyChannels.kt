@@ -26,7 +26,7 @@ import java.time.Instant
  * @param verifier [TinkEd25519] in an app
  * @param profile what the app is (API-CHANNEL-PACKAGE G-4); its `versionCode` is checked against `minAppVersions`
  * @param allowLocalHttp debug builds only (ChannelSync)
- * @param unmetered whether the network is unmetered now: packages are fetched only then
+ * @param unmetered whether the network is unmetered now: the selectors' collections are fetched only then (API-MATERIALS P-6); the rest come on any network (REQ-LARGE-COLLECTIONS D-6)
  */
 class ThirdPartyChannels(
     dir: File,
@@ -79,7 +79,7 @@ class ThirdPartyChannels(
         scope.launch { developerMode.collect { exec { } } }
     }
 
-    /** At start-up and when a walk or ride starts: fetch what is due (packages only on an unmetered network). */
+    /** At start-up and when a walk or ride starts: fetch what is due (the selectors' collections only on an unmetered network). */
     fun refreshIfDue() {
         scope.launch { exec { refreshDue(unmetered()) } }
     }

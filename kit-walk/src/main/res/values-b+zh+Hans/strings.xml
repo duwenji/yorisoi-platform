@@ -212,6 +212,7 @@
     <string name="ch_remove">移除</string>
     <string name="ch_row">%1$s（频道提供者：%2$s，版本 %3$s）</string>
     <string name="ch_key_moved">频道提供者更换了密钥：%1$s</string>
+    <string name="ch_size">添加后将获取约 %1$d MB（使用移动网络时也会获取）</string>
     <string name="ch_take_in">获取并使用</string>
     <string name="ch_taken_in">已获取</string>
     <string name="ch_take_update">获取新版本</string>

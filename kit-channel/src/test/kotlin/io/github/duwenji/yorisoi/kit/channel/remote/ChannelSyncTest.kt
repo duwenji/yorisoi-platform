@@ -154,14 +154,13 @@ class ChannelSyncTest {
     }
 
     @Test
-    fun `a newer version comes on an unmetered network, or when the user asks`() {
+    fun `a newer version comes on any network, or when the user asks`() {
         publish(1, alice to 1)
         useKamakura()
+        // REQ-LARGE-COLLECTIONS D-6: a mobile network brings it too.
         publish(2, alice to 2)
         sync.refreshAll(unmetered = false)
-        assertEquals(ListedStatus.UPDATE_PENDING, sync.providers().single().channels.single().status)
-        assertEquals(1, sync.stations(standard).single().manifest.version)
-        sync.refreshAll(unmetered = true)
+        assertEquals(ListedStatus.INSTALLED, sync.providers().single().channels.single().status)
         assertEquals(2, sync.stations(standard).single().manifest.version)
 
         publish(3, alice to 3)
