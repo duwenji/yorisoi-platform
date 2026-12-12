@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.geo
 
+import io.github.duwenji.yorisoi.core.text.AppLanguage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -91,5 +92,51 @@ class SpotFactsTest {
         val bench = SpotFacts.of(mapOf("amenity" to "bench", "operator" to "鎌倉市"))
         assertTrue(bench.isEmpty)
         assertNull(bench.reading)
+    }
+
+    @Test
+    fun `in English the labels and the values made from tags are English, and an English description is shown`() {
+        val tags = mapOf(
+            "name" to "鎌倉大仏", "description" to "Cast bronze statue of Buddha, 11.3m in height without the pedestal.",
+            "start_date" to "1252", "historic:period" to "kamakura", "religion" to "buddhist", "denomination" to "jodo_shu",
+            "opening_hours" to "Mo-Fr 08:00-17:30; Sa,Su off", "charge" to "300 JPY", "wikipedia" to "ja:鎌倉大仏",
+        )
+        val facts = SpotFacts.of(tags, language = AppLanguage.EN)
+        assertEquals(listOf("Buddhism (Jōdo-shū)", "Kamakura period"), facts.summary)
+        assertEquals(
+            listOf(
+                SpotFact("About", "Cast bronze statue of Buddha, 11.3m in height without the pedestal."),
+                SpotFact("Founded", "1252"),
+                SpotFact("Period", "Kamakura period"),
+                SpotFact("Religion", "Buddhism (Jōdo-shū)"),
+                SpotFact("Hours", "Mon–Fri 8:00–17:30; Sat, Sun Closed"),
+                SpotFact("Fee", "Paid (¥300)"),
+            ),
+            facts.details,
+        )
+        assertEquals("Wikipedia: 鎌倉大仏", facts.links.single().label)
+        // The AI still reads them in Japanese (REQ-LANGUAGES D-10).
+        assertEquals(SpotFact("創建・設置", "1252年"), SpotFacts.of(tags).details.first())
+    }
+
+    @Test
+    fun `dates read in each language`() {
+        assertEquals("Mar 1924", SpotFacts.startDate("1924-03", AppLanguage.EN))
+        assertEquals("13th century", SpotFacts.startDate("C13", AppLanguage.EN))
+        assertEquals("1924年3月", SpotFacts.startDate("1924-03", AppLanguage.ZH_HANS))
+        assertEquals("1924년 3월", SpotFacts.startDate("1924-03", AppLanguage.KO))
+        assertEquals("1200년경", SpotFacts.startDate("~1200", AppLanguage.KO))
+    }
+
+    @Test
+    fun `a spot's name in the app's language comes from the map, but not in Japanese or when it is the same`() {
+        val poi = Poi(
+            "node/1", "浅草神社", 35.7, 139.8, "神社",
+            mapOf("name" to "浅草神社", "name:en" to "Asakusa Shrine", "name:zh" to "浅草神社", "name:ko" to "아사쿠사 신사"),
+        )
+        assertEquals("Asakusa Shrine", poi.localName(AppLanguage.EN))
+        assertEquals("아사쿠사 신사", poi.localName(AppLanguage.KO))
+        assertNull(poi.localName(AppLanguage.ZH_HANS))
+        assertNull(poi.localName(AppLanguage.JA))
     }
 }

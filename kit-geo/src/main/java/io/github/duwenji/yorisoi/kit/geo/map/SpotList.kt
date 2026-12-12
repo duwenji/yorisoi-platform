@@ -32,7 +32,7 @@ import io.github.duwenji.yorisoi.kit.geo.Poi
 /** The height of a [SpotRow], for a sheet that peeks at its first rows. */
 val SPOT_ROW_HEIGHT = 64.dp
 
-/** A nearby spot in a list: its group's dot, name and kind, how often it was visited, and how far. */
+/** A nearby spot in a list: its group's dot, name (with its name in the app's language) and kind, how often it was visited, and how far. */
 @Composable
 fun SpotRow(item: SpotItem, onClick: () -> Unit) {
     val color = SpotGroup.of(item.poi.category).color
@@ -47,7 +47,11 @@ fun SpotRow(item: SpotItem, onClick: () -> Unit) {
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(item.poi.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(item.poi.category, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                listOfNotNull(item.poi.localName(), item.poi.categoryLabel).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         if (item.visitCount > 0) {
             Icon(

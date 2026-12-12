@@ -1,6 +1,7 @@
 package io.github.duwenji.yorisoi.kit.walk.ui
 
 import io.github.duwenji.yorisoi.kit.walk.R
+import io.github.duwenji.yorisoi.core.format.SpotKind
 import androidx.compose.ui.res.stringResource
 import android.location.Location
 import androidx.compose.foundation.clickable
@@ -116,7 +117,7 @@ fun WalkPlanScreen(
                             FilterChip(
                                 selected = plan.themeCategory == category,
                                 onClick = { viewModel.updatePlan { it.copy(themeCategory = category) } },
-                                label = { Text(category) },
+                                label = { Text(SpotKind.labelOf(category)) },
                             )
                         }
                     }
@@ -249,10 +250,10 @@ fun WalkPlanScreen(
                 val selected = plan.stops.any { it.poiId == item.poi.id }
                 ListItem(
                     modifier = Modifier.clickable { viewModel.updatePlan { it.toggleStop(item.toPlannedStop()) } },
-                    headlineContent = { Text(item.poi.name) },
+                    headlineContent = { Text(item.poi.localName()?.let { "${item.poi.name} ($it)" } ?: item.poi.name) },
                     supportingContent = {
                         Text(buildString {
-                            append(item.poi.category)
+                            append(item.poi.categoryLabel)
                             item.distanceM?.let { append(stringResource(R.string.plan_distance_m, it)) }
                         })
                     },

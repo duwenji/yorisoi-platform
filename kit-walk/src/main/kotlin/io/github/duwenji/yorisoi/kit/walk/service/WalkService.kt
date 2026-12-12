@@ -1331,7 +1331,7 @@ class WalkService : LifecycleService() {
     private fun spotNotification(poi: Poi, text: String): Notification =
         NotificationCompat.Builder(this, WalkApplication.CHANNEL_SPOT)
             .setSmallIcon(app.profile.notificationIcon)
-            .setContentTitle(app.texts.getString(R.string.notif_spot, poi.name, poi.category))
+            .setContentTitle(app.texts.getString(R.string.notif_spot, poi.localName()?.let { "${poi.name} ($it)" } ?: poi.name, poi.categoryLabel))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAppIntent())

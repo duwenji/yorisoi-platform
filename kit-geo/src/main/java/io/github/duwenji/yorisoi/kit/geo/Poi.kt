@@ -1,6 +1,9 @@
 package io.github.duwenji.yorisoi.kit.geo
 
 import android.location.Location
+import io.github.duwenji.yorisoi.core.format.SpotKind
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.Languages
 
 data class Poi(
     val id: String,
@@ -32,6 +35,24 @@ data class Poi(
 
     private fun designated(): Boolean =
         tags["heritage"]?.trim() in setOf("1", "2") || wikidata?.heritage.orEmpty().any { it in NATIONAL_HERITAGE }
+
+    /** [category]'s name on the screen, in the app's language (REQ-LANGUAGES D-4). */
+    val categoryLabel: String get() = SpotKind.labelOf(category)
+
+    /**
+     * Its name in [language] from OpenStreetMap (`name:en`, `name:zh-Hans` or `name:zh`, `name:ko`), shown beside
+     * [name], which stays as the signs on the spot say it (REQ-LANGUAGES D-11・F-26). Null in Japanese, and when the
+     * map has none or it is [name] itself.
+     */
+    fun localName(language: AppLanguage = Languages.current): String? {
+        val keys = when (language) {
+            AppLanguage.JA -> return null
+            AppLanguage.EN -> listOf("name:en")
+            AppLanguage.ZH_HANS -> listOf("name:zh-Hans", "name:zh")
+            AppLanguage.KO -> listOf("name:ko")
+        }
+        return keys.firstNotNullOfOrNull { k -> tags[k]?.trim()?.takeIf { it.isNotEmpty() } }?.takeIf { it != name }
+    }
 
     /** Distance in meters to the spot's edge (0 when inside an area), or to its point. */
     fun distanceFrom(location: Location): Float {

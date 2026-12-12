@@ -333,7 +333,7 @@ class OverpassClient(
             "highway" in tags && nameOf(tags).endsWith("坂") -> "坂"
             tags["amenity"] == "library" -> "図書館"
             tags["amenity"] == "theatre" -> "劇場"
-            else -> shopKindOf(tags)?.category ?: "スポット"
+            else -> shopKindOf(tags)?.category ?: SpotKind.OTHER
         }
 
         /** The name the Overpass query matches on; `name:ja` may be spelled otherwise. */
