@@ -198,7 +198,7 @@ private fun ChannelRow(providerId: String, view: ListedView, viewModel: Channels
         if (!c.offers(tag)) LanguageMark()
         Text(stringResource(R.string.ch_row, c.summary(tag), c.publisherName, c.version), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         c.publisherChange?.let { Text(stringResource(R.string.ch_key_moved, it.reason), style = MaterialTheme.typography.bodySmall) }
-        // REQ-LARGE-COLLECTIONS D-8: a large channel says how much it fetches, as it comes on mobile data too.
+        // MATERIALS D-59: a large channel says how much it fetches, as it comes on mobile data too.
         if (view.showsSize && view.status == ListedStatus.AVAILABLE) {
             Text(stringResource(R.string.ch_size, ((view.downloadBytes + 999_999) / 1_000_000).toInt()), style = MaterialTheme.typography.bodySmall)
         }

@@ -28,7 +28,7 @@ function base32(bytes) {
 }
 const sha256 = (data) => createHash('sha256').update(data).digest();
 export const accountIdOf = (publicKey) => 'sg1' + base32(sha256(publicKey)).slice(0, 32);
-/** 署名した ZIP の上限: チャンネルは 2MB、素材集は 20MB（API-CHANNEL-LIST、REQ-LARGE-COLLECTIONS D-2）。 */
+/** 署名した ZIP の上限: チャンネルは 2MB、素材集は 20MB（API-CHANNEL-LIST、MATERIALS D-56）。 */
 export const MAX_CHANNEL_PACKAGE = 2 * 1024 * 1024;
 export const MAX_COLLECTION_PACKAGE = 20 * 1024 * 1024;
 

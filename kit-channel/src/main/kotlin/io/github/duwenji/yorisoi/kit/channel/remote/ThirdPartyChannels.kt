@@ -26,7 +26,7 @@ import java.time.Instant
  * @param verifier [TinkEd25519] in an app
  * @param profile what the app is (API-CHANNEL-PACKAGE G-4); its `versionCode` is checked against `minAppVersions`
  * @param allowLocalHttp debug builds only (ChannelSync)
- * @param unmetered whether the network is unmetered now: the selectors' collections are fetched only then (API-MATERIALS P-6); the rest come on any network (REQ-LARGE-COLLECTIONS D-6)
+ * @param unmetered whether the network is unmetered now: the selectors' collections are fetched only then (API-MATERIALS P-6); the rest come on any network (MATERIALS D-57)
  */
 class ThirdPartyChannels(
     dir: File,
