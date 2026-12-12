@@ -61,6 +61,7 @@
 
 - [ ] 関係者ごとの対応案（[関係者の課題と対応案](overview/stakeholder-needs.md)）を承認する
 - [ ] 審査にかかる期間の目安と、運営が複数になる場合（承認を 2 人にするか、権限を分けるか）
+- [ ] 大きな素材集（[REQ-LARGE-COLLECTIONS](requirements/REQ-LARGE-COLLECTIONS.md)、承認済）: X-2〜X-6。東京の旅行チャンネル（yorisoi-channels `tokyo-guide`）の前に要る
 
 決めること:
 - CHANNELS の未決事項（第三者のチャンネルのカスタマイズ）
