@@ -145,7 +145,7 @@ data class StationMedia(
 internal object CueReader {
     const val MAX_CUES = 500
     const val MAX_ANY_SPOT_CUES = 5
-    const val MAX_COLLECTIONS = 5
+    const val MAX_COLLECTIONS = 10
     const val MAX_SELECTORS = 5
     const val MAX_GAP_MIN = 60
 

@@ -111,8 +111,8 @@ object ResourceReader {
     const val MAX_VIDEO = 50L * 1024 * 1024
     const val MAX_VIDEO_SEC = 300
     const val MAX_IMAGE_SIDE = 1_600
-    const val MAX_EXTERNAL_TOTAL = 200L * 1024 * 1024
-    const val MAX_PREFETCH_TOTAL = 50L * 1024 * 1024
+    const val MAX_EXTERNAL_TOTAL = 350L * 1024 * 1024
+    const val MAX_PREFETCH_TOTAL = 200L * 1024 * 1024
     const val RESOURCES_DIR = "resources/"
 
     private val RESOURCE_ID = Regex("[a-z0-9-]{1,40}")
