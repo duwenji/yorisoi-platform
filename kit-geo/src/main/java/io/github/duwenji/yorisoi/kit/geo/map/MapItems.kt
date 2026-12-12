@@ -20,7 +20,8 @@ data class RouteTarget(val id: String, val name: String, val lat: Double, val lo
     val at: LatLon get() = LatLon(lat, lon)
 
     companion object {
-        fun of(poi: Poi) = RouteTarget(poi.id, poi.name, poi.lat, poi.lon)
+        /** A spot, by its name with the name in the app's language beside it (REQ-LANGUAGES F-26). */
+        fun of(poi: Poi) = RouteTarget(poi.id, poi.localName()?.let { "${poi.name} ($it)" } ?: poi.name, poi.lat, poi.lon)
 
         fun of(facility: Facility) = RouteTarget(facility.id, facility.title, facility.lat, facility.lon, facility.kind)
     }

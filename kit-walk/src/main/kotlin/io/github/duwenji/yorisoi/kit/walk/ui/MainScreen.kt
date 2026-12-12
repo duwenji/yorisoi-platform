@@ -11,6 +11,8 @@ import io.github.duwenji.yorisoi.kit.geo.map.SpotMap
 import io.github.duwenji.yorisoi.kit.geo.map.SpotFactsView
 import io.github.duwenji.yorisoi.kit.geo.map.summaryLine
 import io.github.duwenji.yorisoi.kit.geo.SpotFacts
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.kit.geo.map.facilityColor
 import io.github.duwenji.yorisoi.kit.geo.map.rememberHeading
 import io.github.duwenji.yorisoi.kit.walk.R
@@ -509,7 +511,7 @@ private fun SpotCard(
     modifier: Modifier = Modifier,
 ) {
     val poi = item.poi
-    val facts = remember(poi.id) { SpotFacts.of(poi) }
+    val facts = remember(poi.id, Languages.current) { SpotFacts.of(poi, language = Languages.current) }
     Column(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 8.dp, bottom = 20.dp)) {
         Row(verticalAlignment = Alignment.Top) {
             Box(
@@ -518,9 +520,9 @@ private fun SpotCard(
             )
             Column(Modifier.weight(1f)) {
                 Text(poi.name, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                facts.reading?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                spotSubName(poi, facts)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Text(
-                    listOfNotNull(poi.category, item.distanceM?.let { spotDistance(poi, it) }).joinToString(stringResource(R.string.sep)),
+                    listOfNotNull(poi.categoryLabel, item.distanceM?.let { spotDistance(poi, it) }).joinToString(stringResource(R.string.sep)),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -606,16 +608,16 @@ internal fun GoogleAttribution(tiles: MapTiles.Google, copyright: String?, modif
 @Composable
 private fun GuideSheet(spot: SelectedSpot, onSpeak: (String) -> Unit, onStop: () -> Unit) {
     val poi = spot.item.poi
-    val facts = remember(poi.id) { SpotFacts.of(poi) }
+    val facts = remember(poi.id, Languages.current) { SpotFacts.of(poi, language = Languages.current) }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp)
             .verticalScroll(rememberScrollState())
     ) {
         SpotPhotoView(spot.photo)
         Text(poi.name, style = MaterialTheme.typography.headlineSmall)
-        facts.reading?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        spotSubName(poi, facts)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text(
-            listOfNotNull(poi.category, spot.item.distanceM?.let { spotDistance(poi, it) }).joinToString(stringResource(R.string.sep_wide)),
+            listOfNotNull(poi.categoryLabel, spot.item.distanceM?.let { spotDistance(poi, it) }).joinToString(stringResource(R.string.sep_wide)),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -654,6 +656,13 @@ private fun GuideSheet(spot: SelectedSpot, onSpeak: (String) -> Unit, onStop: ()
         }
     }
 }
+
+/**
+ * The line under a spot's name: in Japanese its reading, in another language its name in that language from the map
+ * (REQ-LANGUAGES D-11・F-26); null when there's none.
+ */
+private fun spotSubName(poi: Poi, facts: SpotFacts): String? =
+    if (Languages.current == AppLanguage.JA) facts.reading else poi.localName()
 
 /** The spot's photo with its credit line (the license requires it); nothing when there's none. */
 @Composable

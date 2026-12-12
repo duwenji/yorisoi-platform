@@ -498,7 +498,7 @@ private fun StationSettings(station: Station, viewModel: SettingsViewModel) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SpotKind.entries.forEach { kind ->
             val on = kind in station.prefer
-            FilterChip(selected = on, onClick = { viewModel.setPrefer(kind, !on) }, label = { Text(kind.category) })
+            FilterChip(selected = on, onClick = { viewModel.setPrefer(kind, !on) }, label = { Text(kind.label.text) })
         }
     }
     Note(

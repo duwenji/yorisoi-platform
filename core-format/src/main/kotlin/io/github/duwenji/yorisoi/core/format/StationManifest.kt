@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.core.format
 
+import io.github.duwenji.yorisoi.core.text.Words
+
 /** `channel.json` of a channel package (API-CHANNEL-PACKAGE). Only the values the format allows can be held. */
 data class StationManifest(
     val format: Int,
@@ -133,36 +135,53 @@ enum class CalendarKind(override val json: String) : JsonValue {
 }
 
 /**
- * Spot kinds, matching the app's categories (`OverpassClient.categoryOf`). Kinds marked
- * [onlyWhenPreferred] (eating and shopping) are searched for only while the channel in use
- * prefers them: everywhere else they'd crowd the map and add to the search's load.
+ * Spot kinds, matching the app's categories (`OverpassClient.categoryOf`). [category] is the kind in Japanese, the
+ * value the app, the channels and the AI read; [label] is its name on the screen, in the app's language
+ * (REQ-LANGUAGES D-4). Kinds marked [onlyWhenPreferred] (eating and shopping) are searched for only while the
+ * channel in use prefers them: everywhere else they'd crowd the map and add to the search's load.
  */
-enum class SpotKind(override val json: String, val category: String, val onlyWhenPreferred: Boolean = false) : JsonValue {
-    SHRINE("shrine", "神社"),
-    TEMPLE("temple", "寺院"),
-    CHURCH("church", "教会"),
-    WORSHIP("worship", "礼拝所"),
-    HISTORIC("historic", "史跡"),
-    MUSEUM("museum", "博物館"),
-    GALLERY("gallery", "ギャラリー"),
-    VIEWPOINT("viewpoint", "展望スポット"),
-    ARTWORK("artwork", "アート"),
-    ATTRACTION("attraction", "名所"),
-    PARK("park", "公園"),
-    GARDEN("garden", "庭園"),
-    BEACH("beach", "海辺"),
-    WATER("water", "水辺"),
-    NATURE("nature", "自然"),
-    STATION("station", "駅"),
-    BRIDGE("bridge", "橋"),
-    SLOPE("slope", "坂"),
-    LIBRARY("library", "図書館"),
-    THEATRE("theatre", "劇場"),
-    RESTAURANT("restaurant", "飲食店", onlyWhenPreferred = true),
-    CAFE("cafe", "カフェ", onlyWhenPreferred = true),
-    SWEETS("sweets", "菓子・パン", onlyWhenPreferred = true),
-    FOOD_SHOP("food_shop", "食品店", onlyWhenPreferred = true),
-    MARKET("market", "市場", onlyWhenPreferred = true),
-    CRAFTS("crafts", "工芸・土産", onlyWhenPreferred = true),
-    SHOP("shop", "専門店", onlyWhenPreferred = true),
+enum class SpotKind(
+    override val json: String,
+    val category: String,
+    val label: Words,
+    val onlyWhenPreferred: Boolean = false,
+) : JsonValue {
+    SHRINE("shrine", "神社", Words("神社", "Shrine", "神社", "신사")),
+    TEMPLE("temple", "寺院", Words("寺院", "Temple", "寺院", "사찰")),
+    CHURCH("church", "教会", Words("教会", "Church", "教堂", "교회")),
+    WORSHIP("worship", "礼拝所", Words("礼拝所", "Place of worship", "礼拜场所", "예배소")),
+    HISTORIC("historic", "史跡", Words("史跡", "Historic site", "史迹", "사적")),
+    MUSEUM("museum", "博物館", Words("博物館", "Museum", "博物馆", "박물관")),
+    GALLERY("gallery", "ギャラリー", Words("ギャラリー", "Gallery", "画廊", "갤러리")),
+    VIEWPOINT("viewpoint", "展望スポット", Words("展望スポット", "Viewpoint", "观景点", "전망 명소")),
+    ARTWORK("artwork", "アート", Words("アート", "Artwork", "艺术作品", "예술 작품")),
+    ATTRACTION("attraction", "名所", Words("名所", "Attraction", "名胜", "명소")),
+    PARK("park", "公園", Words("公園", "Park", "公园", "공원")),
+    GARDEN("garden", "庭園", Words("庭園", "Garden", "庭园", "정원")),
+    BEACH("beach", "海辺", Words("海辺", "Beach", "海滨", "해변")),
+    WATER("water", "水辺", Words("水辺", "Waterside", "水边", "물가")),
+    NATURE("nature", "自然", Words("自然", "Nature", "自然", "자연")),
+    STATION("station", "駅", Words("駅", "Station", "车站", "역")),
+    BRIDGE("bridge", "橋", Words("橋", "Bridge", "桥", "다리")),
+    SLOPE("slope", "坂", Words("坂", "Slope", "坡道", "언덕길")),
+    LIBRARY("library", "図書館", Words("図書館", "Library", "图书馆", "도서관")),
+    THEATRE("theatre", "劇場", Words("劇場", "Theater", "剧场", "극장")),
+    RESTAURANT("restaurant", "飲食店", Words("飲食店", "Restaurant", "餐馆", "음식점"), onlyWhenPreferred = true),
+    CAFE("cafe", "カフェ", Words("カフェ", "Café", "咖啡馆", "카페"), onlyWhenPreferred = true),
+    SWEETS("sweets", "菓子・パン", Words("菓子・パン", "Sweets & bakery", "点心・面包", "과자・빵"), onlyWhenPreferred = true),
+    FOOD_SHOP("food_shop", "食品店", Words("食品店", "Food shop", "食品店", "식품점"), onlyWhenPreferred = true),
+    MARKET("market", "市場", Words("市場", "Market", "市场", "시장"), onlyWhenPreferred = true),
+    CRAFTS("crafts", "工芸・土産", Words("工芸・土産", "Crafts & souvenirs", "工艺品・特产", "공예품・기념품"), onlyWhenPreferred = true),
+    SHOP("shop", "専門店", Words("専門店", "Specialty shop", "专卖店", "전문점"), onlyWhenPreferred = true),
+    ;
+
+    companion object {
+        /** A spot that is none of the kinds (`OverpassClient.categoryOf`). */
+        const val OTHER = "スポット"
+        private val OTHER_LABEL = Words(OTHER, "Spot", "地点", "장소")
+
+        /** The screen's name, in the app's language, of a spot's [category] (`Poi.category`); one no kind has as it is. */
+        fun labelOf(category: String): String =
+            entries.firstOrNull { it.category == category }?.label?.text ?: OTHER_LABEL.text.takeIf { category == OTHER } ?: category
+    }
 }
