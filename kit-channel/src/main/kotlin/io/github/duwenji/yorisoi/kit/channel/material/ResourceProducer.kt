@@ -50,7 +50,7 @@ class ResourceProducer(
                 ResourceRead.No -> Unit
             }
         }
-        // Not fetched yet (a metered network, or a failure): the next Wi-Fi brings it.
+        // Not fetched yet (no space, or a failure): the next refresh brings it.
         return if (missing) MaterialResult.Unavailable(MaterialResult.Reason.NOT_PREPARED) else MaterialResult.None
     }
 }

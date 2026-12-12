@@ -212,6 +212,7 @@
     <string name="ch_remove">빼기</string>
     <string name="ch_row">%1$s(채널 제공자: %2$s, 버전 %3$s)</string>
     <string name="ch_key_moved">채널 제공자의 키가 바뀌었습니다: %1$s</string>
+    <string name="ch_size">추가하면 약 %1$d MB를 받습니다(모바일 데이터로도 받습니다)</string>
     <string name="ch_take_in">가져와서 사용</string>
     <string name="ch_taken_in">가져옴</string>
     <string name="ch_take_update">새 버전 가져오기</string>

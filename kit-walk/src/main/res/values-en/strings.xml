@@ -212,6 +212,7 @@
     <string name="ch_remove">Remove</string>
     <string name="ch_row">%1$s (publisher: %2$s, version %3$s)</string>
     <string name="ch_key_moved">The publisher moved to a new key: %1$s</string>
+    <string name="ch_size">Taking it in fetches about %1$d MB (on mobile data too)</string>
     <string name="ch_take_in">Take in and use</string>
     <string name="ch_taken_in">Taken in</string>
     <string name="ch_take_update">Take in the new version</string>
