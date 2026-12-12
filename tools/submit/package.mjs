@@ -28,7 +28,9 @@ function base32(bytes) {
 }
 const sha256 = (data) => createHash('sha256').update(data).digest();
 export const accountIdOf = (publicKey) => 'sg1' + base32(sha256(publicKey)).slice(0, 32);
-export const MAX_PACKAGE = 2 * 1024 * 1024;
+/** 署名した ZIP の上限: チャンネルは 2MB、素材集は 20MB（API-CHANNEL-LIST、REQ-LARGE-COLLECTIONS D-2）。 */
+export const MAX_CHANNEL_PACKAGE = 2 * 1024 * 1024;
+export const MAX_COLLECTION_PACKAGE = 20 * 1024 * 1024;
 
 /** 鍵のファイルを合言葉で開く。合言葉が違えば例外。 */
 export async function openKeyFile(text, passphrase) {
@@ -75,8 +77,8 @@ export function readPackage(input) {
 }
 
 const KINDS = [
-  { manifest: 'channel.json', type: 'channel-package', subjectKey: 'channel', ownerKey: 'publisher', what: 'チャンネル' },
-  { manifest: 'collection.json', type: 'collection-package', subjectKey: 'collection', ownerKey: 'producer', what: '素材集' },
+  { manifest: 'channel.json', type: 'channel-package', subjectKey: 'channel', ownerKey: 'publisher', what: 'チャンネル', maxBytes: MAX_CHANNEL_PACKAGE },
+  { manifest: 'collection.json', type: 'collection-package', subjectKey: 'collection', ownerKey: 'producer', what: '素材集', maxBytes: MAX_COLLECTION_PACKAGE },
 ];
 
 /** パッケージの種類と channel.json / collection.json を読み、形を確かめる。 */
@@ -103,7 +105,7 @@ export async function signFiles(files, key) {
   const sig = new Uint8Array(await subtle.sign(ED25519, key.privateKey, payload));
   const signature = JSON.stringify({ payload: b64url.encode(payload), publisherKey: b64url.encode(key.publicKey), sig: b64url.encode(sig) });
   const zip = writeZip({ ...files, 'signature.json': Buffer.from(signature, 'utf8') });
-  if (zip.length > MAX_PACKAGE) throw new Error(`署名した ZIP が 2MB を超えています（${zip.length} バイト）`);
+  if (zip.length > kind.maxBytes) throw new Error(`署名した ZIP が ${kind.maxBytes / 1024 / 1024}MB を超えています（${zip.length} バイト）`);
   return { zip, kind, manifest };
 }
 

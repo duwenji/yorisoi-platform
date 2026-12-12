@@ -22,7 +22,7 @@ node tools/submit/sign.mjs <フォルダか ZIP> --key <鍵のファイル> --ou
 - `channel.json` か `collection.json` を一番上に置いたフォルダか ZIP を渡します。
 - `channel.json` の `publisher`、`collection.json` の `producer` が鍵のアカウントIDでないと止まります。
 - 改行が CRLF の `.md`・`.json`・`.txt` があると止まります。
-- 署名した ZIP が 2MB を超えると止まります。
+- 署名した ZIP がチャンネルで 2MB、素材集で 20MB を超えると止まります。
 
 ## 申請する
 

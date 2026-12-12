@@ -1,4 +1,4 @@
-// ZIP の読み書き（Node の標準の zlib だけで。パッケージの大きさは 2MB までなので、全部を手元に読む）。
+// ZIP の読み書き（Node の標準の zlib だけで。パッケージの大きさは 20MB までなので、全部を手元に読む）。
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 /** files（パス → 中身）を ZIP にする。 */
