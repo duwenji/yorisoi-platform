@@ -160,7 +160,7 @@ class ChannelMaterialsSyncTest {
         val m = materials()
         assertNull(m.bytes(m.collection("kamakura")!!.pkg.resources["photo"]!!, "kamakura"))
 
-        // REQ-LARGE-COLLECTIONS D-6: a mobile network brings it too.
+        // MATERIALS D-57: a mobile network brings it too.
         files["$base/col/photo.png"] = photo
         sync.refreshAll(unmetered = false)
         assertTrue(stored(photo))

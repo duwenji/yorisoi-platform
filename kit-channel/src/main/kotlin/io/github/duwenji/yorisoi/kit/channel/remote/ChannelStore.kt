@@ -105,7 +105,7 @@ class ChannelStore(private val dir: File) {
         File(packages, "$sha256.zip").delete()
     }
 
-    /** Where the collection is kept; it is read from there one file at a time (REQ-LARGE-COLLECTIONS D-7). */
+    /** Where the collection is kept; it is read from there one file at a time (MATERIALS D-58). */
     fun collectionFile(sha256: String): File = File(collections, "$sha256.zip")
 
     /** A new file to fetch a collection into; [keepCollection] makes it the collection once it checks out. */
@@ -133,7 +133,7 @@ class ChannelStore(private val dir: File) {
         return dir.usableSpace
     }
 
-    /** Drops what fetches cut off left behind (REQ-LARGE-COLLECTIONS N-2). */
+    /** Drops what fetches cut off left behind (MATERIALS D-58). */
     fun dropPartials() {
         collections.listFiles { f -> f.name.endsWith(".tmp") }?.forEach { it.delete() }
         resources.listFiles { f -> f.name.endsWith(".tmp") }?.forEach { it.delete() }

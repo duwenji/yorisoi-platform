@@ -213,7 +213,7 @@ class CollectionValidatorTest {
         assertEquals(RejectCode.UNEXPECTED_FILE, code(check(signed(files() + ("resources/text/spare.md" to "予備\n".toByteArray())))))
     }
 
-    // ---- REQ-LARGE-COLLECTIONS: 20MB, 2,100 files, read from a file ----
+    // ---- MATERIALS D-56・D-58: 20MB, 2,100 files, read from a file ----
 
     private fun tempZip(bytes: ByteArray) = java.io.File.createTempFile("collection", ".zip").apply { deleteOnExit(); writeBytes(bytes) }
 

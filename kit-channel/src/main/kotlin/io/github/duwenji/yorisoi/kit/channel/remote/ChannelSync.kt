@@ -64,7 +64,7 @@ data class ListedView(val channel: ListedChannel, val status: ListedStatus, val 
     /** What choosing it fetches: the package, and what the list says is fetched ahead with it, collections included (P-14). */
     val downloadBytes: Long get() = channel.pkg.size + channel.resourcesSize
 
-    /** Shown with the channel when it is this large (REQ-LARGE-COLLECTIONS D-8). */
+    /** Shown with the channel when it is this large (MATERIALS D-59). */
     val showsSize: Boolean get() = downloadBytes > SHOW_SIZE_OVER
 
     companion object {
@@ -97,7 +97,7 @@ data class ProviderView(
  * @param profile what this app is, for choosing the channels it can use (API-CHANNEL-PACKAGE G-4) and the
  *   version it is against `minAppVersions` (API-CHANNEL-LIST P-20).
  * @param builtIn the operator's list built into this build (API-CHANNEL-LIST 内蔵のリスト), or null for none.
- * @param freeBytes the space free on the device; nothing is fetched into less than twice its size (REQ-LARGE-COLLECTIONS F-7).
+ * @param freeBytes the space free on the device; nothing is fetched into less than twice its size (MATERIALS D-58).
  */
 class ChannelSync(
     private val store: ChannelStore,
@@ -255,7 +255,7 @@ class ChannelSync(
             }
         }
         // New versions of collections, and material an earlier try left behind, come on any network
-        // (REQ-LARGE-COLLECTIONS D-6); only the selectors' collections wait for an unmetered one.
+        // (MATERIALS D-57); only the selectors' collections wait for an unmetered one.
         for (c in state.installed.filter { it.provider == providerId }) {
             open(c.sha256, ListedAs(c.id, c.version, c.publisher))?.let { fetchMaterials(providerId, list, it.pkg, c.publisher, unmetered) }
         }
@@ -468,7 +468,7 @@ class ChannelSync(
 
     /**
      * A collection on the device, with its own checks (API-MATERIALS 手順 1・2); the list's are the caller's.
-     * Read from its file one file at a time, never unpacked into memory (REQ-LARGE-COLLECTIONS D-7).
+     * Read from its file one file at a time, never unpacked into memory (MATERIALS D-58).
      */
     private fun openCollection(sha256: String): Pair<CollectionPackage, StationFiles>? {
         collectionCache[sha256]?.let { return it }
@@ -566,7 +566,7 @@ class ChannelSync(
 
     /**
      * Fetches a collection into a file, checks its size, SHA-256 and contents there, and only then
-     * keeps it (REQ-LARGE-COLLECTIONS D-7・N-2). Nothing is held in memory but what the check reads.
+     * keeps it (MATERIALS D-58). Nothing is held in memory but what the check reads.
      */
     private fun fetchCollection(providerId: String, listed: ListedCollection, list: ChannelList) {
         val size = listed.pkg.size.toLong()
@@ -590,7 +590,7 @@ class ChannelSync(
         previous.filter { it.sha256 != next.sha256 }.forEach { forgetCollection(it.sha256) }
     }
 
-    /** Refuses to fetch [bytes] into less than twice that free, and tells the user once (REQ-LARGE-COLLECTIONS F-7). */
+    /** Refuses to fetch [bytes] into less than twice that free, and tells the user once (MATERIALS D-58). */
     private fun ensureSpace(bytes: Long) {
         if (freeBytes() >= 2 * bytes) return
         if (state.notices.none { it.text == SyncMessages.noSpace }) notice(SyncMessages.noSpace)

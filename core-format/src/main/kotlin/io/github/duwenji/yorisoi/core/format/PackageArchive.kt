@@ -19,7 +19,7 @@ class ArchiveException(message: String) : Exception(message)
  * beyond the limit is cut off rather than unpacked.
  *
  * [open] unpacks into memory, for a channel's package (2MB). [openFile] reads a collection's package
- * (up to 20MB) from where it lies on the device, one file at a time (REQ-LARGE-COLLECTIONS D-7).
+ * (up to 20MB) from where it lies on the device, one file at a time (MATERIALS D-58).
  */
 object PackageArchive {
     fun open(zip: ByteArray, maxBytes: Int = StationValidator.MAX_TOTAL_BYTES): StationFiles {

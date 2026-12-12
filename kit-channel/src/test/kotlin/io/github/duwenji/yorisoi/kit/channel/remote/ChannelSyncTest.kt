@@ -157,7 +157,7 @@ class ChannelSyncTest {
     fun `a newer version comes on any network, or when the user asks`() {
         publish(1, alice to 1)
         useKamakura()
-        // REQ-LARGE-COLLECTIONS D-6: a mobile network brings it too.
+        // MATERIALS D-57: a mobile network brings it too.
         publish(2, alice to 2)
         sync.refreshAll(unmetered = false)
         assertEquals(ListedStatus.INSTALLED, sync.providers().single().channels.single().status)

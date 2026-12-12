@@ -90,7 +90,7 @@ sealed interface CollectionCheck {
  */
 object CollectionValidator {
     const val FORMAT = 1
-    /** A collection's package, packed and unpacked (API-CHANNEL-LIST 大きさの上限, REQ-LARGE-COLLECTIONS D-2). */
+    /** A collection's package, packed and unpacked (API-CHANNEL-LIST 大きさの上限, MATERIALS D-56). */
     const val MAX_TOTAL_BYTES = 20 * 1024 * 1024
     private const val MANIFEST = "collection.json"
     private const val SIGNATURE = "signature.json"
@@ -115,7 +115,7 @@ object CollectionValidator {
     }
 
     /**
-     * Checks a package kept as a file without unpacking it into memory (REQ-LARGE-COLLECTIONS D-7).
+     * Checks a package kept as a file without unpacking it into memory (MATERIALS D-58).
      * On [CollectionCheck.Ok] the files stay open for reading and the caller closes them; otherwise they're closed.
      */
     fun checkFile(
