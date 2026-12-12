@@ -9,6 +9,9 @@ interface StationFiles {
 
     /** The file's bytes, or null if there is no such file. */
     fun read(path: String): ByteArray?
+
+    /** The file's size in bytes, or null if there is no such file. Cheaper than [read] where the size is known. */
+    fun size(path: String): Long? = read(path)?.size?.toLong()
 }
 
 /** A channel laid out as a folder, as the built-in ones are in the app's sources. */

@@ -12,6 +12,7 @@ import io.github.duwenji.yorisoi.core.format.Reject
 import io.github.duwenji.yorisoi.core.format.RejectCode
 import io.github.duwenji.yorisoi.core.format.SignedKind
 import io.github.duwenji.yorisoi.core.format.StationFiles
+import io.github.duwenji.yorisoi.core.format.StationValidator
 import io.github.duwenji.yorisoi.core.format.Strictness
 import io.github.duwenji.yorisoi.core.format.findUrl
 import io.github.duwenji.yorisoi.core.format.bool
@@ -89,6 +90,8 @@ sealed interface CollectionCheck {
  */
 object CollectionValidator {
     const val FORMAT = 1
+    /** A collection's package, packed and unpacked (API-CHANNEL-LIST 大きさの上限, REQ-LARGE-COLLECTIONS D-2). */
+    const val MAX_TOTAL_BYTES = 20 * 1024 * 1024
     private const val MANIFEST = "collection.json"
     private const val SIGNATURE = "signature.json"
 
@@ -104,15 +107,42 @@ object CollectionValidator {
         zip: ByteArray, listedAs: CollectionListedAs?, verifier: Ed25519Verifier, strictness: Strictness = Strictness.REVIEW,
     ): CollectionCheck {
         val files = try {
-            PackageArchive.open(zip)
+            PackageArchive.open(zip, MAX_TOTAL_BYTES)
         } catch (e: ArchiveException) {
             return CollectionCheck.Rejected(RejectCode.BAD_ARCHIVE, e.message.orEmpty())
         }
         return check(files, listedAs, verifier, strictness)
     }
 
+    /**
+     * Checks a package kept as a file without unpacking it into memory (REQ-LARGE-COLLECTIONS D-7).
+     * On [CollectionCheck.Ok] the files stay open for reading and the caller closes them; otherwise they're closed.
+     */
+    fun checkFile(
+        file: java.io.File, listedAs: CollectionListedAs?, verifier: Ed25519Verifier, strictness: Strictness = Strictness.REVIEW,
+    ): Pair<CollectionCheck, io.github.duwenji.yorisoi.core.format.ZipStationFiles?> {
+        val files = try {
+            PackageArchive.openFile(file, MAX_TOTAL_BYTES.toLong())
+        } catch (e: ArchiveException) {
+            return CollectionCheck.Rejected(RejectCode.BAD_ARCHIVE, e.message.orEmpty()) to null
+        }
+        val result = try {
+            check(files, listedAs, verifier, strictness)
+        } catch (e: ArchiveException) {
+            CollectionCheck.Rejected(RejectCode.BAD_ARCHIVE, e.message.orEmpty())
+        }
+        if (result !is CollectionCheck.Ok) {
+            files.close()
+            return result to null
+        }
+        return result to files
+    }
+
     private fun validate(files: StationFiles, listedAs: CollectionListedAs?, verifier: Ed25519Verifier, strictness: Strictness): CollectionPackage {
         val paths = files.list()
+        if (paths.size > StationValidator.MAX_FILES) reject(RejectCode.BAD_ARCHIVE, "${paths.size} files (max ${StationValidator.MAX_FILES})")
+        val totalBytes = paths.sumOf { files.size(it) ?: 0L }
+        if (totalBytes > MAX_TOTAL_BYTES) reject(RejectCode.BAD_ARCHIVE, "$totalBytes bytes (max $MAX_TOTAL_BYTES)")
         val json = readJson(files, MANIFEST, RejectCode.BAD_MANIFEST)
         paths.firstOrNull { it != MANIFEST && it != SIGNATURE && !it.startsWith(ResourceReader.RESOURCES_DIR) }
             ?.let { reject(RejectCode.UNEXPECTED_FILE, it) }

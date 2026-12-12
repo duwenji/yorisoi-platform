@@ -212,4 +212,46 @@ class CollectionValidatorTest {
         assertEquals(RejectCode.UNEXPECTED_FILE, code(check(signed(files() + ("channel.json" to "{}".toByteArray())))))
         assertEquals(RejectCode.UNEXPECTED_FILE, code(check(signed(files() + ("resources/text/spare.md" to "予備\n".toByteArray())))))
     }
+
+    // ---- REQ-LARGE-COLLECTIONS: 20MB, 2,100 files, read from a file ----
+
+    private fun tempZip(bytes: ByteArray) = java.io.File.createTempFile("collection", ".zip").apply { deleteOnExit(); writeBytes(bytes) }
+
+    @Test
+    fun `a collection kept as a file is checked and read one file at a time`() {
+        val (result, files) = CollectionValidator.checkFile(tempZip(zip(signed(files()).toList())), listed, JcaEd25519)
+        assertTrue("$result", result is CollectionCheck.Ok)
+        files!!.use {
+            assertEquals("鶴岡八幡宮の本宮は、石段を上った先にあります。\n", String(it.read("resources/text/hachimangu.md")!!))
+            assertEquals(null, it.read("resources/text/none.md"))
+        }
+    }
+
+    @Test
+    fun `a collection may unpack past a channel's 2MB but not past 20MB`() {
+        // 3MB of zeros: past a channel's limit, so it gets as far as the file check.
+        val big = signed(files() + ("resources/text/big.bin" to ByteArray(3 * 1024 * 1024))).toList()
+        assertEquals(RejectCode.UNEXPECTED_FILE, code(check(big.toMap())))
+        assertEquals(RejectCode.UNEXPECTED_FILE, code(CollectionValidator.checkFile(tempZip(zip(big)), listed, JcaEd25519).first))
+
+        val tooBig = signed(files()).toList() + ("resources/text/big.bin" to ByteArray(CollectionValidator.MAX_TOTAL_BYTES))
+        val packed = zip(tooBig)
+        assertTrue(packed.size < 1024 * 1024)
+        assertEquals(RejectCode.BAD_ARCHIVE, code(check(tooBig.toMap())))
+        val (result, files) = CollectionValidator.checkFile(tempZip(packed), listed, JcaEd25519)
+        assertEquals(RejectCode.BAD_ARCHIVE, code(result))
+        assertEquals(null, files)
+    }
+
+    @Test
+    fun `a collection holds up to 2,100 files`() {
+        val many = (1..io.github.duwenji.yorisoi.core.format.StationValidator.MAX_FILES + 1).map { "resources/text/f$it.md" to ByteArray(1) }
+        assertEquals(RejectCode.BAD_ARCHIVE, code(check((signed(files()).toList() + many).toMap())))
+        assertEquals(RejectCode.BAD_ARCHIVE, code(CollectionValidator.checkFile(tempZip(zip(signed(files()).toList() + many)), listed, JcaEd25519).first))
+    }
+
+    @Test
+    fun `a file that isn't a ZIP is rejected`() {
+        assertEquals(RejectCode.BAD_ARCHIVE, code(CollectionValidator.checkFile(tempZip("not a zip".toByteArray()), listed, JcaEd25519).first))
+    }
 }

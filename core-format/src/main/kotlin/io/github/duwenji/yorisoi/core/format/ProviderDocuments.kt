@@ -174,7 +174,10 @@ class TestTicket(val provider: String, val channel: String, val publisher: Strin
 class ProviderDocuments(private val ed25519: Ed25519Verifier) {
     companion object {
         const val MAX_LIST_BYTES = 1024 * 1024
+        /** A channel's package (API-CHANNEL-LIST 大きさの上限). */
         const val MAX_PACKAGE_BYTES = 2 * 1024 * 1024
+        /** A collection's package (API-CHANNEL-LIST 大きさの上限). */
+        const val MAX_COLLECTION_PACKAGE_BYTES = 20 * 1024 * 1024
         const val MAX_ICON_BYTES = 100 * 1024
         val LIST_LIFETIME: Duration = Duration.ofDays(14)
         val TICKET_LIFETIME: Duration = Duration.ofDays(7)

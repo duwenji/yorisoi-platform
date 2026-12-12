@@ -69,7 +69,9 @@ data class ListedAs(
 object StationValidator {
     /** The package format this core-format reads (API-CHANNEL-PACKAGE). */
     const val FORMAT = 1
-    const val MAX_FILES = 100
+    /** Files in a package, a channel's or a collection's (API-CHANNEL-PACKAGE 確認の手順 2). */
+    const val MAX_FILES = 2_100
+    /** A channel's package, packed and unpacked (API-CHANNEL-LIST). A collection's is [io.github.duwenji.yorisoi.core.format.material.CollectionValidator.MAX_TOTAL_BYTES]. */
     const val MAX_TOTAL_BYTES = 2 * 1024 * 1024
     /** Every stage of API-CHANNEL-PACKAGE M-1; what the review tools check with. */
     const val ALL_STAGES = 3
@@ -108,7 +110,7 @@ object StationValidator {
     ): StationPackage {
         val paths = files.list()
         if (paths.size > MAX_FILES) reject(RejectCode.BAD_ARCHIVE, "${paths.size} files (max $MAX_FILES)")
-        val totalBytes = paths.sumOf { files.read(it)?.size ?: 0 }
+        val totalBytes = paths.sumOf { files.size(it) ?: 0L }
         if (totalBytes > MAX_TOTAL_BYTES) reject(RejectCode.BAD_ARCHIVE, "$totalBytes bytes (max $MAX_TOTAL_BYTES)")
 
         val json = readJson(files, MANIFEST, RejectCode.BAD_MANIFEST)
