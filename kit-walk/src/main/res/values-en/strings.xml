@@ -3,7 +3,7 @@
 <resources>
     <string name="notif_walking">Walking</string>
     <string name="notif_end">End</string>
-    <string name="notif_spot">%1$s (%2$s)</string>
+    <string name="notif_spot">%1$s · %2$s</string>
     <string name="notif_thunder">Thunderstorm forecast</string>
     <string name="notif_resume_failed">Couldn\'t resume the walk</string>
     <string name="notif_resume_failed_text">The plan couldn\'t be read. Open the app and start the walk again.</string>

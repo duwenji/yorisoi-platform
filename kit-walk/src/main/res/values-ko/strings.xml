@@ -3,7 +3,7 @@
 <resources>
     <string name="notif_walking">산책 중</string>
     <string name="notif_end">종료</string>
-    <string name="notif_spot">%1$s(%2$s)</string>
+    <string name="notif_spot">%1$s · %2$s</string>
     <string name="notif_thunder">뇌우 예보</string>
     <string name="notif_resume_failed">산책을 다시 시작할 수 없었습니다</string>
     <string name="notif_resume_failed_text">계획을 불러올 수 없었습니다. 앱을 열어 산책을 다시 시작해 주세요.</string>

@@ -3,7 +3,7 @@
 <resources>
     <string name="notif_walking">散步中</string>
     <string name="notif_end">结束</string>
-    <string name="notif_spot">%1$s（%2$s）</string>
+    <string name="notif_spot">%1$s · %2$s</string>
     <string name="notif_thunder">雷雨预报</string>
     <string name="notif_resume_failed">无法恢复散步</string>
     <string name="notif_resume_failed_text">无法读取计划。请打开应用，重新开始散步。</string>
