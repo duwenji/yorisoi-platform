@@ -7,7 +7,7 @@
 | ドキュメント種別 | 要件定義書 |
 | 対象システム/機能 | アカウントの数の上限、素材集のパッケージの大きさ、ZIP のファイル数、1 チャンネルが使う素材集の数、1 チャンネルの前もっての取得、モバイル通信での取得。platform core-format・kit-channel、yorisoi-console、3 アプリ（SanpoGuide・CycleGuide・TabiGuide） |
 | 承認者 | 開発者（duwenji） |
-| ステータス | 草案 |
+| ステータス | 承認済（2026-12-12） |
 
 ## 目的・背景
 
