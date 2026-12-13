@@ -202,6 +202,36 @@ class TalkDeciderTest {
         assertEquals(TalkDecision.Nothing, decide(s.copy(restMinutes = TalkDecider.STATIONARY_MINUTES)))
     }
 
+    /** REQ-CHANNEL-CONTROLS F-7・F-9 (D-7・D-8): not held back by the spot gap, only by the silence after any talk. */
+    @Test
+    fun `a spot with the channel's cue doesn't wait for the spot gap, only for the silence`() {
+        val fire = cue("kaminarimon")
+        val justTalked = calm.copy(lastSpotTalkAt = now - minute, spots = listOf(spot("雷門", 30f, "史跡", cue = fire)))
+        assertEquals(TalkDecision.SpotCue(poi("雷門", "史跡"), 30, fire), decide(justTalked))
+        // A spot no cue names waits for the gap.
+        assertEquals(TalkDecision.Nothing, decide(justTalked.copy(spots = listOf(spot("仲見世", 30f, "史跡")))))
+        // Still the silence after the last talk, and nothing on air.
+        assertEquals(TalkDecision.Nothing, decide(justTalked.copy(silentMs = 5_000)))
+        assertEquals(TalkDecision.Nothing, decide(justTalked.copy(silentMs = null)))
+        // While it waits for the silence, a spot no cue names doesn't take its time, nor a point cue.
+        val waiting = calm.copy(silentMs = 5_000, spots = listOf(spot("仲見世", 10f, "史跡"), spot("雷門", 30f, "史跡", cue = fire)))
+        assertEquals(TalkDecision.Nothing, decide(waiting))
+        assertEquals(TalkDecision.Nothing, decide(waiting.copy(pointCue = cue("point"))))
+        // The safety notices come first (N-3).
+        assertEquals(TalkDecision.Sunset::class, decide(justTalked.copy(weather = sunsetIn(20)))::class)
+    }
+
+    /** REQ-CHANNEL-CONTROLS F-8: a spot a cue names a little ahead holds back the others and the previews, until passed. */
+    @Test
+    fun `a spot with the channel's cue a little ahead holds back the others`() {
+        val coming = calm.copy(cuedAhead = true, spots = listOf(spot("仲見世", 30f, "史跡")), ahead = listOf(ahead(notable("浅草寺"), 200f)))
+        assertEquals(TalkDecision.Nothing, decide(coming))
+        assertEquals(TalkDecision.Spot(poi("仲見世", "史跡"), 30), decide(coming.copy(cuedAhead = false, ahead = emptyList())))
+        assertEquals(TalkDecision.Preview::class, decide(coming.copy(cuedAhead = false, spots = emptyList()))::class)
+        // Chats aren't held back: on foot, the spot is minutes away.
+        assertEquals(TalkDecision.Chat::class, decide(coming.copy(spots = emptyList(), ahead = emptyList(), aiReady = true, nearbyKnown = true))::class)
+    }
+
     @Test
     fun `planned spots do not outrank weather or channel cues and remain subject to skips`() {
         val planned = spot("予定した公園", 20f, category = "公園", planned = true)
@@ -318,7 +348,7 @@ class TalkDeciderTest {
     @Test
     fun `the walk's rules, in order, and those a channel can't switch off`() {
         assertEquals(
-            listOf("weather", "greeting", "regional", "spot", "point", "preview", "sunset", "facility", "rest", "milestone", "chat"),
+            listOf("weather", "greeting", "regional", "spot", "point", "preview", "sunset", "facility", "cued spot", "rest", "milestone", "chat"),
             TalkDecider.rules.map { it.name },
         )
         // ECOSYSTEM E-6: what the profile lists as events a channel can't stop (channel-package-format.md F-4).

@@ -92,6 +92,11 @@ data class TalkSituation(
     val justSwitched: Boolean,
     /** Spots a little ahead, from [TalkDecider.ANNOUNCE_RADIUS_M] to [TalkDecider.PREVIEW_RADIUS_M] (platform REQ-NEARBY-TALK F-10). */
     val ahead: List<AheadSpot> = emptyList(),
+    /**
+     * Whether a spot a channel's cue names, not talked of on this walk, is in front within [TalkDecider.PREVIEW_RADIUS_M]
+     * (REQ-CHANNEL-CONTROLS F-8): other spots wait for it, so they don't take its time.
+     */
+    val cuedAhead: Boolean = false,
     /** Whether the AI can be asked now: a chat has no fixed line (platform REQ-NEARBY-TALK F-17). */
     val aiReady: Boolean = false,
     /** When a chat was last tried, said or not; the chats' topics so far, oldest first. */
@@ -209,16 +214,16 @@ object TalkDecider {
         // instant and the sunset and facilities follow straight after (platform REQ-REGIONAL-CHANNELS D-10).
         Rule("regional") { s -> s.regionalNotice?.let(TalkDecision::Regional) },
         Rule("spot", setOf(WalkGate.SPOT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
+            // A spot a cue names is waited for, near or a little ahead: another's talk now would take its time (the
+            // "cued spot" rule below; REQ-CHANNEL-CONTROLS F-7・F-8).
+            if (s.cuedAhead || cuedNear(s) != null) return@Rule null
             val nearby = s.spots
                 .filter { !it.alreadyThisWalk && it.distanceM <= ANNOUNCE_RADIUS_M }
-                // Not again the day after, unless the channel or the plan points at it.
-                .filter { !it.visitedRecently || it.cue != null || it.planned }
+                // Not again the day after, unless the plan points at it.
+                .filter { !it.visitedRecently || it.planned }
                 .sortedBy { it.distanceM }
-            // A spot the channel put a cue on comes first, even of a kind it skips or with spot talk
-            // off: the channel placed it on purpose (API-CHANNEL-PACKAGE「きっかけ」). The spacing still holds.
-            nearby.firstOrNull { it.cue != null }?.let { TalkDecision.SpotCue(it.poi, it.distanceM.toInt(), it.cue!!) }
-                // One spot per tick, by distance from the user (spots' distances to each other don't matter).
-                ?: SpotChooser.pick(
+            // One spot per tick, by distance from the user (spots' distances to each other don't matter).
+            SpotChooser.pick(
                     nearby.map { SpotCandidate(it.poi, it.distanceM, it.visitedBefore, planned = it.planned) },
                     s.preferredCategories, s.skippedCategories,
                     newSpots = TalkEventKind.SPOT in s.events, revisits = TalkEventKind.REVISIT in s.events,
@@ -230,11 +235,14 @@ object TalkDecider {
                 }
         },
         // A point the channel put a cue on, as for spots: not while standing still (API-CHANNEL-PACKAGE「きっかけ」).
-        Rule("point", setOf(WalkGate.MOVING, WalkGate.SETTLED)) { s -> s.pointCue?.let(TalkDecision::PointCue) },
+        // A spot a cue names within reach comes first (the "cued spot" rule below).
+        Rule("point", setOf(WalkGate.MOVING, WalkGate.SETTLED)) { s -> s.pointCue?.takeIf { cuedNear(s) == null }?.let(TalkDecision::PointCue) },
         // Nothing to talk of here: a notable spot a little ahead, told of before arriving. The spot gap
         // holds, as for a spot; not on a quiet level (platform REQ-NEARBY-TALK F-10〜F-13).
         Rule("preview", setOf(WalkGate.SPOT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
             if (s.level == TalkLevel.QUIET || TalkEventKind.PREVIEW !in s.events) return@Rule null
+            // A spot a cue names is coming: it is waited for (REQ-CHANNEL-CONTROLS F-8).
+            if (s.cuedAhead) return@Rule null
             // A local event today is gone tomorrow; a spot will still be there (platform REQ-LOCAL-EVENTS F-27).
             s.eventAhead?.let { return@Rule TalkDecision.EventPreview(it) }
             s.ahead
@@ -258,6 +266,12 @@ object TalkDecider {
         Rule("facility", setOf(WalkGate.CHAT_GAP, WalkGate.ON_FOOT), safety = true) { s ->
             FacilityAdvisor.pick(s.facilities, s.elapsedMs, s.weather, s.mentionedFacilities, s.facilityMentionAt, s.now, s.limits)
                 ?.let(TalkDecision::NearFacility)
+        },
+        // A spot the channel put a cue on, even of a kind it skips or with spot talk off: the channel placed it on
+        // purpose (API-CHANNEL-PACKAGE「きっかけ」). Not held back by the gap since the last spot talk, only by the
+        // silence after any talk (REQ-CHANNEL-CONTROLS D-7・D-8), and after the safety notices above (N-3).
+        Rule("cued spot", setOf(WalkGate.CHAT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
+            cuedNear(s)?.let { TalkDecision.SpotCue(it.poi, it.distanceM.toInt(), it.cue!!) }
         },
         // Small talk right after the greeting would crowd it.
         Rule("rest", setOf(WalkGate.CHAT_GAP, WalkGate.SETTLED, WalkGate.ON_FOOT)) { s ->
@@ -290,6 +304,10 @@ object TalkDecider {
     private val engine = TalkEngine(rules, TalkDecision.Nothing)
 
     fun decide(s: TalkSituation): TalkDecision = engine.decide(s)
+
+    /** The nearest spot within reach a cue names, not talked of on this walk (even if visited the day before). */
+    private fun cuedNear(s: TalkSituation): NearbySpot? =
+        s.spots.filter { it.cue != null && !it.alreadyThisWalk && it.distanceM <= ANNOUNCE_RADIUS_M }.minByOrNull { it.distanceM }
 
     /**
      * Whether the gap between spot talks ([spotGapMs]) will have passed when the user comes to a spot [distanceM] ahead
