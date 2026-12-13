@@ -41,7 +41,12 @@ class GuideRepository(
     private val prompts: PromptTemplates,
     usage: AiUsage,
     relay: RelayClient?,
+    /** Where the user is now, for whether they're outside the channel's regions (REQ-CHANNEL-CONTROLS D-1); null when unknown. */
+    private val where: () -> Pair<Double, Double>? = { null },
 ) {
+    /** Whether the user is outside [channel]'s regions now. */
+    fun outsideRegion(channel: Station): Boolean = where()?.let { (lat, lon) -> channel.outsideRegion(lat, lon) } == true
+
     /** Reaching the AI, within the day's limit, is platform kit-llm's. */
     val gateway = AiGateway({ settingsRepo.settings.value.connection }, usage, relay)
 
@@ -128,6 +133,7 @@ class GuideRepository(
         check(settings.isConfigured) { "No AI service is set up" }
         val share = settings.shareLocationWithAi
         val style = channel.manifest.styleFor(settings.narratorStyle)
+        val outside = outsideRegion(channel)
         // Each channel narrates in its own way, so a narration made for one isn't reused by another;
         // nor is one written before a collection's new version gave other grounds. Nor is one made under
         // another season, light or kind of sky (platform REQ-ENVIRONMENT F-11): only those few go in, so
@@ -144,12 +150,14 @@ class GuideRepository(
             (refs.takeIf { it.isNotEmpty() }?.let { r -> "/refs:" + r.joinToString("|") { it.text }.hashCode().toString(16) } ?: "") +
             GuidePrompt.skyKey(sky) +
             // A narration in a narrator's style is kept apart, by it (platform REQ-NARRATOR-STYLE F-8).
-            style.takeIf { it != NarratorStyle.DEFAULT }?.let { "/style:${it.json}" }.orEmpty()
+            style.takeIf { it != NarratorStyle.DEFAULT }?.let { "/style:${it.json}" }.orEmpty() +
+            // Outside the channel's regions the guard says so (REQ-CHANNEL-CONTROLS D-1).
+            (if (outside) "/outside" else "")
         val cached = cache[cacheKey]
         onGuide(poi.id, GuidePrompt.skyKey(sky), cached != null, cached == null && GuidePrompt.otherSky(cache.keys, cacheKey, sky))
         // Kept whole, its more with it: a narration from the cache brings its more too (platform REQ-NEARBY-TALK D-23・F-38).
         val reply = cached ?: making[cacheKey]?.await() ?: run {
-            val system = prompts.render(WalkPrompts.Guide.SYSTEM, channel.guideSystemVars(pack, settings.narratorStyle))
+            val system = prompts.render(WalkPrompts.Guide.SYSTEM, channel.guideSystemVars(pack, settings.narratorStyle, outside))
             val madeAhead = ahead.remove(poi.id)
             // Made ahead, it names no distance: the user will be nearer when it is said.
             val user = prompts.render(

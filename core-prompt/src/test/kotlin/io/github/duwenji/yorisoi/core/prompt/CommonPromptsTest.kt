@@ -44,6 +44,16 @@ class CommonPromptsTest {
         }
     }
 
+    /** REQ-CHANNEL-CONTROLS D-1・F-2: outside the channel's regions the guard says so, and only then. */
+    @Test
+    fun `outside the channel's regions the guard says so`() {
+        for (render in listOf(::guide, ::companion)) {
+            assertFalse(render(walk).contains("このチャンネルが案内する地域の外"))
+            assertTrue(render(walk.copy(outsideRegion = true)).contains("このチャンネルが案内する地域の外"))
+            assertTrue(render(cycle.copy(outsideRegion = true)).contains("このチャンネルが案内する地域の外"))
+        }
+    }
+
     @Test
     fun `the app's values go in`() {
         val g = guide(walk)
@@ -105,7 +115,7 @@ class CommonPromptsTest {
     @Test
     fun `an app's own files still load, the frame's come from the library`() {
         val t = CommonPrompts.templates { name -> if (name == "app/system") "{{> common/guard}}\n" else error(name) }
-        assertTrue(t.render("app/system", mapOf("cycle" to false)).contains("事実でないことを、事実として話さない"))
+        assertTrue(t.render("app/system", mapOf("cycle" to false, "outside_region" to false)).contains("事実でないことを、事実として話さない"))
     }
 
     /** platform REQ-NARRATOR-STYLE F-9・F-10・AC-5: the style after the role, none without one. */

@@ -108,6 +108,7 @@ import io.github.duwenji.yorisoi.kit.mood.SongBlock
 import io.github.duwenji.yorisoi.kit.mood.SongMoment
 import io.github.duwenji.yorisoi.kit.app.Research
 import io.github.duwenji.yorisoi.core.walk.prompts.WalkPrompts
+import io.github.duwenji.yorisoi.kit.walk.station.talkable
 
 /**
  * Walk mode: tracks the walk in the foreground and lets the companion talk — a greeting,
@@ -862,7 +863,7 @@ class WalkService : LifecycleService() {
         )
         nearbyMemo?.let { (k, v) -> if (k == key) return v }
         val media = station.materials?.media
-        val spots = app.spots.spots.value
+        val spots = station.talkable(app.spots.spots.value)
             .map { it to it.distanceFrom(location) }
             .filter { (_, d) -> d <= TalkDecider.ANNOUNCE_RADIUS_M }
             .map { (poi, d) ->
@@ -883,7 +884,7 @@ class WalkService : LifecycleService() {
     /** Whether a well-known spot not yet talked of is near, where those come first (TalkSituation.landmarkNear). */
     private fun landmarkNear(s: WalkSession, location: Location, station: Station, now: Long): Boolean {
         if (!app.profile.landmarksFirst) return false
-        return app.spots.spots.value.any { poi ->
+        return station.talkable(app.spots.spots.value).any { poi ->
             SpotChooser.isLandmark(poi) && poi.category !in station.skippedCategories && poi.distanceFrom(location) <= TalkDecider.LANDMARK_NEAR_M &&
                 poi.id !in s.talkedAbout && s.visits.none { it.matches(poi) } &&
                 app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()?.let { now - it.at < RECENT_VISIT_MS } != true
@@ -926,7 +927,7 @@ class WalkService : LifecycleService() {
      */
     /** The spots around for a preparation (platform AGENT A-12), with the nearest ones' 一言 when the channel uses 参考の文章. */
     private fun aroundForPrep(here: LatLon, location: Location, station: Station): List<io.github.duwenji.yorisoi.kit.geo.NearbyHighlight> {
-        val picked = NearbyHighlights.pick(app.spots.spots.value, here, heading(location), max = 20)
+        val picked = NearbyHighlights.pick(station.talkable(app.spots.spots.value), here, heading(location), max = 20)
         return if (station.manifest.guideRefs) NearbyHighlights.withOneLines(picked, app.references.current) else picked
     }
 
@@ -969,6 +970,7 @@ class WalkService : LifecycleService() {
                 // For a thread of the land's story (platform REQ-RICH-TALK F-22): the spots around and ahead, and the areas.
                 around = aroundForPrep(LatLon(location.latitude, location.longitude), location, station),
                 references = nearReferences(),
+                outsideRegion = station.outsideRegion(location.latitude, location.longitude),
             )
             try {
                 val outcome = r.prepare(trigger, facts)
@@ -1001,6 +1003,7 @@ class WalkService : LifecycleService() {
                 station = station, policy = policy, municipality = municipality, today = today, timeOfDay = r.timeOfDay(at, app.skies.sun(at)),
                 situation = "", talked = s.chatTopics.takeLast(10).map { it.label }, channelTopics = station.slot(Slot.COMPANION_TOPICS),
                 koyomi = emptyList(), weather = null, events = emptyList(), references = nearReferences(),
+                outsideRegion = station.outsideRegion(location.latitude, location.longitude),
             )
             // The spots around with their distance, direction and side, the one ahead among them (kit-geo NearbyHighlights).
             val here = LatLon(location.latitude, location.longitude)
@@ -1122,7 +1125,7 @@ class WalkService : LifecycleService() {
      */
     private fun ahead(s: WalkSession, location: Location, station: Station, now: Long): List<AheadSpot> {
         if (!location.hasBearing() || location.speed < MIN_HEADING_SPEED) return emptyList()
-        return app.spots.spots.value
+        return station.talkable(app.spots.spots.value)
             .filter { it.id !in s.talkedAbout }
             .map { it to it.distanceFrom(location) }
             .filter { (_, d) -> d > TalkDecider.ANNOUNCE_RADIUS_M && d <= TalkDecider.PREVIEW_RADIUS_M }

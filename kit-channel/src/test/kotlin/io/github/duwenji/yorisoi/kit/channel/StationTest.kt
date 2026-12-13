@@ -4,11 +4,13 @@ import io.github.duwenji.yorisoi.core.format.CalendarKind
 import io.github.duwenji.yorisoi.core.format.ChannelAgent
 import io.github.duwenji.yorisoi.core.format.GuideLength
 import io.github.duwenji.yorisoi.core.format.Slot
+import io.github.duwenji.yorisoi.core.format.SpotRef
 import io.github.duwenji.yorisoi.core.format.TalkLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +36,36 @@ class StationTest {
         // A channel without calendar has none.
         assertEquals(emptySet<CalendarKind>(), standard.calendarPrefer)
         assertEquals(emptySet<CalendarKind>(), standard.calendarSkip)
+    }
+
+    /** REQ-CHANNEL-CONTROLS D-4: a spot left out by its OSM element, or by its name (the area and the node of one place). */
+    @Test
+    fun `a channel leaves out the spots it names, by id or by name`() {
+        val pkg = TestChannels.standard().let { it.copy(manifest = it.manifest.copy(skipSpots = listOf(
+            SpotRef("way/1", null), SpotRef("relation/2", "浅草寺"),
+        ))) }
+        val s = Station(pkg, TestChannels.standard(), "p/x@1", id = "p/x")
+        assertTrue(s.leavesOut("way/1", "どこか"))
+        assertTrue(s.leavesOut("relation/2", null))
+        assertTrue(s.leavesOut("node/9", "浅草寺"))
+        assertFalse(s.leavesOut("node/9", "雷門"))
+        assertFalse(standard.leavesOut("way/1", null))
+    }
+
+    /** REQ-CHANNEL-CONTROLS D-1・F-1: outside the list's regions; a channel without regions is never outside. */
+    @Test
+    fun `a listed channel knows when the user is outside its regions`() {
+        fun listed(regions: List<String>) = Station(
+            TestChannels.standard(), TestChannels.standard(), "p/x@1", id = "p/x",
+            source = StationSource("p", "リスト", "提供者", regions = regions),
+        )
+        val asakusa = 35.7148 to 139.7967
+        val osaka = 34.6937 to 135.5023
+        val tokyo = listed(listOf("xn77", "xn76"))
+        assertFalse(tokyo.outsideRegion(asakusa.first, asakusa.second))
+        assertTrue(tokyo.outsideRegion(osaka.first, osaka.second))
+        assertFalse(listed(emptyList()).outsideRegion(osaka.first, osaka.second))
+        assertFalse(standard.outsideRegion(osaka.first, osaka.second))
     }
 
     @Test

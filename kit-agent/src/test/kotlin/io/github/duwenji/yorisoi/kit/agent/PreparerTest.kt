@@ -85,6 +85,17 @@ class PreparerTest {
         assertNull(store.get(PrepKey("standard", 3, null, today, spot = "S1")))
     }
 
+    /** REQ-CHANNEL-CONTROLS F-3a: what was prepared outside the channel's regions is kept apart, and the key is as before inside. */
+    @Test
+    fun `a preparation outside the channel's regions is kept apart`() {
+        val store = ThreadStore(tmp.newFolder(), now = { Instant.parse("2026-11-22T03:00:00Z") })
+        val kept = Kept(emptyList(), null)
+        store.put(key().copy(outside = true), kept)
+        assertNull(store.get(key()))
+        assertEquals(kept, store.get(key().copy(outside = true)))
+        assertEquals("standard|3|182010|$today|", key().text)
+    }
+
     @Test
     fun `the input puts the channel's topics and the prefetched results in delimiters`() {
         val text = PrepInputText.build(today, "朝", "福井県福井市", "散歩を始めたところ", listOf("初雪"), "標準", "季節の話題を", setOf("calendar"), emptyList(), listOf("酒蔵"), "P1 福井市", "## 暦\nR1 小雪")

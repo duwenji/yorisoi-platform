@@ -32,10 +32,12 @@ data class ResearchPolicy(
 
     /**
      * The pages the preparer may read for [scenes] in the municipality [code]: the ledgers' rows for the place, but the
-     * kinds the channel skips (none when it leaves the ledger out, A-8), then the channel's own sources for these scenes.
+     * kinds the channel skips (none when it leaves the ledger out, A-8), then the channel's own sources for these scenes
+     * unless [channel] is false (outside the channel's regions, REQ-CHANNEL-CONTROLS D-15).
      */
-    fun sources(station: Station, ledgers: List<Ledger>, code: String?, scenes: Set<String> = this.scenes): List<Source> {
+    fun sources(station: Station, ledgers: List<Ledger>, code: String?, scenes: Set<String> = this.scenes, channel: Boolean = true): List<Source> {
         val fromLedger = if (ledger) ledgers.flatMap { it.forPlace(code, scenes) }.filter { it.kind.id !in skipKinds } else emptyList()
+        if (!channel) return fromLedger
         return fromLedger + station.manifest.agent.sources.filter { s -> s.scenes.any { it.json in scenes } }.mapIndexed { i, s ->
             Source("channel-$i", s.name, SourceKind.CHANNEL, null, s.urls.map { SourceRead(it, feed = false) }, s.scenes.map { it.json }.filter { it in scenes }.toSet())
         }
