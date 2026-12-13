@@ -39,7 +39,7 @@ API-AI-RELAY で、アプリ利用者がキーを用意しなくても、1 台�
 | 対応元ID | 内容 | 対応状況 |
 |---|---|---|
 | API-AI-RELAY R-2・R-14 | 1 台の端末につき 1 日の上限まで、サーバーで数える。上限は運営が変える | [回数の数え方](#回数の数え方) |
-| API-AI-RELAY R-5 | Bedrock のモデル（運営が DeepSeek V3.2 と Claude Haiku 4.5 から選ぶ） | [AI の呼び方](#ai-の呼び方中継の内部) |
+| API-AI-RELAY R-5 | Bedrock のモデル（運営が設定の一覧から用途ごとに選ぶ） | [AI の呼び方](#ai-の呼び方中継の内部) |
 | API-AI-RELAY R-7 | Play Integrity とインストール ID、24 時間のトークン | [セッション](#post-v1session) |
 | API-AI-RELAY R-9 | 入力と出力の長さの上限 | [長さの上限](#長さの上限) |
 | API-AI-RELAY R-10 | 予算を超えたら止める | エラー `relay_paused` |
@@ -62,7 +62,7 @@ API-AI-RELAY で、アプリ利用者がキーを用意しなくても、1 台�
 
 | No. | 論点 | 決定 |
 |---|---|---|
-| R-5 | 呼び先とモデル | **Amazon Bedrock** のモデルを、ap-northeast-1 から、日本の中で処理する形（東京リージョンで動くモデルか jp 推論プロファイル）で、Converse API で呼ぶ。中継の設定に、呼んでよいモデルの一覧（**DeepSeek V3.2**（`deepseek.v3.2`、東京）、**Claude Haiku 4.5**（`jp.anthropic.claude-haiku-4-5-20251001-v1:0`）、**Qwen3 235B A22B 2507**（`qwen.qwen3-235b-a22b-2507-v1:0`、東京）、**Kimi K2.5**（`moonshotai.kimi-k2.5`、東京））とその単価を持ち、**用途ごとに**どれを使うかを運営が Parameter Store で選ぶ（R-14 と同じく、配備し直さずに 5 分で効く。一覧にない値では既定のモデルで動かして運営に知らせる）。既定は、話し手（`guide`・`chat`）が DeepSeek V3.2（Haiku 4.5 の約半分の費用）、確かめる AI（`review`。[TALK-QUALITY](../overview/talk-quality.md) C-9）が Claude Haiku 4.5（作る AI と別のモデルにして、同じ思い込みを見逃しにくくする）、準備役（`agent`）が Qwen3 235B A22B 2507、手がかり作り（`hints`）が Kimi K2.5（[AGENT](../overview/agent.md) A-16）。Haiku 4.5 は事実の扱いがやや良く、切り替え先として残す。日本の外で処理するモデルは一覧に入れない。AI サービスのキーを持たず、Lambda の IAM ロールで呼び、ロールは一覧のモデルしか呼べない。請求は運営の AWS にまとまる。モデルは中継のサーバーで決め、アプリからは選ばせない |
+| R-5 | 呼び先とモデル | **Amazon Bedrock** のモデルを、ap-northeast-1 から、日本の中で処理する形（東京リージョンで動くモデルか jp 推論プロファイル）で、Converse API で呼ぶ。中継の設定に、呼んでよいモデルの一覧（**DeepSeek V3.2**（`deepseek.v3.2`、東京）、**Claude Haiku 4.5**（`jp.anthropic.claude-haiku-4-5-20251001-v1:0`）、**Qwen3 235B A22B 2507**（`qwen.qwen3-235b-a22b-2507-v1:0`、東京）、**Kimi K2.5**（`moonshotai.kimi-k2.5`、東京））とその単価を持ち、**用途ごとに**どれを使うかを運営が Parameter Store で選ぶ（R-14 と同じく、配備し直さずに 5 分で効く。一覧にない値では既定のモデルで動かして運営に知らせる）。既定は、話し手（`guide`・`chat`）が Qwen3 235B A22B 2507（数秒で答え、費用は DeepSeek V3.2 の約 4 割。DeepSeek V3.2 は Bedrock での答えが数秒〜1 分とばらつき、中継の時間切れを超えることがある）、確かめる AI（`review`。[TALK-QUALITY](../overview/talk-quality.md) C-9）が Claude Haiku 4.5（作る AI と別のモデルにして、同じ思い込みを見逃しにくくする）、準備役（`agent`）が Qwen3 235B A22B 2507、手がかり作り（`hints`）が Kimi K2.5（[AGENT](../overview/agent.md) A-16）。Haiku 4.5 は事実の扱いがやや良く、切り替え先として残す。日本の外で処理するモデルは一覧に入れない。AI サービスのキーを持たず、Lambda の IAM ロールで呼び、ロールは一覧のモデルしか呼べない。請求は運営の AWS にまとまる。モデルは中継のサーバーで決め、アプリからは選ばせない |
 | R-6 | 置き場所 | 運営の AWS アカウント（管理システムと同じ。開発用と本番用、ap-northeast-1。console ARCH-001 A-2）に、管理システムとは別のスタックとして置く。管理システムが止まっても運営の AI は動き、運営の AI が止まっても管理システムは動くようにする。構成は API Gateway の REST API（AWS WAF を付けられる。HTTP API には付けられない）・Lambda・DynamoDB（回数）・Parameter Store（上限と予算）。コードと配備は yorisoi-console の `infra/` に置き、CDK と GitHub Actions の配備の仕組みを共用する |
 | R-7 | 端末の確認 | **Play Integrity API** で、Play から入れた本物のアプリかを確かめる。アプリはインストールごとにランダムな ID を作り、Integrity の判定と一緒に送る。中継は判定を確かめてから、その ID に有効期限 24 時間のトークンを出す。以後の呼び出しはトークンで受け、回数は ID ごとに数える。開発用のスタックでは、開発者モードのアプリから判定なしで使えるようにする |
 | R-8 | 出力の確認 | 今のままアプリで行う（AI-ROLES H-6 ③）。2 つの経路で同じ確認を通すため、サーバーには移さない |
@@ -77,7 +77,7 @@ API-AI-RELAY で、アプリ利用者がキーを用意しなくても、1 台�
 
 ### たっぷりプラン
 
-[提供価値と事業の検討](../overview/value-proposition.md#p-1-の料金の案)の P-1 の料金の案（月 980 円・1 日 200 回、無料 30 回、どちらも DeepSeek V3.2）を、運営の AI で受ける決まり。値段は Play Console で、上限は R-14 で後から変える。料金を取り始めるのは、H-1（続けて使われるか）を確かめてから。
+[提供価値と事業の検討](../overview/value-proposition.md#p-1-の料金の案)の P-1 の料金の案（月 980 円・1 日 200 回、無料 30 回、どちらも話し手の既定のモデル）を、運営の AI で受ける決まり。値段は Play Console で、上限は R-14 で後から変える。料金を取り始めるのは、H-1（続けて使われるか）を確かめてから。
 
 | No. | 論点 | 決定 |
 |---|---|---|
@@ -107,7 +107,7 @@ flowchart LR
   subgraph AWS["運営の AWS（ap-northeast-1）"]
     WAF["WAF"] --> GW["API Gateway"] --> L["Lambda（中継）<br/>トークン・回数・長さの確認"]
     L --> DB[("DynamoDB<br/>ID ごとの回数")]
-    L -- "IAM ロール" --> BR["Bedrock<br/>DeepSeek V3.2 / Claude Haiku 4.5"]
+    L -- "IAM ロール" --> BR["Bedrock<br/>設定の一覧のモデル"]
     PS["Parameter Store<br/>上限・予算"] -.-> L
   end
   PI["Play Integrity"]
@@ -173,7 +173,7 @@ sequenceDiagram
 
 ### AI の呼び方（中継の内部）
 
-- 運営が選んだ Bedrock のモデルを、ap-northeast-1 から Converse API で呼ぶ。DeepSeek V3.2（`deepseek.v3.2`、東京で処理）か Claude Haiku 4.5（`jp.anthropic.claude-haiku-4-5-20251001-v1:0`、東京・大阪で処理）。モデルを変えても、この契約（入出力・エラー・数え方）は変わらない
+- 運営が選んだ Bedrock のモデルを、ap-northeast-1 から Converse API で呼ぶ。モデルは R-5 の一覧のもの（東京で処理するか、jp 推論プロファイルで東京・大阪で処理する）。モデルを変えても、この契約（入出力・エラー・数え方）は変わらない
 - `max_tokens` は 1,024（`agent` は 2,048）。考える過程（thinking）は使わない
 - `agent` は Converse の `toolConfig` に、中継が持つ道具の定義のうち頼まれた名前のものを付けて呼ぶ。`mustUse` が真なら道具を使うよう指定する（Claude で道具が 1 つのときはその名前、ほかは `any`）。モデルの返事の文は返さない
 - 出力のテキストのブロックをつないで、前後の空白を取って返す
@@ -400,7 +400,7 @@ nonce は 5 分有効で、一度だけ使える。
 - Play Integrity は、改造された端末やエミュレータでは通らないことがある。通らないアプリ利用者は自分のキーを使うしかない
 - Integrity をすり抜けられた場合、全体の予算まで使われうる（R-10 で止まる）
 - 運営の AI が止まると、自分のキーを入れていないアプリ利用者全員が定型文だけになる
-- 既定の DeepSeek V3.2 は、根拠がないときにも年代や見ていないものを言い切ることがある（AI-ROLES H-6 ① を守り切れない）。出力の機械の確認（H-6 ③）では見つけられないので、通報（AI-ROLES H-11）とモデルの切り替えで対応する
+- 既定の Qwen3 235B A22B 2507 は、根拠がないときにも年代や由来を言い切ることがある（DeepSeek V3.2 よりやや多い）（AI-ROLES H-6 ① を守り切れない）。出力の機械の確認（H-6 ③）では見つけられないので、通報（AI-ROLES H-11）とモデルの切り替えで対応する
 
 ## 関連ドキュメント・参照リンク
 
