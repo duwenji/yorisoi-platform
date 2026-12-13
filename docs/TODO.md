@@ -19,7 +19,7 @@
 - [ ] SanpoGuide のアプリ側のコードのうち TabiGuide に要るものを platform に移す（yorisoi-tabiguide docs/design/architecture.md）。段 1（3 つのアプリで共通）は済み。段 2a（`core-walk-prompts`・`kit-walk` の散策の部品・常駐サービス・アプリの組み立て `WalkApplication`・`WalkProfile`）と段 2b（画面・`WalkActivity`）は済み。段 3 の 1 つ目（`WalkProfile` の `facilities`・`frequentWays`・`landmarksFirst`、kit-geo の観光案内所・コインロッカー）は済み。次は TabiGuide の骨組み
 - [ ] console: スポットのタイルに観光案内所（`TOURIST_INFO`）とコインロッカー（`LUGGAGE_LOCKER`）を入れる（API-SPOT-TILES。`build.sh` の `tags-filter` と `make_tiles.py` の `FACILITIES`）
 - [ ] console: SanpoGuide のプロンプト・パックを `core-walk-prompts` を使う版に上げるとき、validator の `Prompts.Agent.SYSTEM` を `WalkPrompts.Agent.SYSTEM` に直す
-- [ ] console: validator にプロンプト・パックと `travel` の見本、中継の `packages`、`appStageVersions`
+- [x] console: validator にプロンプト・パックと `travel` の見本、中継の `packages`、`appStageVersions`
 - [ ] yorisoi-channels: 浅草界隈ガイドの `activities` に `travel` を足した版を申請する
 - [ ] Google Play: アプリの作成、内部テスト→クローズドテスト、商品 `plus`、プライバシーポリシー（`site/`）
 - [ ] 最初の版のあと、行く前の計画（回る場所を並べる）と地域のデータを先に落とす機能を要件にする。SanpoGuide でも役に立つなら両方に入れる
@@ -73,7 +73,6 @@
   - きっかけの優先順位を決められない。広いスポットは境界から当たり、中の門・塔が案内の間隔で飛ばされる。CycleGuide は前方のいちばん近いスポットを選び、きっかけは同じ距離のときの順番にしか効かない（浅草 A-16・A-19）
   - 地点の題材（`about` が `point`）が、半径の中のすべてのスポットの根拠になる（浅草 A-18）。避けるには `about` を外すしかなく、`<別名>` だけの参照が使えなくなる。案: 地点の題材は地点のきっかけにだけ使う
   - 地点のきっかけで AI の解説（`builtin:ai-guide`）を使えず、きっかけの半径・素材を過ごし方（`walk`・`cycle`・`travel`）ごとに変えられない（浅草 A-7・A-17）
-  - 審査の見本に `travel` の場面がない。[審査基準](policies/channel-review.md) 2.7 は `walk`・`cycle` の表だけで、API-CHANNEL-PACKAGE の「過ごし方」は TabiGuide を「作成中」と書いている。TabiGuide を主に考えたチャンネル（東京 T-4）がある。validator の `travel` の見本（上の TabiGuide の欄）とあわせて、審査基準と API-CHANNEL-PACKAGE を直す
   - yorisoi-channels: OSM の ID・タグ・名前を確かめる道具がない。`tools/checker` は形式だけで、「申請の前にもう一度確かめる」が手作業になり、OSM 側の変化（浅草 A-10）に気づけない。案: きっかけと素材の `about` の OSM の ID を引き、今もあるか・どの種類のスポットになるか・`spots.skip` で外れないか・名前が変わっていないかを出す
 
 決めること:
