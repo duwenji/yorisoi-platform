@@ -128,6 +128,22 @@ class ChannelMaterialsSyncTest {
     private fun stored(bytes: ByteArray) = ChannelStore(folder.root).hasResource(sha256(bytes))
 
     @Test
+    fun `cues for another way of going are left out (REQ-CHANNEL-CONTROLS D-12)`() {
+        val channel = channelZip {
+            getJSONArray("cues").put(JSONObject().put("id", "kirido").put("activities", JSONArray(listOf("cycle")))
+                .put("trigger", JSONObject().put("type", "point").put("lat", 35.3251).put("lon", 139.5562).put("radiusM", 40).put("name", "切通し"))
+                .put("present", JSONArray().put(JSONObject().put("as", "speak").put("source", JSONArray(listOf("builtin:ai-guide", "builtin:fallback-text"))))))
+            getJSONArray("cues").put(JSONObject().put("id", "sando").put("activities", JSONArray(listOf("walk")))
+                .put("trigger", JSONObject().put("type", "point").put("lat", 35.3240).put("lon", 139.5560).put("radiusM", 40))
+                .put("present", JSONArray().put(JSONObject().put("as", "speak").put("resource", "intro"))))
+        }
+        publish(1, channel, collectionZip(1))
+        install()
+        // This app walks: the cycling cue is gone, the walking one and the one for every way stay.
+        assertEquals(listOf("hachimangu", "sando"), materials().media.cues.map { it.id })
+    }
+
+    @Test
     fun `choosing a channel fetches its collections and the outside images its cues may show`() {
         publish(1, channelZip(), collectionZip(1))
         install()

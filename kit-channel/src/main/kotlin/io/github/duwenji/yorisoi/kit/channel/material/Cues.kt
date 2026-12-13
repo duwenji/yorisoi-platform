@@ -74,7 +74,7 @@ class CueFinder(private val memory: CueMemory, private val zone: () -> ZoneId = 
         media.cues.firstNotNullOfOrNull { cue ->
             val t = cue.trigger as? Trigger.Point ?: return@firstNotNullOfOrNull null
             if (SubjectMatch.distance(t.lat, t.lon, lat, lon) > t.radiusM) return@firstNotNullOfOrNull null
-            fire(stationId, cue, Subject.Point(t.lat, t.lon, t.radiusM), shownThisWalk, now)
+            fire(stationId, cue, Subject.Point(t.lat, t.lon, t.radiusM, t.name), shownThisWalk, now)
         }
 
     /**

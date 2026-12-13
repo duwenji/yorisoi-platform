@@ -128,4 +128,19 @@ class GroundingTest {
         assertEquals(listOf("collection", "kamakura", "kamakura-guide", "intro"), listOf(r.source, r.alias, r.collection?.id, r.id))
         assertEquals(null, SpotMaterials.of(station, elsewhere))
     }
+
+    @Test
+    fun `material about a point grounds the point, not the spots within it (REQ-CHANNEL-CONTROLS D-9)`() {
+        // A point of 100m around the shrine: the shrine lies within it.
+        val point = JSONObject().put("type", "point").put("lat", 35.3261).put("lon", 139.5565).put("radiusM", 100)
+        val resources = JSONArray()
+            .put(text("intro"))
+            .put(JSONObject().put("id", "gate").put("type", "text").put("file", "resources/text/gate.md").put("about", point))
+        val station = station(resources, mapOf("intro" to "本宮は石段の上にあります。", "gate" to "この辺りは若宮大路の終わりです。"))
+        assertEquals(listOf("本宮は石段の上にあります。"), Grounding.collect(spot, station).map { it.text })
+        // The point itself has both: its own material, and the shrine's within its radius.
+        val asked = Subject.Point(35.3261, 139.5565, 100, "段葛の終わり")
+        assertEquals(setOf("本宮は石段の上にあります。", "この辺りは若宮大路の終わりです。"), Grounding.collect(asked, station).map { it.text }.toSet())
+        assertEquals(listOf("intro"), SpotMaterials.of(station, spot)!!.resources.map { it.id })
+    }
 }

@@ -96,14 +96,15 @@ private fun stageOf(type: MaterialType) = when (type) {
  * Whether material is about a cue's subject (API-MATERIALS `about`, matched as API-CHANNEL-PACKAGE matches cues).
  * A spot is the same by its OSM id, or by its name: the spot is already within reach of the user,
  * so a spot of that name there is the one meant (the area and the node of one place have
- * different ids). A point holds what lies within its radius.
+ * different ids). A point holds what lies within its radius; material about a point is about the point
+ * only, not the spots within it (REQ-CHANNEL-CONTROLS D-9).
  */
 object SubjectMatch {
     fun matches(about: About, subject: Subject): Boolean = when (subject) {
         is Subject.Spot -> when (about) {
             is About.Spot -> about.osm == subject.id || (about.name != null && about.name == subject.name &&
                 distance(about.lat, about.lon, subject.lat, subject.lon) <= SAME_NAME_WITHIN_M)
-            is About.Point -> distance(about.lat, about.lon, subject.lat, subject.lon) <= about.radiusM
+            is About.Point -> false
         }
         is Subject.Point -> when (about) {
             is About.Spot -> distance(about.lat, about.lon, subject.lat, subject.lon) <= subject.radiusM
