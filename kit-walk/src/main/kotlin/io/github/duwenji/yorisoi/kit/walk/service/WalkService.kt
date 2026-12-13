@@ -153,7 +153,7 @@ class WalkService : LifecycleService() {
     /** The spots within reach, the point cue and the spots ahead, kept until the location or the walk changes (N-5). */
     private var nearbyMemo: Pair<List<Any?>, Nearby>? = null
 
-    private class Nearby(val spots: List<NearbySpot>, val pointCue: CueFire?, val ahead: List<AheadSpot>, val landmarkNear: Boolean)
+    private class Nearby(val spots: List<NearbySpot>, val pointCue: CueFire?, val ahead: List<AheadSpot>, val landmarkNear: Boolean, val cuedAhead: Boolean)
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -811,6 +811,7 @@ class WalkService : LifecycleService() {
             landmarksFirst = app.profile.landmarksFirst,
             landmarkNear = nearby.landmarkNear,
             spots = nearby.spots,
+            cuedAhead = nearby.cuedAhead,
             facilities = app.spots.facilities.value.map { it to it.distanceFrom(location) },
             pointCue = nearby.pointCue,
             elapsedMs = s.elapsedMs(now),
@@ -878,7 +879,25 @@ class WalkService : LifecycleService() {
                 )
             }
         val pointCue = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
-        return Nearby(spots, pointCue, ahead(s, location, station, now), landmarkNear(s, location, station, now)).also { nearbyMemo = key to it }
+        return Nearby(spots, pointCue, ahead(s, location, station, now), landmarkNear(s, location, station, now), cuedAhead(s, location, station, now))
+            .also { nearbyMemo = key to it }
+    }
+
+    /**
+     * Whether a spot a cue names, not talked of on this walk, is in front past the spots within reach and up to
+     * [TalkDecider.PREVIEW_RADIUS_M] (TalkSituation.cuedAhead; REQ-CHANNEL-CONTROLS F-8). Passed or turned away from, it isn't.
+     */
+    private fun cuedAhead(s: WalkSession, location: Location, station: Station, now: Long): Boolean {
+        val media = station.materials?.media ?: return false
+        if (!location.hasBearing() || location.speed < MIN_HEADING_SPEED) return false
+        return station.talkable(app.spots.spots.value).any { poi ->
+            if (poi.id in s.talkedAbout || s.visits.any { it.matches(poi) }) return@any false
+            val d = poi.distanceFrom(location)
+            if (d <= TalkDecider.ANNOUNCE_RADIUS_M || d > TalkDecider.PREVIEW_RADIUS_M) return@any false
+            val target = Location("").apply { latitude = poi.lat; longitude = poi.lon }
+            relativeDirection(location.bearing, location.bearingTo(target)) == "前方" &&
+                app.cueFinder.spot(station.id, media, PoiSubject(poi, null), s.shownCues, now)?.cue?.trigger is io.github.duwenji.yorisoi.core.format.Trigger.Spot
+        }
     }
 
     /** Whether a well-known spot not yet talked of is near, where those come first (TalkSituation.landmarkNear). */
