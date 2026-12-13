@@ -152,6 +152,17 @@ class SpotRepositoryTest {
     }
 
     @Test
+    fun `moving updates where the user is without searching`() = runBlocking {
+        spots.search(35.0, 139.0)
+        asked = 0
+        val here = Location("test")
+        spots.moveTo(here)
+        assertTrue(spots.location.value === here)
+        assertEquals(0, asked)
+        assertEquals(listOf("鶴岡八幡宮"), names())
+    }
+
+    @Test
     fun `a search tells whether it replaced the spots shown`() = runBlocking {
         assertTrue(spots.search(35.0, 139.0))
         // Near the answer shown: nothing searched, nothing replaced.
