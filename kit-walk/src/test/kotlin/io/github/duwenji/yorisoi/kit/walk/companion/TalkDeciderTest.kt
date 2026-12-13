@@ -60,7 +60,8 @@ class TalkDeciderTest {
         cue: CueFire? = null,
         planned: Boolean = false,
         visitedRecently: Boolean = false,
-    ) = NearbySpot(poi(name, category), distanceM, already, visitedBefore, cue, planned, visitedRecently)
+        cueReachedAt: Long? = null,
+    ) = NearbySpot(poi(name, category), distanceM, already, visitedBefore, cue, planned, visitedRecently, cueReachedAt)
     private fun cue(key: String) = CueFire(Cue(key, Trigger.Point(35.0, 139.0, 50), null, Repeat.ONCE_PER_WALK, emptyList()), Subject.None, key)
 
     /** Clear now, a thunderstorm within the next quarter hour. */
@@ -219,6 +220,28 @@ class TalkDeciderTest {
         assertEquals(TalkDecision.Nothing, decide(waiting.copy(pointCue = cue("point"))))
         // The safety notices come first (N-3).
         assertEquals(TalkDecision.Sunset::class, decide(justTalked.copy(weather = sunsetIn(20)))::class)
+    }
+
+    /**
+     * REQ-CHANNEL-CONTROLS F-9a (AC-4): 雷門 came within reach while 浅草寺's talk was on air; by the time the silence after
+     * it has passed, the user is past it. It is still said, for a while and not too far behind.
+     */
+    @Test
+    fun `a spot with the channel's cue reached during a talk is still said after it`() {
+        val fire = cue("kaminarimon")
+        val passed = calm.copy(lastSpotTalkAt = now - minute, spots = listOf(spot("雷門", 120f, "史跡", cue = fire, cueReachedAt = now - 2 * minute)))
+        assertEquals(TalkDecision.SpotCue(poi("雷門", "史跡"), 120, fire), decide(passed))
+        // Still the silence after the talk.
+        assertEquals(TalkDecision.Nothing, decide(passed.copy(silentMs = null)))
+        // And it holds back a spot no cue names meanwhile.
+        val waiting = passed.copy(silentMs = 5_000, spots = passed.spots + spot("仲見世", 10f, "史跡"))
+        assertEquals(TalkDecision.Nothing, decide(waiting))
+        // Not too long after, nor too far behind, nor never reached.
+        val late = passed.copy(spots = listOf(spot("雷門", 120f, "史跡", cue = fire, cueReachedAt = now - TalkDecider.CUE_KEEP_MS - 1)))
+        assertEquals(TalkDecision.Nothing, decide(late))
+        val far = passed.copy(spots = listOf(spot("雷門", TalkDecider.CUE_KEEP_RADIUS_M + 1, "史跡", cue = fire, cueReachedAt = now - minute)))
+        assertEquals(TalkDecision.Nothing, decide(far))
+        assertEquals(TalkDecision.Nothing, decide(passed.copy(spots = listOf(spot("雷門", 120f, "史跡", cue = fire)))))
     }
 
     /** REQ-CHANNEL-CONTROLS F-8: a spot a cue names a little ahead holds back the others and the previews, until passed. */
