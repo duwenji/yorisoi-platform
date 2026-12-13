@@ -52,6 +52,12 @@ class WalkSession(
     /** Spots already talked about during this walk; each is mentioned once per walk. */
     val talkedAbout = mutableSetOf<String>()
 
+    /**
+     * Spots a cue names, by id, and when each first came within reach on this walk: kept a while for the cue to be said
+     * (REQ-CHANNEL-CONTROLS F-9a).
+     */
+    val cueReached = mutableMapOf<String, Long>()
+
     /** Spots told of ahead on this walk (platform REQ-NEARBY-TALK F-11): once each, and so said when arriving. */
     val previewed = mutableSetOf<String>()
 

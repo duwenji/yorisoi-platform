@@ -25,6 +25,8 @@ import io.github.duwenji.yorisoi.kit.companion.ChatTopic
  * @param visitedBefore visited on an earlier walk: a "welcome back" rather than a guide
  * @param visitedRecently visited on an earlier walk less than a day ago: not talked about again (platform REQ-FREQUENT-WAYS F-10)
  * @param cue the channel's cue for this spot that would fire now, if any
+ * @param cueReachedAt when the spot first came within [TalkDecider.ANNOUNCE_RADIUS_M] with its cue on this walk: it is
+ *   kept a while after the user moves on, so a talk on air then doesn't lose it (REQ-CHANNEL-CONTROLS F-9a)
  */
 data class NearbySpot(
     val poi: Poi,
@@ -34,6 +36,7 @@ data class NearbySpot(
     val cue: CueFire? = null,
     val planned: Boolean = false,
     val visitedRecently: Boolean = false,
+    val cueReachedAt: Long? = null,
 )
 
 /**
@@ -198,6 +201,12 @@ object TalkDecider {
     const val PREVIEW_RADIUS_M = 300f
     /** Only spots this notable ([Poi.notability]: with a wikipedia or wikidata link) are told of ahead. */
     const val PREVIEW_NOTABILITY = 2
+    /**
+     * A spot a cue names, once within reach, is still said this long after and this far off, if a talk on air or the
+     * silence after it held it back meanwhile (REQ-CHANNEL-CONTROLS F-9a).
+     */
+    const val CUE_KEEP_MS = 3 * 60_000L
+    const val CUE_KEEP_RADIUS_M = 200f
 
     /** The walk's rules, in the order they are asked. [TalkRule.safety]: a channel can't switch it off. */
     val rules: List<Rule> = listOf(
@@ -305,9 +314,15 @@ object TalkDecider {
 
     fun decide(s: TalkSituation): TalkDecision = engine.decide(s)
 
-    /** The nearest spot within reach a cue names, not talked of on this walk (even if visited the day before). */
+    /**
+     * The nearest spot a cue names, not talked of on this walk (even if visited the day before): within reach, or reached
+     * a little earlier and not yet far behind (F-9a).
+     */
     private fun cuedNear(s: TalkSituation): NearbySpot? =
-        s.spots.filter { it.cue != null && !it.alreadyThisWalk && it.distanceM <= ANNOUNCE_RADIUS_M }.minByOrNull { it.distanceM }
+        s.spots.filter { it.cue != null && !it.alreadyThisWalk && (it.distanceM <= ANNOUNCE_RADIUS_M || kept(s, it)) }.minByOrNull { it.distanceM }
+
+    private fun kept(s: TalkSituation, spot: NearbySpot): Boolean =
+        spot.cueReachedAt != null && s.now - spot.cueReachedAt <= CUE_KEEP_MS && spot.distanceM <= CUE_KEEP_RADIUS_M
 
     /**
      * Whether the gap between spot talks ([spotGapMs]) will have passed when the user comes to a spot [distanceM] ahead

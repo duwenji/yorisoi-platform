@@ -7,6 +7,7 @@ import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.weather.Weather
 import io.github.duwenji.yorisoi.kit.geo.weather.ForecastSummary
 import io.github.duwenji.yorisoi.kit.calendar.SunTimes
+import io.github.duwenji.yorisoi.kit.walk.companion.TalkDecider
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkDecision
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkSituation
 import io.github.duwenji.yorisoi.kit.walk.companion.WalkGate
@@ -69,8 +70,8 @@ object DiagnosticFields {
         "sinceSpokeMs" to s.now - s.lastSpokeAt,
         "silentMs" to s.silentMs,
         "sinceSpotTalkMs" to if (s.lastSpotTalkAt == 0L) null else s.now - s.lastSpotTalkAt,
-        "spotsInReach" to s.spots.size,
-        "newSpotsInReach" to s.spots.count { !it.alreadyThisWalk },
+        "spotsInReach" to s.spots.count { it.distanceM <= TalkDecider.ANNOUNCE_RADIUS_M },
+        "newSpotsInReach" to s.spots.count { !it.alreadyThisWalk && it.distanceM <= TalkDecider.ANNOUNCE_RADIUS_M },
         "localEventKnown" to s.localEventKnown,
         "level" to s.level.name,
         "openGates" to WalkGate.entries.filter(s::isOpen).joinToString(",") { it.name },

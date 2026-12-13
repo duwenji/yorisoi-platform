@@ -866,16 +866,20 @@ class WalkService : LifecycleService() {
         val media = station.materials?.media
         val spots = station.talkable(app.spots.spots.value)
             .map { it to it.distanceFrom(location) }
-            .filter { (_, d) -> d <= TalkDecider.ANNOUNCE_RADIUS_M }
+            // Within reach, or a spot a cue names reached a little earlier (REQ-CHANNEL-CONTROLS F-9a).
+            .filter { (poi, d) -> d <= TalkDecider.ANNOUNCE_RADIUS_M || (poi.id in s.cueReached && d <= TalkDecider.CUE_KEEP_RADIUS_M) }
             .map { (poi, d) ->
                 val already = poi.id in s.talkedAbout || s.visits.any { it.matches(poi) }
                 val last = if (already) null else app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()
+                val cue = if (already) null else media?.let { app.cueFinder.spot(station.id, it, PoiSubject(poi, d.toInt()), s.shownCues, now) }
+                if (cue != null && d <= TalkDecider.ANNOUNCE_RADIUS_M) s.cueReached.getOrPut(poi.id) { now }
                 NearbySpot(
                     poi, d, already,
                     visitedBefore = last != null,
                     visitedRecently = last != null && now - last.at < RECENT_VISIT_MS,
-                    cue = if (already) null else media?.let { app.cueFinder.spot(station.id, it, PoiSubject(poi, d.toInt()), s.shownCues, now) },
+                    cue = cue,
                     planned = s.plan.stops.any { it.poiId == poi.id },
+                    cueReachedAt = s.cueReached[poi.id],
                 )
             }
         val pointCue = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
