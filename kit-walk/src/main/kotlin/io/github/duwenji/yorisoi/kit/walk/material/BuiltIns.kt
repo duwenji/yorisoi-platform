@@ -15,6 +15,8 @@ import io.github.duwenji.yorisoi.kit.channel.material.Credit
 import io.github.duwenji.yorisoi.kit.channel.material.Material
 import io.github.duwenji.yorisoi.kit.channel.material.MaterialResult
 import io.github.duwenji.yorisoi.kit.channel.material.Producer
+import io.github.duwenji.yorisoi.kit.channel.material.Subject
+import io.github.duwenji.yorisoi.core.format.SpotKind
 import android.util.Log
 import io.github.duwenji.yorisoi.kit.walk.companion.WalkCompanion
 import io.github.duwenji.yorisoi.kit.geo.SpotPhotos
@@ -72,7 +74,7 @@ class AiGuideProducer(
     override val descriptor = BuiltInProducers.AI_GUIDE
 
     override suspend fun produce(request: MaterialRequest): MaterialResult {
-        val spot = request.subject as? PoiSubject ?: return MaterialResult.None
+        val spot = request.subject.let { it as? PoiSubject ?: (it as? Subject.Point)?.let(::pointSpot) } ?: return MaterialResult.None
         val s = settings.settings.value
         if (!s.isConfigured) return MaterialResult.Unavailable(Reason.NO_KEY)
         return failing(TAG) {
@@ -98,6 +100,15 @@ class AiGuideProducer(
 
     private companion object {
         const val TAG = "AiGuideProducer"
+
+        /**
+         * A point the cue names, told of as a spot of that name (REQ-CHANNEL-CONTROLS D-10・D-11): no OSM element and
+         * no tags, so nothing but its name, the material about it ([MaterialRequest.grounding]) and the spots around.
+         * A point without a name has nothing for the AI to tell of.
+         */
+        fun pointSpot(point: Subject.Point): PoiSubject? = point.name?.let { name ->
+            PoiSubject(Poi("point/${point.lat},${point.lon}", name, point.lat, point.lon, SpotKind.OTHER, emptyMap()), distanceM = null)
+        }
     }
 }
 

@@ -493,10 +493,14 @@ class ChannelSync(
             c.id to opened
         }.toMap()
 
-    /** What a channel can show now; collections are resolved against [list], and none are usable without one. */
+    /**
+     * What a channel can show now; collections are resolved against [list], and none are usable without one.
+     * Cues for other ways of going than this app's are left out (REQ-CHANNEL-CONTROLS D-12).
+     */
     private fun materials(providerId: String, list: ChannelList?, opened: Opened, publisher: String): ChannelMaterials? {
-        val media = opened.pkg.media
-        if (media.isEmpty) return null
+        val written = opened.pkg.media
+        if (written.isEmpty) return null
+        val media = written.copy(cues = written.cues.filter { it.firesFor(profile.activity) })
         val kept = list?.let { keptCollections(providerId, it) }.orEmpty()
         val statuses = list?.let { CollectionReferences.resolve(media, publisher, it, kept.mapValues { e -> e.value.first }, profile.id).statuses }.orEmpty()
         val files = media.collections.mapNotNull { use ->

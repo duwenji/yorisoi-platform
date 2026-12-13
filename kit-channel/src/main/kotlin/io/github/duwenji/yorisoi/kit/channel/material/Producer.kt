@@ -28,8 +28,11 @@ interface Subject {
         val distanceM: Int?
     }
 
-    /** A place a channel's cue names by position (API-CHANNEL-PACKAGE `trigger.type: point`). */
-    data class Point(val lat: Double, val lon: Double, val radiusM: Int) : Subject
+    /**
+     * A place a channel's cue names by position (API-CHANNEL-PACKAGE `trigger.type: point`); [name] is what the cue
+     * calls it, which the AI's narration needs (REQ-CHANNEL-CONTROLS D-10).
+     */
+    data class Point(val lat: Double, val lon: Double, val radiusM: Int, val name: String? = null) : Subject
 
     data object None : Subject
 }

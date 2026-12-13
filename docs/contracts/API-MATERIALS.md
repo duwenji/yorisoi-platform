@@ -317,7 +317,7 @@ AI-ROLES H-3〜H-6 による（I-13〜I-15）。
 アプリは、題材（スポット・地点）を持つ要求で `generated=true` の素材提供者（`builtin:ai-guide` など）を呼ぶとき、次の手順で根拠を集める。
 
 1. 候補の素材集: チャンネルが `collections` で宣言した素材集と、`selectors` の対象になる素材集（[基準で選ぶ素材提供者](#基準で選ぶ素材提供者)と同じ条件）のうち、`grants.grounding` が真のもの。前もって取得済みのものだけを使い、根拠のために取得はしない
-2. 素材: 題材が要求の題材と一致するもの（I-4 の照合と同じ規則）
+2. 素材: 題材が要求の題材と一致するもの（I-4 の照合と同じ規則。地点を題材にした素材は、スポットの要求の根拠にならない）
 3. テキスト: `text` の本文、`image` の `alt`、`audio`・`video` の書き起こし（`transcript` が指す `text` は 1 回だけ数える）
 4. 順番と量: [複数の素材が当たったとき](#複数の素材が当たったとき)と同じ順に、素材 3 個・合計 1,500 字まで。1 つの素材が残りの字数を超えるときは、先頭から残りの字数まで
 5. 1 つも当たらなければ `grounding` は空にする。AI は根拠なしの話し方（事実を言い切らない）になる
@@ -371,7 +371,7 @@ resources/
 | `grants.apps` | （I-11）使ってよいアプリの ID の配列（1〜20 個）。省略はすべてのアプリ |
 | `grants.grounding` | （I-13）AI の根拠に使ってよいか。省略は偽。真のときは、根拠になるテキスト（`text` の本文・`alt`・書き起こし）が API-CHANNEL-PACKAGE F-2 と同じ決まり（`{{`・URL を含まない）に従うこと |
 | `resources[]` | API-CHANNEL-PACKAGE の `resources[]` と同じ項目・上限。加えて `about`（任意） |
-| `resources[].about` | 題材（`name` は 1〜60 文字）。`{ "type": "spot", "osm": …, "name"?: …, "lat": …, "lon": … }`（スポットにもおおよその位置を必須。スポットの中か、その境界から 100m 以内の点。リストの `regions` の計算と、ID が違っても同じ名前で 200m 以内なら同じスポットとみなす照合に使う） か `{ "type": "point", "lat", "lon", "radiusM" }`。照合の規則は API-CHANNEL-PACKAGE のきっかけと同じ |
+| `resources[].about` | 題材（`name` は 1〜60 文字）。`{ "type": "spot", "osm": …, "name"?: …, "lat": …, "lon": … }`（スポットにもおおよその位置を必須。スポットの中か、その境界から 100m 以内の点。リストの `regions` の計算と、ID が違っても同じ名前で 200m 以内なら同じスポットとみなす照合に使う） か `{ "type": "point", "lat", "lon", "radiusM" }`。照合の規則は API-CHANNEL-PACKAGE のきっかけと同じ。題材が地点の素材は、地点の要求（地点のきっかけ）にだけ当たり、半径の中のスポットの要求には当たらない。地点の要求には、半径の中のスポットを題材にした素材も当たる（REQ-CHANNEL-CONTROLS D-9） |
 | `resources[].tags` | [タグ](#タグ)を 0〜3 個。基準で選ぶときに使う。タグのない素材は基準では当たらない（ID・題材での参照には使える）。書式は英小文字で始まる英小文字・数字・`-` の 1〜30 文字。一覧にないタグは拒まない |
 
 - `signature.json`: API-CHANNEL-PACKAGE と同じ形（`payload`・`publisherKey`・`sig`）。`payload` は `{ "type": "collection-package", "collection": "<素材集のID>", "version": <版>, "producer": "<アカウントID>", "files": { "<パス>": "<SHA-256 の hex>" } }`。`type` が違う署名（チャンネルの署名など）は拒む
