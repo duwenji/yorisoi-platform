@@ -202,10 +202,10 @@ object TalkDecider {
     /** Only spots this notable ([Poi.notability]: with a wikipedia or wikidata link) are told of ahead. */
     const val PREVIEW_NOTABILITY = 2
     /**
-     * A spot a cue names, once within reach, is still said this long after and this far off, if a talk on air or the
-     * silence after it held it back meanwhile (REQ-CHANNEL-CONTROLS F-9a).
+     * A spot or a point a cue names, once within reach, is still said this long after and this far off, if a talk on
+     * air or the silence after it held it back meanwhile (REQ-CHANNEL-CONTROLS F-9a): long enough for two talks before it.
      */
-    const val CUE_KEEP_MS = 3 * 60_000L
+    const val CUE_KEEP_MS = 5 * 60_000L
     const val CUE_KEEP_RADIUS_M = 200f
 
     /** The walk's rules, in the order they are asked. [TalkRule.safety]: a channel can't switch it off. */
@@ -315,11 +315,13 @@ object TalkDecider {
     fun decide(s: TalkSituation): TalkDecision = engine.decide(s)
 
     /**
-     * The nearest spot a cue names, not talked of on this walk (even if visited the day before): within reach, or reached
-     * a little earlier and not yet far behind (F-9a).
+     * The spot a cue names to say next, not talked of on this walk (even if visited the day before): within reach, or
+     * reached a little earlier and not yet far behind. The one reached first comes first, so a wide spot entered at
+     * once (distance 0) doesn't keep putting off a gate reached before it; then the nearest (F-9a).
      */
     private fun cuedNear(s: TalkSituation): NearbySpot? =
-        s.spots.filter { it.cue != null && !it.alreadyThisWalk && (it.distanceM <= ANNOUNCE_RADIUS_M || kept(s, it)) }.minByOrNull { it.distanceM }
+        s.spots.filter { it.cue != null && !it.alreadyThisWalk && (it.distanceM <= ANNOUNCE_RADIUS_M || kept(s, it)) }
+            .minWithOrNull(compareBy<NearbySpot> { it.cueReachedAt ?: Long.MAX_VALUE }.thenBy { it.distanceM })
 
     private fun kept(s: TalkSituation, spot: NearbySpot): Boolean =
         spot.cueReachedAt != null && s.now - spot.cueReachedAt <= CUE_KEEP_MS && spot.distanceM <= CUE_KEEP_RADIUS_M

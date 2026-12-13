@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.companion
 
+import io.github.duwenji.yorisoi.kit.channel.material.CueFire
 import android.location.Location
 import io.github.duwenji.yorisoi.kit.geo.RouteGeometry
 import io.github.duwenji.yorisoi.kit.geo.LatLon
@@ -57,6 +58,12 @@ class WalkSession(
      * (REQ-CHANNEL-CONTROLS F-9a).
      */
     val cueReached = mutableMapOf<String, Long>()
+
+    /**
+     * Point cues come into, and when, in that order: kept a while after the user leaves the point, for one held back
+     * by a talk to be said after it (REQ-CHANNEL-CONTROLS F-9a).
+     */
+    val pointsReached = mutableListOf<Pair<CueFire, Long>>()
 
     /** Spots told of ahead on this walk (platform REQ-NEARBY-TALK F-11): once each, and so said when arriving. */
     val previewed = mutableSetOf<String>()
