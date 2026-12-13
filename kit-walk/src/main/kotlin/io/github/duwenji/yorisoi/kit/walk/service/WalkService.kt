@@ -337,6 +337,9 @@ class WalkService : LifecycleService() {
     private fun onLocation(location: Location) {
         val s = session ?: return
         lastLocation = location
+        // The greeting is made before the spot search: the spots around it must be measured from here, not from where
+        // the last search was (the last walk's, when this one starts somewhere else).
+        app.spots.moveTo(location)
         val riding = s.onLocation(location)
         app.diagnostics.event(
             "location",

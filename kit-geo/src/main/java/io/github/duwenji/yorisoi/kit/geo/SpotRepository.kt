@@ -121,6 +121,14 @@ class SpotRepository(
         return search(center.lat, center.lon, forceRefresh)
     }
 
+    /**
+     * Updates where the user is without searching, for what is worked out before the search ends: the spots around
+     * are then measured from here, and the ones left from far away fall outside the radius.
+     */
+    fun moveTo(location: Location) {
+        _location.value = location
+    }
+
     /** Searches again where the user is, if the channel's shops changed (a switch of channel). */
     suspend fun onShopsChanged() {
         _location.value?.let { onLocation(it) }
