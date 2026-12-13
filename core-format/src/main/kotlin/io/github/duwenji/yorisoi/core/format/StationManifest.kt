@@ -19,6 +19,11 @@ data class StationManifest(
     val events: Set<TalkEventKind>,
     val prefer: List<SpotKind>,
     val skip: List<SpotKind>,
+    /**
+     * Spots not to bring up, by their OSM element (`spots.skip` objects; REQ-CHANNEL-CONTROLS D-3〜D-5): as a kind in
+     * [skip] is, they're shown on the map but not talked of. Matched as a spot cue is (by id, or by [SpotRef.name]).
+     */
+    val skipSpots: List<SpotRef> = emptyList(),
     val guideLength: GuideLength,
     val moodTone: Boolean,
     val sound: SoundChoice,
@@ -79,6 +84,15 @@ enum class NarratorStyle(override val json: String) : JsonValue {
         /** The style spelled [json], or [DEFAULT] for one this version doesn't know (a setting kept by a newer app). */
         fun of(json: String?): NarratorStyle = entries.firstOrNull { it.json == json } ?: DEFAULT
     }
+}
+
+/**
+ * One OSM spot, matched as a spot cue is (API-CHANNEL-PACKAGE「きっかけ」): by [osm], or by [name] (the area and the node
+ * of one place have different ids).
+ */
+data class SpotRef(val osm: String, val name: String?) {
+    /** Whether the spot [id] named [spotName] is this one. */
+    fun matches(id: String, spotName: String?): Boolean = osm == id || (name != null && name == spotName)
 }
 
 /** A value of an enumerated field, with its spelling in `channel.json`. */
