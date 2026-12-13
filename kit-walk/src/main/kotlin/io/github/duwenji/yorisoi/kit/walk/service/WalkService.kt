@@ -882,9 +882,25 @@ class WalkService : LifecycleService() {
                     cueReachedAt = s.cueReached[poi.id],
                 )
             }
-        val pointCue = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
+        val inside = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
+        if (inside != null && s.pointsReached.none { it.first.key == inside.key }) s.pointsReached += inside to now
+        val pointCue = keptPoint(s, location, now) ?: inside
         return Nearby(spots, pointCue, ahead(s, location, station, now), landmarkNear(s, location, station, now), cuedAhead(s, location, station, now))
             .also { nearbyMemo = key to it }
+    }
+
+    /**
+     * The first point cue come into and not yet shown, while within [TalkDecider.CUE_KEEP_MS] of coming into it and
+     * [TalkDecider.CUE_KEEP_RADIUS_M] of its point (REQ-CHANNEL-CONTROLS F-9a): a talk on air when the user passed it
+     * doesn't lose it.
+     */
+    private fun keptPoint(s: WalkSession, location: Location, now: Long): CueFire? {
+        s.pointsReached.removeAll { (fire, at) -> fire.key in s.shownCues || now - at > TalkDecider.CUE_KEEP_MS }
+        return s.pointsReached.firstOrNull { (fire, _) ->
+            val t = fire.cue.trigger as? io.github.duwenji.yorisoi.core.format.Trigger.Point ?: return@firstOrNull false
+            val d = FloatArray(1).also { Location.distanceBetween(location.latitude, location.longitude, t.lat, t.lon, it) }[0]
+            d <= TalkDecider.CUE_KEEP_RADIUS_M
+        }?.first
     }
 
     /**

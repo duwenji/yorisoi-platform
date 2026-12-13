@@ -244,6 +244,24 @@ class TalkDeciderTest {
         assertEquals(TalkDecision.Nothing, decide(passed.copy(spots = listOf(spot("雷門", 120f, "史跡", cue = fire)))))
     }
 
+    /**
+     * REQ-CHANNEL-CONTROLS F-9a: 浅草寺 and 仲見世 are wide (distance 0 inside them); 雷門, reached before 仲見世, is
+     * said before it, not put off by every wide spot entered after it.
+     */
+    @Test
+    fun `spots with the channel's cue are said in the order reached, then by distance`() {
+        val gate = cue("kaminarimon")
+        val street = cue("nakamise")
+        val s = calm.copy(spots = listOf(
+            spot("雷門", 90f, "史跡", cue = gate, cueReachedAt = now - 2 * minute),
+            spot("仲見世", 0f, "史跡", cue = street, cueReachedAt = now - minute),
+        ))
+        assertEquals(TalkDecision.SpotCue(poi("雷門", "史跡"), 90, gate), decide(s))
+        // Without a time reached (as in a scene written by hand), the nearest.
+        val unreached = calm.copy(spots = listOf(spot("雷門", 40f, "史跡", cue = gate), spot("仲見世", 0f, "史跡", cue = street)))
+        assertEquals(TalkDecision.SpotCue(poi("仲見世", "史跡"), 0, street), decide(unreached))
+    }
+
     /** REQ-CHANNEL-CONTROLS F-8: a spot a cue names a little ahead holds back the others and the previews, until passed. */
     @Test
     fun `a spot with the channel's cue a little ahead holds back the others`() {
