@@ -79,6 +79,9 @@ object StationValidator {
     private const val SIGNATURE = "signature.json"
     private const val PROMPTS_DIR = "prompts/"
     private val MEDIA_FIELDS = listOf("resources", "collections", "selectors", "cues")
+    /** `spots.skip` objects (REQ-CHANNEL-CONTROLS F-4). */
+    const val MAX_SKIP_SPOTS = 50
+    private val OSM_ELEMENT = Regex("(node|way|relation)/[1-9][0-9]*")
 
     /**
      * Checks a channel's files. A third-party package also needs [verifier] for its publisher's
@@ -159,7 +162,23 @@ object StationValidator {
             }
         }
         val media = readMedia(json, files, paths, mediaStage, lenient, manifest.langs)
+        if (!lenient) checkControls(manifest, media)
         return StationPackage(manifest, readSlots(files, paths), media)
+    }
+
+    /**
+     * What the review turns away across the manifest and the cues (REQ-CHANNEL-CONTROLS): a cue on a spot `spots.skip`
+     * names (D-6), a cue for a way of going the channel isn't for (D-12). Material about a skipped spot is in the
+     * collections (a channel's own resources have no `about`): [ChannelControls.aboutSkipped] checks those.
+     */
+    private fun checkControls(manifest: StationManifest, media: StationMedia) {
+        for (cue in media.cues) {
+            val t = cue.trigger
+            if (t is Trigger.Spot) manifest.skipSpots.firstOrNull { it.matches(t.osm, t.name) }
+                ?.let { reject(RejectCode.BAD_VALUE, "${cue.id}: on ${t.osm}, which spots.skip leaves out") }
+            cue.activities?.firstOrNull { it !in manifest.activities }
+                ?.let { reject(RejectCode.BAD_CUE, "${cue.id}: activities ${it.json} is not the channel's") }
+        }
     }
 
     /** The material (手順 8・9・10). Without any stage, a channel that has some can't be shown and isn't read. */
@@ -208,7 +227,10 @@ object StationValidator {
         val events = talk.obj("events")
         val spots = json.obj("spots")
         val prefer = spots.kinds("prefer") { unknown("spots.prefer", it, restricts = false) }
-        val skip = spots.kinds("skip") { unknown("spots.skip", it, restricts = true) }
+        val skipWritten = spots.list("skip")
+        val skip = skipWritten.filterIsInstance<String>().distinctOrReject("skip")
+            .mapNotNull { value -> parseEnum<SpotKind>(value) ?: unknown("spots.skip", value, restricts = true) }
+        val skipSpots = readSkipSpots(skipWritten)
         if (prefer.size > 8) reject(RejectCode.BAD_VALUE, "spots.prefer has ${prefer.size} kinds (max 8)")
         (prefer intersect skip.toSet()).firstOrNull()?.let { reject(RejectCode.BAD_VALUE, "${it.json} is both preferred and skipped") }
         val mood = json.obj("mood")
@@ -261,6 +283,7 @@ object StationValidator {
                 .let { if (TalkEventKind.CHAT in it) it else it - TalkEventKind.SONG - TalkEventKind.CALENDAR }.toSet(),
             prefer = prefer,
             skip = skip,
+            skipSpots = skipSpots,
             guideLength = guideLength,
             guideRefs = guideRefs,
             narratorStyles = narratorStyles,
@@ -298,6 +321,20 @@ object StationValidator {
         val total = slots.values.sumOf { it.charCount() }
         if (total > Slot.MAX_TOTAL_CHARS) reject(RejectCode.SLOT_TOO_LONG, "slots total $total chars (max ${Slot.MAX_TOTAL_CHARS})")
         return slots
+    }
+
+    /** The OSM spots in `spots.skip` (REQ-CHANNEL-CONTROLS D-3・D-5, F-4): `{ "osm", "name"? }`, up to [MAX_SKIP_SPOTS]. */
+    private fun readSkipSpots(written: List<Any>): List<SpotRef> {
+        written.firstOrNull { it !is String && it !is JSONObject }?.let { reject(RejectCode.BAD_MANIFEST, "spots.skip holds $it") }
+        val spots = written.filterIsInstance<JSONObject>().map { o ->
+            o.keySet().firstOrNull { it != "osm" && it != "name" }?.let { reject(RejectCode.BAD_VALUE, "spots.skip: \"$it\"") }
+            val osm = o.string("osm", RejectCode.BAD_VALUE)
+            if (!OSM_ELEMENT.matches(osm)) reject(RejectCode.BAD_VALUE, "spots.skip: osm \"$osm\"")
+            SpotRef(osm, o.optString("name", RejectCode.BAD_VALUE)?.also { checkLength("spots.skip $osm name", it, 1, 60) })
+        }
+        if (spots.size > MAX_SKIP_SPOTS) reject(RejectCode.BAD_VALUE, "spots.skip has ${spots.size} spots (max $MAX_SKIP_SPOTS)")
+        spots.groupBy { it.osm }.values.firstOrNull { it.size > 1 }?.let { reject(RejectCode.BAD_VALUE, "spots.skip: ${it[0].osm} twice") }
+        return spots
     }
 
     private fun JSONObject.kinds(key: String, unknown: (String) -> Nothing?): List<SpotKind> {

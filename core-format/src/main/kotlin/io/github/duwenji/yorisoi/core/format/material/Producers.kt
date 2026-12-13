@@ -72,9 +72,9 @@ object BuiltInProducers {
     /** Bumped when a built-in producer changes what it makes. */
     private const val VERSION = 1
 
-    /** Spot narration by the AI (`GuideRepository`). */
+    /** Spot narration by the AI (`GuideRepository`); a point's too, when its cue names it (REQ-CHANNEL-CONTROLS D-10). */
     val AI_GUIDE = ProducerDescriptor(
-        "${PREFIX}ai-guide", VERSION, setOf(MaterialType.TEXT), setOf(SubjectKind.SPOT),
+        "${PREFIX}ai-guide", VERSION, setOf(MaterialType.TEXT), setOf(SubjectKind.SPOT, SubjectKind.POINT),
         Trust.BUILTIN, Fetch.ON_DEMAND, Exposure.SUBJECT, generated = true, params = setOf("persona", "focus", "length"),
     )
 

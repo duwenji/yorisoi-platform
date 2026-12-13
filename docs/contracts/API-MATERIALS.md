@@ -162,7 +162,7 @@ interface Producer {
 
 | `id` | コード | 出すもの | `subjects` | `fetch` / `exposure` / `generated` | `params`（チャンネルからの指示） |
 |---|---|---|---|---|---|
-| `builtin:ai-guide` | `GuideRepository` | スポットの解説（`text`） | `spot` | `onDemand` / `subject` / true | `persona`・`focus`（スロット）、`length` |
+| `builtin:ai-guide` | `GuideRepository` | スポットの解説と、名前を付けた地点の解説（`text`。REQ-CHANNEL-CONTROLS D-10） | `spot`・`point` | `onDemand` / `subject` / true | `persona`・`focus`（スロット）、`length` |
 | `builtin:ai-companion` | `WalkCompanion` | 散歩の友の一言（`text`） | `event` | `onDemand` / `subject` / true | `persona`・`topics`・出来事ごとの指示（スロット）、`tone` |
 | `builtin:fallback-text` | `prompts/fallback/` | AI を使えないときの定型文（`text`） | `spot`・`event` | `local` / `none` / false | なし |
 | `builtin:commons-photo` | `SpotPhotos` | スポットの写真（`image`、幅 800px） | `spot` | `onDemand` / `subject` / false | なし |

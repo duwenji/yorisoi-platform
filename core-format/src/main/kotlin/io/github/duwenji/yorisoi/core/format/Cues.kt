@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.core.format
 
+import io.github.duwenji.yorisoi.core.format.material.About
 import io.github.duwenji.yorisoi.core.format.material.BuiltInProducers
 import io.github.duwenji.yorisoi.core.format.material.CueParams
 import io.github.duwenji.yorisoi.core.format.material.Fetch
@@ -30,7 +31,8 @@ sealed interface Trigger {
     data class Spot(val osm: String, val name: String?) : Trigger
     /** Any spot of these kinds (API-CHANNEL-PACKAGE, `"any": true`). */
     data class AnySpot(val categories: List<SpotKind>) : Trigger
-    data class Point(val lat: Double, val lon: Double, val radiusM: Int) : Trigger
+    /** [name]: what the point is, for the AI's narration (`builtin:ai-guide`; REQ-CHANNEL-CONTROLS D-10). */
+    data class Point(val lat: Double, val lon: Double, val radiusM: Int, val name: String? = null) : Trigger
     data class Event(val event: CueEvent) : Trigger
 }
 
@@ -107,7 +109,12 @@ data class Cue(
     val present: List<Presentation>,
     /** [CueEvent.TICK] only: minutes since the companion last spoke, on top of the app's own gap (API-CHANNEL-PACKAGE `gapMin`). */
     val gapMin: Int? = null,
+    /** The ways of going the cue is for; null for all the channel's (REQ-CHANNEL-CONTROLS D-12). An app fires it only for its own. */
+    val activities: Set<Activity>? = null,
 ) {
+    /** Whether an app for [activity] fires this cue. */
+    fun firesFor(activity: Activity): Boolean = activities == null || activity in activities
+
     val isTick: Boolean get() = trigger == Trigger.Event(CueEvent.TICK)
 
     /** Whether every candidate is a producer fetched by area (`builtin:studio`, `builtin:note`): counted by its own kind's rule, not [repeat]. */
@@ -268,10 +275,27 @@ internal object CueReader {
         if (presentations.isEmpty()) unknownValue(RejectCode.BAD_CUE, "$id: no presentation this app knows")
         val asksAi = presentations.any { p -> p.items.flatten().contains(Reference.BuiltIn(BuiltInProducers.AI_GUIDE.id)) }
         if (asksAi && narration != null) reject(RejectCode.BAD_CUE, "$id: a cue that asks builtin:ai-guide can't also set narration")
-        val cue = Cue(id, trigger, narration, repeat, presentations, gapMin)
+        // The AI needs to know what a point is to tell of it (REQ-CHANNEL-CONTROLS D-10). An app reading one without a name
+        // has the AI's narration come to nothing there, and goes on to the next candidate.
+        if (!lenient && asksAi && trigger is Trigger.Point && trigger.name == null) reject(RejectCode.BAD_CUE, "$id: a point cue that asks builtin:ai-guide needs a name")
+        val activities = readActivities(id, c, lenient)
+        val cue = Cue(id, trigger, narration, repeat, presentations, gapMin, activities)
         // Producers fetched by area count what they read out by their own rule (API-MATERIALS P-8).
         if (tick && cue.areaOnly && c.has("repeat")) reject(RejectCode.BAD_CUE, "$id: a tick cue of producers fetched by area has no repeat")
         return cue
+    }
+
+    /**
+     * `activities` of a cue (REQ-CHANNEL-CONTROLS D-12): 1–3 different ways of going. An app drops the values it doesn't
+     * know, and the cue if none is left: such a cue is for other apps.
+     */
+    private fun readActivities(id: String, c: JSONObject, lenient: Boolean): Set<Activity>? {
+        if (c.optNullable("activities") == null) return null
+        val written = c.list("activities", RejectCode.BAD_CUE).strings("$id activities", RejectCode.BAD_CUE)
+        if (written.size !in 1..3 || written.toSet().size != written.size) reject(RejectCode.BAD_CUE, "$id: activities must be 1..3 different values")
+        val known = written.mapNotNull { a -> parseEnum<Activity>(a) ?: if (lenient) null else reject(RejectCode.BAD_VALUE, "$id: activities \"$a\"") }
+        if (known.isEmpty()) unknownValue(RejectCode.BAD_CUE, "$id: activities this app doesn't know")
+        return known.toSet()
     }
 
     private fun readTrigger(id: String, t: JSONObject): Trigger = when (val type = t.string("type", RejectCode.BAD_CUE)) {
@@ -293,7 +317,7 @@ internal object CueReader {
             val radius = t.int("radiusM", RejectCode.BAD_CUE)
             if (lat !in -90.0..90.0 || lon !in -180.0..180.0) reject(RejectCode.BAD_CUE, "$id: the point is not on the earth")
             if (radius !in 20..300) reject(RejectCode.BAD_CUE, "$id: radiusM $radius (20..300)")
-            Trigger.Point(lat, lon, radius)
+            Trigger.Point(lat, lon, radius, t.optString("name", RejectCode.BAD_CUE)?.also { checkLength("$id name", it, 1, 60, RejectCode.BAD_CUE) })
         }
         "event" -> t.string("event", RejectCode.BAD_CUE).let { e ->
             Trigger.Event(CueEvent.parse(e) ?: unknownValue(RejectCode.BAD_CUE, "event \"$e\""))
@@ -431,4 +455,30 @@ object MediaStage {
         media.resources.items.forEach { stage = maxOf(stage, if (it.type == MaterialType.VIDEO) 3 else if (it.type == MaterialType.AUDIO) 2 else 1) }
         return stage
     }
+}
+
+/**
+ * What a channel writes that only apps reading REQ-CHANNEL-CONTROLS understand (D-13): spots left out by id, cues
+ * for some ways of going only, the AI's narration on a point. An older app turns away the first, fires the
+ * second for every way of going, and has nothing for the third; the management system sets `minAppVersions` to
+ * the apps that read them. Empty when the channel uses none.
+ */
+object ChannelControls {
+    fun used(station: StationPackage): List<String> = buildList {
+        if (station.manifest.skipSpots.isNotEmpty()) add("spots.skip osm")
+        if (station.media.cues.any { it.activities != null }) add("cues.activities")
+        val aiGuide = Reference.BuiltIn(BuiltInProducers.AI_GUIDE.id)
+        if (station.media.cues.any { c -> c.trigger is Trigger.Point && c.present.any { p -> p.items.flatten().contains(aiGuide) } }) {
+            add("point builtin:ai-guide")
+        }
+    }
+
+    /**
+     * The resources of a collection the channel declares that are about a spot its `spots.skip` names (D-6): the review
+     * turns the channel away for them, as it does a cue on such a spot.
+     */
+    fun aboutSkipped(manifest: StationManifest, resources: Resources): List<String> = resources.items.filter { r ->
+        val about = r.about as? About.Spot ?: return@filter false
+        manifest.skipSpots.any { it.matches(about.osm, about.name) }
+    }.map { it.id }
 }

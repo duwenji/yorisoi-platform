@@ -153,7 +153,7 @@ resources/                   パッケージに入れる素材（任意）
 | `talk.level` | string | ○ | `quiet`（控えめ）/ `normal`（ふつう）/ `chatty`（おしゃべり）。アプリの `TalkLevel` と同じ 3 段階 |
 | `talk.events` | object | ○ | 次の出来事で話すか（真偽値）。必須の 6 つ: `spot`（初めてのスポットの解説）・`revisit`（再訪の一言）・`milestone`（距離・時間の区切り）・`rest`（休憩）・`start`（開始のあいさつ）・`finish`（終了の振り返り）。任意の 5 つ（書かなければ真）: `preview`（少し先の見どころの予告）・`chat`（話すことがないときの雑談）・`song`（雑談の話題の 1 つとしての季節の歌。`chat` が偽なら出さない）（REQ-NEARBY-TALK）・`calendar`（雑談の話題の 1 つとしての暦。`chat` が偽なら出さない）（REQ-KOYOMI）・`localEvent`（近くで今日ある地域の催し。雑談の話題と予告に使い、`chat` が偽なら雑談で、`preview` が偽なら予告で話さない）（REQ-LOCAL-EVENTS）。天気の急変・日の入り・施設の案内は項目がなく、常に話す |
 | `spots.prefer` | string[] | ○（空でもよい） | 優先して話題にするスポットの種類（下表）。最大 8 個 |
-| `spots.skip` | string[] | ○（空でもよい） | 散策中に話題にしない種類。地図と一覧には出る。`prefer` と重ねない |
+| `spots.skip` | (string ／ object)[] | ○（空でもよい） | 散策中に話題にしないスポット。種類（文字列）と、特定のスポット（`{ "osm": "way/…", "name"?: "…" }`）を並べて書ける。地図と一覧には出る。種類は `prefer` と重ねない。特定のスポットは 0〜50 個で、`osm` は `node/…`・`way/…`・`relation/…`、`name` は 1〜60 文字。照合はきっかけの `spot` と同じ（ID、または同じ名前）。外したスポットは、スポットの解説・予告・前もって作る解説・AI に渡す周りの見どころの一覧・準備役の題材のどれにも使わない（REQ-CHANNEL-CONTROLS D-3〜D-5） |
 | `calendar.prefer` | string[] | 任意 | 暦の雑談で先に話す暦の種類（[暦の種類](#暦の種類)）。0〜10 個（REQ-KOYOMI F-22） |
 | `calendar.skip` | string[] | 任意 | 暦の雑談で話さない暦の種類。0〜10 個。`prefer` と重ねない（REQ-KOYOMI F-21・F-23） |
 | `agent.mode` | string | 任意 | `off`（準備役を使わない）/ `plan`（使う）。書かなければ `off`（[AGENT](../overview/agent.md) A-6） |
@@ -219,7 +219,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 | `genres` | その値を無視する |
 | `requires.features` | **チャンネルを使わない** |
 | `talk.level`・`guide.length` | **チャンネルを使わない**（上限を表すため） |
-| `spots.skip` | **チャンネルを使わない**（制限のため） |
+| `spots.skip` | **チャンネルを使わない**（制限のため）。特定のスポット（オブジェクト）を読めないアプリも、`bad_manifest` でチャンネルを使わない |
 | `spots.prefer` | その値を無視する |
 | `calendar.prefer`・`calendar.skip` | その値を無視する（知らない種類の暦は、そのアプリはもともと話さないので、制限は緩まない） |
 | `agent.mode`・`agent.web` | `off` として扱う（AGENT A-8） |
@@ -230,6 +230,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 | `mood.sound` | `auto` として扱う |
 | `narrator.styles` | その値を無視する（REQ-NARRATOR-STYLE F-4） |
 | `cues[].trigger` の知らない種類・出来事 | そのきっかけを使わない |
+| `cues[].activities` | その値を無視する。知っている値が残らなければ、そのきっかけを使わない |
 | `shorthands` の知らない素材提供者 | その値を無視する |
 | `cues[].present[].as` | その見せ方を飛ばす。残りがなければそのきっかけを使わない |
 | `prompts/` の下の知らないファイル | そのファイルを使わない（`prompts/` の外の知らないファイルは今どおり拒む） |
@@ -506,11 +507,12 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 |---|---|
 | `trigger.type` | `spot`（スポットに近づいた）/ `point`（地点の半径内に入った）/ `event`（出来事）。どれを使うかはチャンネルが決める（M-3） |
 | `spot` | `osm`（`node/…`・`way/…`・`relation/…`）。任意で `name` を付けると、ID が違っても同じ名前で 200m 以内なら同じスポットとみなす（再訪の判定と同じ規則）。近づいたかの判定は、アプリのスポット案内と同じ（60m、広さのあるスポットは境界から）。1.2 から、`osm` の代わりに `"any": true` と `categories`（[スポットの種類](#スポットの種類)を 1〜8 個）を書くと、その種類のどのスポットでも出す（題材を問わないきっかけ） |
-| `point` | `lat`・`lon`・`radiusM`（20〜300） |
+| `point` | `lat`・`lon`・`radiusM`（20〜300）。任意で `name`（1〜60 文字）: 地点が何かを表す名前。AI の解説（`builtin:ai-guide`）に題材として渡す。`source` に `builtin:ai-guide` を書いた地点のきっかけには必須（REQ-CHANNEL-CONTROLS D-10） |
 | `event` | `select`（このチャンネルを選んだ）/ `start`（散歩の開始）/ `finish`（散歩の終了）/ `tick`（語りの合間。下の「語りの合間のきっかけ」）。`start`・`finish` では、AI のあいさつ・振り返りの後に出す。`idle` は `tick` と同じ意味の呼び名として読む |
 | `gapMin` | `tick` だけ（ほかのきっかけに書くと `bad_cue`）。任意で 1〜60（分）。前に話し始めてからこの間が過ぎ、かつオンエアが空いてからアプリの黙る時間（REQ-NEARBY-TALK D-7）が過ぎるまで出さない |
 | `narration` | `spot` だけ。`replace`（AI の解説の代わりに出す。既定）/ `add`（AI の解説の後に出す） |
 | `repeat` | `oncePerWalk`（既定）/ `oncePerDay` / `once`（その端末で 1 度だけ） |
+| `activities` | 任意。このきっかけを出す過ごし方（[過ごし方](#過ごし方activities)の 1〜3 個、重ねない、チャンネルの `activities` の中から）。書かなければ、チャンネルのすべての過ごし方で出す。同じ場所に過ごし方ごとのきっかけを並べれば、半径や素材を過ごし方ごとに変えられる（REQ-CHANNEL-CONTROLS D-12） |
 | `present` | 見せ方と素材の組（1〜4 個）。上から順に出す。素材は `resource`（同梱の素材 1 つ）か `source`（素材提供者への参照の候補、下表）のどちらかで指す。`sheet` は `resources`（同梱）か `sources`（参照の候補の配列を並べる）で複数の素材を並べられる |
 | `present[].params` | 任意。`source` の候補に並べた組み込みの素材提供者への指示（API-MATERIALS I-8）。その素材提供者が[宣言した指示](API-MATERIALS.md#組み込みの素材提供者)だけを書ける（`builtin:studio` の `categories`・`prelude`、`builtin:note` の `prelude` など）。宣言にない指示・値は拒む（`bad_cue`） |
 
@@ -529,11 +531,13 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 - `sheet` の `resources`・`sources` に並べられるのは 1〜10 個。`spot` のきっかけの `name` は 1〜60 文字
 - アプリの段（M-1）は、使う素材の種類と見せ方から決める（第 1 段: テキスト・画像、第 2 段: 音声と `play`・`ambient`、第 3 段: 映像）。素材集を参照する見せ方は、素材集の中身が分かるまで数えない（パッケージだけでは最低限の段になる）。管理システムは、リストに載せる素材集の中身も数えて `minAppVersions` を決める
 - `narration`（`replace`・`add`）は省略形として残す。展開の規則は API-MATERIALS「省略形の展開」。`source` に `builtin:ai-guide` を書いたきっかけでは `narration` を書けない（`bad_cue`。AI の解説が二重にならないように）
+- `source` に `builtin:ai-guide` を書いた地点のきっかけは、`name` がなければ審査で拒む（`bad_cue`）。アプリは名前のないものも読み、AI の解説の候補を出せないものとして次の候補に移る
 
 - きっかけは 1 チャンネルで 500 個まで。題材を問わないきっかけ（`"any": true`）は 5 個まで
 - 題材を問わないきっかけ: 1 つのスポットに、特定のスポットのきっかけと題材を問わないきっかけの両方が当たるときは、特定のスポットのきっかけだけを出す。`repeat` はスポットごとに数える。`source` の候補がすべて出せないスポットでは、きっかけがなかったものとして通常のスポット案内に戻る
 - `talk.events.spot` が偽でも、`spot` のきっかけは出す（チャンネルが明示的に置いたものなので）。ただし、話しかけの頻度の「スポット案内の間隔」は守る
 - `spot`・`point` のきっかけは、同じ場所に立ち止まっている間（2 分以上）は新しく出さない（スポット案内と同じ）
+- `spot` のきっかけが `spots.skip` で外した特定のスポットを指していたら、審査で拒む（`bad_value`）。宣言した素材集に、外した特定のスポットを題材にした素材があるときも、審査で拒む（REQ-CHANNEL-CONTROLS D-6）。`activities` にチャンネルの過ごし方にない値を書いたきっかけも拒む（`bad_cue`）
 
 #### 語りの合間のきっかけ（tick）
 
@@ -687,6 +691,8 @@ API-CHANNEL-LIST の `package_rejected` の詳細の理由。審査用の道具�
 | V-29 | `talk.events.chat` が偽のチャンネルでは、`calendar` が真でも暦の雑談を出さない |
 | V-30 | `talk.events.localEvent` が偽のチャンネルでは、近くの催しを雑談でも予告でも話さない。`chat` が偽なら雑談で、`preview` が偽なら予告で話さない。`localEvent` を書かないチャンネルでは、両方で話す |
 | V-31 | `agent` の知らない値・`scenes` にない場面か `spot`・`story` を含む `paths`・形の誤った `sources` と `skip`・数と長さを超える値を、審査で拒む（`bad_value`）。アプリは知らない `mode`・`web` を `off` とし、知らない場面とそれを含む `paths` を使わない。今の項目（`talk.events`・`talk.level`）で使えない場面を書いたもの、準備しないチャンネル（`talk.level` が `quiet`、または `chat` と `spot` がどちらも偽）の `plan` は、審査で警告にする（AGENT A-9） |
+| V-32 | `spots.skip` の特定のスポットの形の誤り・51 個以上・同じ `osm` の重なり、外したスポットを指すきっかけと素材集の素材を、審査で拒む（`bad_value`）。アプリは外したスポットを、種類で外したスポットと同じ場面で使わない（REQ-CHANNEL-CONTROLS F-4〜F-6） |
+| V-33 | `name` のない地点のきっかけに `builtin:ai-guide` を書いたもの、`activities` の誤り（空・重なり・4 個以上・チャンネルにない過ごし方・知らない値）を、審査で拒む。アプリは `activities` に自分の過ごし方がないきっかけを出さない（REQ-CHANNEL-CONTROLS D-10・D-12） |
 
 ## 互換性方針・移行メモ
 
@@ -701,6 +707,7 @@ API-CHANNEL-LIST の `package_rejected` の詳細の理由。審査用の道具�
 - 近くの催し（`talk.events.localEvent`。REQ-LOCAL-EVENTS）は、`localEvent` を読める `core-format`（2.36.0 以降）のアプリだけが話す。それより前のアプリは催しを話さないので、`localEvent` を書いたチャンネルを古いアプリの一覧に出しても制限は緩まず、必要な版（API-CHANNEL-LIST P-20）を上げなくてよい
 - 準備役（`agent`。AGENT）は、`agent` を読める `core-format`（2.50.0 以降）のアプリだけが使う。それより前のアプリは `agent` を無視して準備役を使わないので、`agent` を書いたチャンネルを古いアプリの一覧に出しても制限は緩まず、必要な版（API-CHANNEL-LIST P-20）を上げなくてよい（AGENT A-8）
 - `source` だけの `present` は、素材集に対応していないアプリでは素材の参照がないとして拒まれる（`bad_cue`）。管理システムは、`collections`・`source` を使うチャンネルの必要な版を、素材集に対応したアプリの版にする
+- `spots.skip` の特定のスポット・きっかけの `activities`・地点の `builtin:ai-guide`（REQ-CHANNEL-CONTROLS）は、それを読めるアプリの版より前では、それぞれチャンネルを使わない・どの過ごし方でも出す・AI の解説が出ないことになる。管理システムは、これらを使うチャンネルの必要な版（API-CHANNEL-LIST P-20）を、読めるアプリの版にする（core-format `ChannelControls.used`。D-13）
 
 ## 制約
 
