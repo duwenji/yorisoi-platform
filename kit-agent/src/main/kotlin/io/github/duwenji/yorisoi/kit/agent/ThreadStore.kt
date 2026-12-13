@@ -16,10 +16,15 @@ import java.time.ZoneId
 
 /**
  * Where a preparation's threads are kept (platform AGENT A-34 ③): by the channel and its version and the
- * municipality and the day, or for a spot's preparation by the channel and its version and the spot.
+ * municipality and the day, or for a spot's preparation by the channel and its version and the spot. One prepared
+ * [outside] the channel's regions, without its own sources, is kept apart (REQ-CHANNEL-CONTROLS F-3a).
  */
-data class PrepKey(val channel: String, val channelVersion: Int, val municipality: String?, val date: LocalDate, val spot: String? = null) {
-    internal val text: String get() = listOf(channel, channelVersion, municipality.orEmpty(), if (spot == null) date.toString() else "", spot.orEmpty()).joinToString("|")
+data class PrepKey(
+    val channel: String, val channelVersion: Int, val municipality: String?, val date: LocalDate, val spot: String? = null, val outside: Boolean = false,
+) {
+    internal val text: String get() =
+        listOf(channel, channelVersion, municipality.orEmpty(), if (spot == null) date.toString() else "", spot.orEmpty()).joinToString("|") +
+            (if (outside) "|outside" else "")
 }
 
 /** What a preparation left: the threads, or a spot's bundle. */

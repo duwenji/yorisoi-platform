@@ -89,6 +89,8 @@ class ResearchPolicyTest {
         assertEquals(setOf("events"), threads.last().scenes)
         assertEquals(SourceKind.CHANNEL, threads.last().kind)
         assertEquals(listOf("channel-0"), p.sources(s, listOf(ledger), "182010", setOf("spot")).map { it.id })
+        // Outside the channel's regions its own pages aren't read (REQ-CHANNEL-CONTROLS D-15).
+        assertEquals(listOf("fukui-city", "fukui-pref"), p.sources(s, listOf(ledger), "182010", channel = false).map { it.id })
 
         // A kind this core-format doesn't know: the app leaves the ledger out (A-8).
         val noLedger = ResearchPolicy.of(station(plan.replace("\"association\"", "\"blogs\""), strictness = Strictness.APP), researchOn = true, webOn = true)!!

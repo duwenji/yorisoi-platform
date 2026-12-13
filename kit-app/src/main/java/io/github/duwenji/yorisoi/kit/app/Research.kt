@@ -59,6 +59,8 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
         val around: List<NearbyHighlight> = emptyList(),
         /** The 参考の文章 around, for `materials` and the areas (F-21); none when the channel doesn't use them. */
         val references: SpotReferences = SpotReferences.NONE,
+        /** Outside the channel's regions its own sources aren't read (REQ-CHANNEL-CONTROLS D-15・F-3a). */
+        val outsideRegion: Boolean = false,
     )
 
     private val turns = StepTurns()
@@ -76,9 +78,9 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
     suspend fun prepare(trigger: Trigger, facts: Facts): PrepOutcome {
         municipality = facts.municipality
         val p = facts.policy
-        val k = PrepKey(facts.station.id, facts.station.manifest.version, facts.municipality.code, facts.today)
+        val k = PrepKey(facts.station.id, facts.station.manifest.version, facts.municipality.code, facts.today, outside = facts.outsideRegion)
         val exclusion = hub.exclusion()?.plus(p.skip)
-        val sources = p.sources(facts.station, if (p.ledger) hub.ledgers(facts.municipality.prefecture) else emptyList(), facts.municipality.code)
+        val sources = p.sources(facts.station, if (p.ledger) hub.ledgers(facts.municipality.prefecture) else emptyList(), facts.municipality.code, channel = !facts.outsideRegion)
         val input = PrepInput(
             date = facts.today,
             prefecture = facts.municipality.prefecture,
@@ -117,9 +119,9 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
     suspend fun prepareSpot(facts: Facts, poi: io.github.duwenji.yorisoi.kit.geo.Poi, around: List<io.github.duwenji.yorisoi.kit.geo.NearbyHighlight>): PrepOutcome? {
         val p = facts.policy
         val scenes = setOf("spot")
-        val k = PrepKey(facts.station.id, facts.station.manifest.version, null, facts.today, spot = poi.id)
+        val k = PrepKey(facts.station.id, facts.station.manifest.version, null, facts.today, spot = poi.id, outside = facts.outsideRegion)
         val exclusion = hub.exclusion()?.plus(p.skip)
-        val sources = p.sources(facts.station, if (p.ledger) hub.ledgers(facts.municipality.prefecture) else emptyList(), facts.municipality.code, scenes)
+        val sources = p.sources(facts.station, if (p.ledger) hub.ledgers(facts.municipality.prefecture) else emptyList(), facts.municipality.code, scenes, channel = !facts.outsideRegion)
         // With no page to read, a spot's preparation can't give a hint, so it doesn't use the walk's preparations (A-33).
         if (sources.isEmpty()) return null
         val input = PrepInput(

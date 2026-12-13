@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.app
 
+
 import io.github.duwenji.yorisoi.kit.walk.R
 
 import io.github.duwenji.yorisoi.core.prompt.CommonPrompts
@@ -127,6 +128,7 @@ import io.github.duwenji.yorisoi.kit.local.LocalHub
 import io.github.duwenji.yorisoi.kit.app.Research
 import io.github.duwenji.yorisoi.kit.app.AgentHub
 import io.github.duwenji.yorisoi.core.walk.prompts.WalkPrompts
+import io.github.duwenji.yorisoi.kit.walk.station.talkable
 
 /**
  * What a walking app puts together at its start and keeps while it runs (yorisoi-tabiguide docs/design/architecture.md
@@ -362,7 +364,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         plusPlan = if (profile.urls.aiRelay.isEmpty()) null else PlusPlan(this, appScope)
         relay = OperatorAi.create(this, profile.urls.aiRelay, profile.urls.playCloudProject, plusPlan)
         plusPlan?.relay = relay
-        guides = GuideRepository(settings, profile.prompts, prompts, aiUsage, relay)
+        guides = GuideRepository(settings, profile.prompts, prompts, aiUsage, relay, where = { spots.location.value?.let { it.latitude to it.longitude } })
         // The developer's most rewrites after a review, in developer mode only (platform TALK-QUALITY C-12).
         appScope.launch {
             combine(settings.settings.map { it.developerMode }, settings.reviewRounds) { on, rounds -> rounds?.takeIf { on } }
@@ -446,7 +448,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             onSun = { diagnostics.event("sun", DiagnosticFields.sun(it)) },
             onTurn = { diagnostics.event("time_of_day", "timeOfDay" to it.time.name, "daylight" to it.daylight.name) },
         )
-        surroundings = Surroundings({ spots.spots.value }, { spots.location.value }, { feed.talkedAbout.value }, { stations.current.value }, { references.current })
+        surroundings = Surroundings({ stations.current.value.talkable(spots.spots.value) }, { spots.location.value }, { feed.talkedAbout.value }, { stations.current.value }, { references.current })
         companion = WalkCompanion(
             guides, history, profile.prompts, prompts,
             mood = { mood.mood.value.takeIf { stations.current.value.moodTone } },
@@ -603,6 +605,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
                 station = station, policy = policy, municipality = municipality, today = today, timeOfDay = research.timeOfDay(now, skies.sun(now)),
                 situation = "これから散歩を始めるところ", talked = emptyList(), channelTopics = station.slot(Slot.COMPANION_TOPICS),
                 koyomi = koyomi.on(today), weather = null, events = emptyList(),
+                outsideRegion = station.outsideRegion(location.latitude, location.longitude),
             )
             try {
                 research.prepare(Trigger.SCREEN_OPENED, facts)

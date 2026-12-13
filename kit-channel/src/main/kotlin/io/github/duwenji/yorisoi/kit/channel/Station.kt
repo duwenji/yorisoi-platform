@@ -13,6 +13,7 @@ import io.github.duwenji.yorisoi.core.format.StationPackage
 import io.github.duwenji.yorisoi.kit.channel.material.Shorthands
 import io.github.duwenji.yorisoi.core.format.TalkEventKind
 import io.github.duwenji.yorisoi.core.format.TalkLevel
+import io.github.duwenji.yorisoi.core.format.material.Regions
 
 /**
  * What the user changed in a built-in channel's settings. Only changed values are kept (null =
@@ -102,6 +103,23 @@ class Station(
     val prefer: Set<SpotKind> get() = overrides.prefer ?: manifest.prefer.toSet()
     val skip: Set<SpotKind> get() = manifest.skip.toSet() - prefer
 
+    /**
+     * Whether the channel leaves out the spot [id] named [name] by itself (`spots.skip` objects; REQ-CHANNEL-CONTROLS
+     * D-4): it isn't talked of anywhere a skipped kind isn't, and is still on the map.
+     */
+    fun leavesOut(id: String, name: String?): Boolean = manifest.skipSpots.any { it.matches(id, name) }
+
+    /**
+     * Whether [lat], [lon] is outside the regions the list gives this channel (REQ-CHANNEL-CONTROLS D-1・F-1): false for a
+     * channel without regions (a built-in one, one of anywhere). Matched on the phone, as REQ-REGIONAL-CHANNELS D-1.
+     */
+    fun outsideRegion(lat: Double, lon: Double): Boolean {
+        val regions = source?.regions.orEmpty().filter { it.isNotEmpty() }
+        if (regions.isEmpty()) return false
+        val here = Regions.geohash(lat, lon, 8)
+        return regions.none { here.startsWith(it) }
+    }
+
     /** The same as [prefer] and [skip], as `Poi.category` values. */
     val preferredCategories: Set<String> get() = prefer.map { it.category }.toSet()
     val skippedCategories: Set<String> get() = skip.map { it.category }.toSet()
@@ -153,4 +171,6 @@ data class StationSource(
     val providerId: String, val providerName: String, val publisherName: String, val trial: Boolean = false,
     /** The list operator's contact (API-CHANNEL-LIST `contact`), where problems are reported (AI-ROLES H-11). */
     val contact: String? = null,
+    /** The list's `channels[].regions` (geohash prefixes); empty for a channel of anywhere (REQ-CHANNEL-CONTROLS D-1). */
+    val regions: List<String> = emptyList(),
 )

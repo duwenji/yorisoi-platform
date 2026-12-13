@@ -90,6 +90,8 @@ object CommonPrompts {
         val maxChars: Int,
         val guideLength: String,
         val style: String? = null,
+        /** Whether the user is outside the regions of the channel in use (REQ-CHANNEL-CONTROLS D-1): the guard then says so. */
+        val outsideRegion: Boolean = false,
     ) {
         init {
             require(style == null || style in STYLES) { "Unknown narrator style $style" }
@@ -103,6 +105,7 @@ object CommonPrompts {
             "style" to style?.let { s -> STYLES.associateWith { it == s } },
             "mode" to mode.name.lowercase(),
             "cycle" to (mode == Mode.CYCLE),
+            "outside_region" to outsideRegion,
             "listening" to listening,
             "companion_role" to companionRole,
             "place_word" to placeWord,

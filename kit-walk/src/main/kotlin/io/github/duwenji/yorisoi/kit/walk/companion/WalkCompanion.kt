@@ -114,7 +114,7 @@ class WalkCompanion(
         val kind = kindOf(event)
         val instructions = kind.stationEvent?.let(channel::eventInstructions)
         val user = WalkPrompts.companionUser(prompts, situationVars(event, session, weather), kind, eventVars(event), instructions)
-        val system = prompts.render(WalkPrompts.Talk.SYSTEM, channel.companionSystemVars(pack, styleFor(event, style())))
+        val system = prompts.render(WalkPrompts.Talk.SYSTEM, channel.companionSystemVars(pack, styleFor(event, style()), guides.outsideRegion(channel)))
         // A bundle is kept to say later, so it is reviewed first; a line for an event is said at once (platform TALK-QUALITY C-5・C-6).
         return if (event is TalkEvent.Chats) guides.chatsReviewed(system, user) else guides.chat(system, user)
     }
