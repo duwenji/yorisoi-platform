@@ -12,6 +12,7 @@ import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.location.Location
+import android.view.MotionEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Marker for each facility kind; the colors double as the legend in the nearest-facilities bar. */
@@ -95,7 +97,7 @@ fun facilityColor(kind: FacilityKind) = when (kind) {
  * [walked] is the whole way; it is drawn as [walkedParts], solid, and [rode], the ways gone by
  * vehicle, dashed (platform RIDING R-9). Without them, all of [walked] is drawn solid.
  * With [fitWalked], the map shows the whole way, [rode] too, each time [walked] changes, as when
- * looking back on a walk with no [location].
+ * looking back on a walk with no [location]; again when the map's size changes, until it is touched.
  * With [up], the map turns so that bearing (degrees clockwise from north) is at the top, and a
  * small arrow shows north; null keeps north up.
  * [onTilesFailed] is called when OpenStreetMap tiles keep failing to download, so the screen
@@ -246,8 +248,10 @@ fun SpotMap(
         map.overlays += markers.rode
         map.overlays += markers.walked
         if (fitWalked && walked.size >= 2 && walked !== markers.fittedTo) {
-            fitTo(map, walked + rode.flatten(), density)
+            markers.fitBox = BoundingBox.fromGeoPointsSafe((walked + rode.flatten()).map { GeoPoint(it.lat, it.lon) })
+            markers.fitHeld = false
             markers.fittedTo = walked
+            fitTo(map, markers, density)
         }
         if (route != null) {
             val line = markers.route ?: Polyline(map).apply {
@@ -297,6 +301,8 @@ fun SpotMap(
         // Google's attribution changes with the area and comes with its logo; the screen draws both.
         if (tiles !is MapTiles.Google) map.overlays += copyright
         if (up != null) map.overlays += north
+        // Last, so it sees each touch first; it lets every touch through.
+        if (markers.fitBox != null) map.overlays += markers.touchWatch
         map.invalidate()
     }
 }
@@ -368,6 +374,16 @@ private class MapMarkers {
     var rode: List<Polyline> = emptyList()
     var rodeParts: List<List<LatLon>>? = null
     var fittedTo: List<LatLon>? = null
+    /** The area [fitTo] shows, and whether the user has touched the map since, which ends the fitting. */
+    var fitBox: BoundingBox? = null
+    var fitHeld = false
+    var fitWatched = false
+    val touchWatch = object : Overlay() {
+        override fun onTouchEvent(event: MotionEvent, mapView: MapView): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) fitHeld = true
+            return false
+        }
+    }
     var tiles: MapTiles? = null
     var selectedId: String? = null
     var recenterRequests = 0
@@ -406,16 +422,44 @@ private fun wayLine(map: MapView, points: List<LatLon>, density: Float, dashed: 
     setPoints(points.map { GeoPoint(it.lat, it.lon) })
 }
 
-/** Zooms [map] to show all of [points], once it has a size. */
-private fun fitTo(map: MapView, points: List<LatLon>, density: Float) {
-    val box = BoundingBox.fromGeoPointsSafe(points.map { GeoPoint(it.lat, it.lon) })
-    val border = (FIT_BORDER_DP * density).roundToInt()
-    if (map.isLayoutOccurred) {
-        map.zoomToBoundingBox(box, false, border)
-    } else {
-        map.addOnFirstLayoutListener { _, _, _, _, _ -> map.zoomToBoundingBox(box, false, border) }
+/**
+ * Zooms [map] to show [MapMarkers.fitBox], now if it has a size, and again each time its size
+ * changes until the user touches it: the size settles after the first layout, as when a sheet
+ * below the map is measured, and a fit to the first size leaves the way cut off.
+ */
+private fun fitTo(map: MapView, markers: MapMarkers, density: Float) {
+    if (!markers.fitWatched) {
+        markers.fitWatched = true
+        map.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                // After the layout, not in the middle of it.
+                map.post { if (!markers.fitHeld) markers.fitBox?.let { fitNow(map, it, density) } }
+            }
+        }
     }
+    if (map.isLayoutOccurred) markers.fitBox?.let { fitNow(map, it, density) }
 }
+
+/**
+ * Zooms [map] to show [box], no closer than its tiles go: osmdroid's own limit is far past them
+ * (it draws them enlarged), so a short way would be shown blurred. A way that never moved is shown
+ * at [POINT_ZOOM].
+ */
+private fun fitNow(map: MapView, box: BoundingBox, density: Float) {
+    if (map.width == 0 || map.height == 0) return
+    val tilesMax = map.tileProvider.tileSource.maximumZoomLevel.toDouble()
+    if (box.latitudeSpan == 0.0 && box.longitudeSpanWithDateLine == 0.0) {
+        map.controller.setZoom(min(POINT_ZOOM, tilesMax))
+        map.controller.setCenter(box.centerWithDateLine)
+        return
+    }
+    // On a small map, less room around the way, so there is room left to fit it in.
+    val border = min((FIT_BORDER_DP * density).roundToInt(), min(map.width, map.height) / 4)
+    map.zoomToBoundingBox(box, false, border, tilesMax, null)
+}
+
+/** A way that never moved: a few streets around it. */
+private const val POINT_ZOOM = 17.0
 
 /** Room around the way when the map fits it, so its ends aren't on the edge. */
 private const val FIT_BORDER_DP = 32
