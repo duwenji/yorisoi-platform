@@ -183,6 +183,7 @@ fun MainScreen(
     val station by viewModel.station.collectAsStateWithLifecycle()
     val stations by viewModel.stations.collectAsStateWithLifecycle()
     val regional by viewModel.regional.collectAsStateWithLifecycle()
+    val places by viewModel.places.collectAsStateWithLifecycle()
     // Taking a regional channel in asks first what it costs, as in the list (platform REQ-REGIONAL-CHANNELS F-5).
     val channelsModel: ChannelsViewModel = viewModel()
     val pendingUse by channelsModel.pendingUse.collectAsStateWithLifecycle()
@@ -193,7 +194,7 @@ fun MainScreen(
     val topBar = @Composable {
         MainTopBar(
             station = {
-                StationPicker(station, stations, viewModel::chooseStation, regional = regional, onUseRegional = { channelsModel.use(it.providerId, it.channel.id) })
+                StationPicker(station, stations, viewModel::chooseStation, regional = regional, onUseRegional = { channelsModel.use(it.providerId, it.channel.id) }, places = places)
             },
             canRefresh = hasLocationPermission && !loading,
             onRefresh = viewModel::refresh,

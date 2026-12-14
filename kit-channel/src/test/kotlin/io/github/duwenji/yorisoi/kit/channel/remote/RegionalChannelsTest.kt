@@ -12,7 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Instant
 
-/** REQ-REGIONAL-CHANNELS F-1・F-2・F-8・F-10, D-3・D-6・D-8. */
+/** REQ-REGIONAL-CHANNELS F-1・F-2・F-8・F-10・F-17・F-22, D-3・D-6・D-8. */
 class RegionalChannelsTest {
     // 浅草寺の本堂のあたり.
     private val lat = 35.7148
@@ -96,5 +96,36 @@ class RegionalChannelsTest {
         assertEquals("这一带有「浅草界隈ガイド」频道。另外还有2个。可以在频道选择中使用。", three.text(AppLanguage.ZH_HANS))
         assertEquals("이 지역에는 「浅草界隈ガイド」 채널이 있습니다. 그 밖에 2개가 더 있습니다. 채널 선택에서 사용할 수 있습니다.", three.text(AppLanguage.KO))
         assertEquals(one.text, one.text(AppLanguage.JA))
+    }
+
+    @Test
+    fun `channels are here, anywhere or elsewhere, by any length of prefix`() {
+        assertEquals(ChannelPlace(true, ChannelArea.HERE), RegionalChannels.place(listOf(here.take(5)), here))
+        // Shorter than the notices allow (D-6), still here (F-17).
+        assertEquals(ChannelPlace(true, ChannelArea.HERE), RegionalChannels.place(listOf("zz", here.take(2)), here))
+        assertEquals(ChannelPlace(true, ChannelArea.ELSEWHERE), RegionalChannels.place(listOf("u4pru"), here))
+        assertTrue(RegionalChannels.place(listOf("u4pru"), here).outside)
+        assertEquals(ChannelPlace.ANYWHERE, RegionalChannels.place(emptyList(), here))
+        assertEquals(ChannelPlace.ANYWHERE, RegionalChannels.place(listOf(""), here))
+    }
+
+    @Test
+    fun `before the place is known, a regional channel is with the others and never outside`() {
+        val p = RegionalChannels.place(listOf("u4pru"), RegionalChannels.here(null, null))
+        assertEquals(ChannelPlace(true, ChannelArea.ANYWHERE), p)
+        assertFalse(p.outside)
+        assertEquals(here, RegionalChannels.here(lat, lon))
+    }
+
+    @Test
+    fun `places of every list's channels, switched off lists too`() {
+        val osaka = listed("osaka-walk", "大阪さんぽ", listOf("xn0m7"))
+        val plain = listed("plain", "ふつう", emptyList())
+        val places = RegionalChannels.places(
+            listOf(provider("a", view(asakusa), view(plain)), provider("b", view(osaka, ListedStatus.INSTALLED), enabled = false)), here,
+        )
+        assertEquals(ChannelArea.HERE, places["a/asakusa-guide"]?.area)
+        assertEquals(ChannelPlace.ANYWHERE, places["a/plain"])
+        assertEquals(ChannelArea.ELSEWHERE, places["b/osaka-walk"]?.area)
     }
 }

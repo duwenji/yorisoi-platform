@@ -16,6 +16,7 @@ import io.github.duwenji.yorisoi.kit.channel.remote.RegionalNotices
 import io.github.duwenji.yorisoi.kit.channel.remote.RegionalNoticeStore
 import io.github.duwenji.yorisoi.kit.channel.remote.RegionalChannels
 import io.github.duwenji.yorisoi.kit.channel.remote.RegionalChannel
+import io.github.duwenji.yorisoi.kit.channel.remote.ChannelPlace
 import io.github.duwenji.yorisoi.kit.billing.PlusPlan
 import android.app.Application
 import android.app.NotificationChannel
@@ -163,6 +164,13 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
 
     /** The regional channels where the device is (platform REQ-REGIONAL-CHANNELS F-1), found on the device from the lists. */
     lateinit var regional: StateFlow<List<RegionalChannel>>
+        private set
+
+    /**
+     * Where each listed channel stands from the device, as `providerId/channelId` (platform REQ-REGIONAL-CHANNELS
+     * F-17・F-22): for the sections and marks of the channel choice and the list.
+     */
+    lateinit var places: StateFlow<Map<String, ChannelPlace>>
         private set
 
     /** Once a day a channel, kept with the other preferences (platform REQ-REGIONAL-CHANNELS F-10). */
@@ -345,6 +353,9 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         regional = combine(channels.providers, spots.location) { providers, here ->
             here?.let { RegionalChannels.near(it.latitude, it.longitude, providers) }.orEmpty()
         }.stateIn(appScope, SharingStarted.Eagerly, emptyList())
+        places = combine(channels.providers, spots.location) { providers, here ->
+            RegionalChannels.places(providers, RegionalChannels.here(here?.latitude, here?.longitude))
+        }.distinctUntilChanged().stateIn(appScope, SharingStarted.Eagerly, emptyMap())
         val choice = settings.settings.map { it.channelChoice }.stateIn(appScope, SharingStarted.Eagerly, settings.settings.value.channelChoice)
         stations = StationRepository(builtIn, profile.channels.standardId, choice, appScope, channels.stations)
         // Each line remembers the channel it was said on, for a report (platform AI-ROLES H-11).

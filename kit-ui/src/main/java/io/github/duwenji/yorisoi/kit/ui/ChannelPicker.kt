@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Radio
@@ -39,7 +40,8 @@ import io.github.duwenji.yorisoi.core.text.localized
 /**
  * A channel to choose in [ChannelPicker]: its [id], [name] and [summary] in the app's language, and
  * whether it offers that language ([inAppLanguage], platform REQ-LANGUAGES F-23). A regional
- * channel not yet taken in is [installed] false: choosing it takes it in first.
+ * channel not yet taken in is [installed] false: choosing it takes it in first. A channel with a
+ * region is [limited]; [outside] when the user is outside it (platform REQ-REGIONAL-CHANNELS D-15).
  */
 data class ChannelChoice(
     val id: String,
@@ -47,11 +49,15 @@ data class ChannelChoice(
     val summary: String,
     val inAppLanguage: Boolean = true,
     val installed: Boolean = true,
+    val limited: Boolean = false,
+    val outside: Boolean = false,
 )
 
 /**
  * The channel in use, as the main screen's title; tapping it lists the others, the [regional]
- * ones where the user is first (platform REQ-REGIONAL-CHANNELS F-4〜F-6). [onChoose] gets the id
+ * ones where the user is first (platform REQ-REGIONAL-CHANNELS F-4〜F-6), then those usable
+ * anywhere, then those for other areas (D-14). With [collapseElsewhere] the last are folded
+ * until tapped, but the channel in use is never folded away (D-16・F-20). [onChoose] gets the id
  * of an installed channel, [onUseRegional] one to take in.
  */
 @Composable
@@ -63,8 +69,10 @@ fun ChannelPicker(
     modifier: Modifier = Modifier,
     regional: List<ChannelChoice> = emptyList(),
     onUseRegional: (String) -> Unit = {},
+    collapseElsewhere: Boolean = false,
 ) {
     var open by remember { mutableStateOf(false) }
+    var elsewhereOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val selected = localized("選択中", "Selected", "已选择", "선택됨")
     Box(modifier) {
@@ -92,13 +100,32 @@ fun ChannelPicker(
                 }
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+        DropdownMenu(expanded = open, onDismissRequest = { open = false; elsewhereOpen = false }) {
+            // A regional channel here is in the first section only (D-14).
+            val rest = channels.filter { c -> regional.none { it.id == c.id } }
+            val (elsewhere, anywhere) = rest.partition { it.outside }
+            // The one in use stays in sight while the others for other areas are folded (D-16).
+            val shownCurrent = if (collapseElsewhere) elsewhere.filter { it.id == currentId } else emptyList()
+            val folded = if (collapseElsewhere) elsewhere - shownCurrent.toSet() else elsewhere
+            fun choose(c: ChannelChoice) {
+                open = false
+                elsewhereOpen = false
+                if (c.id != currentId) {
+                    // F-23: switching to a channel without the app's language says so.
+                    if (!c.inAppLanguage) Toast.makeText(context, LANGUAGE_NOTE, Toast.LENGTH_LONG).show()
+                    // REQ-REGIONAL-CHANNELS F-21: outside its area, a word, and the switch goes ahead.
+                    if (c.outside) Toast.makeText(context, OUTSIDE_NOTE, Toast.LENGTH_LONG).show()
+                    onChoose(c.id)
+                }
+            }
+            @Composable
+            fun item(c: ChannelChoice) = DropdownMenuItem(
+                text = { ChoiceText(c, c.summary) },
+                leadingIcon = { if (c.id == currentId) Icon(Icons.Filled.Check, contentDescription = selected) },
+                onClick = { choose(c) },
+            )
             if (regional.isNotEmpty()) {
-                Text(
-                    localized("この地域のチャンネル", "Channels for this area", "这一带的频道", "이 지역의 채널"),
-                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-                )
+                SectionTitle(HERE_TITLE)
                 regional.forEach { r ->
                     DropdownMenuItem(
                         text = {
@@ -123,28 +150,47 @@ fun ChannelPicker(
                 }
                 HorizontalDivider()
             }
-            channels.forEach { c ->
-                DropdownMenuItem(
-                    text = { ChoiceText(c, c.summary) },
-                    leadingIcon = { if (c.id == currentId) Icon(Icons.Filled.Check, contentDescription = selected) },
-                    onClick = {
-                        open = false
-                        if (c.id != currentId) {
-                            // F-23: switching to a channel without the app's language says so.
-                            if (!c.inAppLanguage) Toast.makeText(context, LANGUAGE_NOTE, Toast.LENGTH_LONG).show()
-                            onChoose(c.id)
-                        }
-                    },
-                )
+            // The section titles only when there is more than one kind (D-14).
+            if (anywhere.isNotEmpty() || shownCurrent.isNotEmpty()) {
+                if (regional.isNotEmpty() || elsewhere.isNotEmpty()) SectionTitle(ANYWHERE_TITLE)
+                shownCurrent.forEach { item(it) }
+                anywhere.forEach { item(it) }
+            }
+            if (folded.isNotEmpty()) {
+                HorizontalDivider()
+                if (collapseElsewhere) {
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                localized("$ELSEWHERE_TITLE（${folded.size}）", "$ELSEWHERE_TITLE (${folded.size})", "$ELSEWHERE_TITLE（${folded.size}）", "$ELSEWHERE_TITLE (${folded.size})"), style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        },
+                        trailingIcon = { Icon(if (elsewhereOpen) Icons.Filled.ArrowDropUp else Icons.Filled.ArrowDropDown, contentDescription = null) },
+                        onClick = { elsewhereOpen = !elsewhereOpen },
+                    )
+                } else {
+                    SectionTitle(ELSEWHERE_TITLE)
+                }
+                if (!collapseElsewhere || elsewhereOpen) folded.forEach { item(it) }
             }
         }
     }
 }
 
 @Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
 private fun ChoiceText(choice: ChannelChoice, summary: String) {
     Column(Modifier.padding(vertical = 4.dp)) {
         Text(choice.name, style = MaterialTheme.typography.bodyLarge)
+        RegionMark(choice.limited, choice.outside)
         if (!choice.inAppLanguage) LanguageMark()
         Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -158,6 +204,38 @@ fun LanguageMark() {
         style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary,
     )
 }
+
+/**
+ * That a channel has a region (「地域限定」), and that the user is outside it (「範囲の外」), when it does
+ * (platform REQ-REGIONAL-CHANNELS D-15・F-19). Nothing for a channel usable anywhere.
+ */
+@Composable
+fun RegionMark(limited: Boolean, outside: Boolean) {
+    if (!limited) return
+    Text(
+        if (outside) localized("地域限定・範囲の外", "Local · Outside its area", "限定地区・不在范围内", "지역 한정・범위 밖")
+        else localized("地域限定", "Local", "限定地区", "지역 한정"),
+        style = MaterialTheme.typography.labelSmall,
+        color = if (outside) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+    )
+}
+
+/** The section of the regional channels where the user is (platform REQ-REGIONAL-CHANNELS F-4). */
+val HERE_TITLE: String get() = localized("この地域のチャンネル", "Channels for this area", "这一带的频道", "이 지역의 채널")
+
+/** The section of channels usable wherever the user is (platform REQ-REGIONAL-CHANNELS D-14). */
+val ANYWHERE_TITLE: String get() = localized("どこでも使えるチャンネル", "Channels for anywhere", "随处可用的频道", "어디서나 쓸 수 있는 채널")
+
+/** The section of channels for other areas (platform REQ-REGIONAL-CHANNELS D-14). */
+val ELSEWHERE_TITLE: String get() = localized("ほかの地域のチャンネル", "Channels for other areas", "其他地区的频道", "다른 지역의 채널")
+
+/** What choosing a channel outside its area means (platform REQ-REGIONAL-CHANNELS F-21). */
+val OUTSIDE_NOTE: String get() = localized(
+    "今いる場所はこのチャンネルの案内の範囲の外です。範囲に入ると案内が増えます。",
+    "You are outside this channel's area. It guides more once you are in it.",
+    "你现在不在这个频道的导览范围内。进入范围后，讲解会更多。",
+    "지금 있는 곳은 이 채널의 안내 범위 밖입니다. 범위에 들어가면 안내가 늘어납니다.",
+)
 
 /** What choosing a channel without the app's language means (platform REQ-LANGUAGES F-23). */
 val LANGUAGE_NOTE: String get() = localized(
