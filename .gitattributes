@@ -4,6 +4,7 @@ gradlew text eol=lf
 *.bat text eol=crlf
 *.jar binary
 *.png binary
-# Channel packages must be LF: the channel format (API-CHANNEL-PACKAGE) rejects CR. Without this, a
+# Channel packages must be LF: the channel format (API-CHANNEL-PACKAGE) rejects CR. Without these, a
 # Windows checkout with core.autocrlf=true fails the test channels' own checks.
 kit-channel/src/test/resources/** text eol=lf
+kit-local-materials/src/test/resources/** text eol=lf
