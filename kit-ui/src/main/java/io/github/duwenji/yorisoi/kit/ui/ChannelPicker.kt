@@ -231,10 +231,10 @@ val ELSEWHERE_TITLE: String get() = localized("ほかの地域のチャンネル
 
 /** What choosing a channel outside its area means (platform REQ-REGIONAL-CHANNELS F-21). */
 val OUTSIDE_NOTE: String get() = localized(
-    "今いる場所はこのチャンネルの案内の範囲の外です。範囲に入ると案内が増えます。",
-    "You are outside this channel's area. It guides more once you are in it.",
-    "你现在不在这个频道的导览范围内。进入范围后，讲解会更多。",
-    "지금 있는 곳은 이 채널의 안내 범위 밖입니다. 범위에 들어가면 안내가 늘어납니다.",
+    "案内の範囲の外にいます。範囲に入ると案内が増えます。",
+    "You're outside its area. It guides more once you're in it.",
+    "你不在导览范围内。进入范围后讲解会更多。",
+    "안내 범위 밖에 있습니다. 범위에 들어가면 안내가 늘어납니다.",
 )
 
 /** What choosing a channel without the app's language means (platform REQ-LANGUAGES F-23). */
