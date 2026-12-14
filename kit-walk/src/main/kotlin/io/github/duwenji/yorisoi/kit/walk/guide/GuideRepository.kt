@@ -60,7 +60,8 @@ class GuideRepository(
 
     /**
      * The maker and the reviewer (platform TALK-QUALITY 第 2 部): narrations made ahead and bundles of chats are
-     * reviewed and rewritten before they are said (C-5); talk made on the spot gets the machine's check only (C-6・C-7).
+     * reviewed and rewritten before they are said (C-5 ①〜③); a narration made as the user comes to the spot is
+     * reviewed once and not rewritten (C-5 ④); other talk made on the spot gets the machine's check only (C-6・C-7).
      */
     val review = ContentReview(gateway)
 
@@ -177,8 +178,8 @@ class GuideRepository(
                     making.remove(cacheKey)
                 }
             } else {
-                // Made on the spot: the machine's check only (C-5・C-7).
-                GroundingCheck.withoutUngrounded(gateway.generate(Purpose.GUIDE, system, user), user).first
+                // Made on the spot: reviewed once, what is found taken out, not rewritten (C-5 ④).
+                review.make(Purpose.GUIDE, system, user, rewrite = false).text
             }
         }
         val guide = lines.guide(reply)

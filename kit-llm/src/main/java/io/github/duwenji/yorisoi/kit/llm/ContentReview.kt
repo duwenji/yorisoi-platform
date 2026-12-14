@@ -42,7 +42,8 @@ fun interface Narrator {
  * go against the situation (C-2), and the maker rewrites only those (C-3), until the reviewer finds nothing or
  * [maxRounds] rewrites are done (C-4・C-12). A bundle of chats is reviewed and rewritten whole (S-7).
  *
- * Kept talk is made this way ahead of time (C-5); talk that answers an event right away isn't (C-6).
+ * Kept talk is made this way ahead of time (C-5 ①〜③); a spot's narration made as the user comes to it is reviewed once
+ * and not rewritten (C-5 ④); talk that answers an event right away isn't reviewed (C-6).
  *
  * A first draft not in the app's [language] is asked for again once in it, and isn't reviewed (C-13): a review
  * and rewrites of it would keep its language. A rewrite not in the app's language is left out.
@@ -63,9 +64,11 @@ class ContentReview(
      * The narration for [system] and [user], reviewed. The first call is the one that counts; reviews and rewrites
      * carry its number (C-10). A failing review or rewrite ends the rounds with what was found so far.
      *
+     * @param rewrite whether what the reviewer finds is rewritten (C-3); when not, it is looked at once and the
+     * sentences found are taken out (C-5 ④). With no rounds (C-12) it isn't looked at either way.
      * @throws AiUnavailableException, [LanguageChangedException] or the service's failure, from the first call or a rewrite
      */
-    suspend fun make(purpose: Purpose, system: String, user: String): Reviewed {
+    suspend fun make(purpose: Purpose, system: String, user: String, rewrite: Boolean = true): Reviewed {
         val started = clock()
         val first = narrator.generate(purpose, system, user, null)
         val removed = mutableListOf<String>()
@@ -104,7 +107,7 @@ class ContentReview(
                 }
                 reviewed = true
                 issues += found
-                if (found.isEmpty() || issues.size > rounds) break
+                if (found.isEmpty() || issues.size > rounds || !rewrite) break
                 val rewritten = try {
                     narrator.generate(purpose, system, rewriteRequest(user, drafts.last(), found), first.reviewId)
                 } catch (e: CancellationException) {
