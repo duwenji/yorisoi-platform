@@ -2,6 +2,7 @@ package io.github.duwenji.yorisoi.kit.walk.ui
 
 import io.github.duwenji.yorisoi.kit.walk.R
 import io.github.duwenji.yorisoi.kit.channel.remote.RegionalChannel
+import io.github.duwenji.yorisoi.kit.channel.remote.ChannelPlace
 import io.github.duwenji.yorisoi.kit.walk.material.BitmapContent
 import io.github.duwenji.yorisoi.kit.llm.RelayQuota
 import io.github.duwenji.yorisoi.kit.geo.map.FacilityItem
@@ -121,6 +122,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Saved at once: mid-walk, the walk service picks the switch up and the new channel says hello. */
     /** The regional channels where the user is (platform REQ-REGIONAL-CHANNELS F-4). */
     val regional: StateFlow<List<RegionalChannel>> = app.regional
+
+    /** Where each listed channel stands from the user (platform REQ-REGIONAL-CHANNELS F-17). */
+    val places: StateFlow<Map<String, ChannelPlace>> = app.places
 
     fun chooseStation(id: String) = app.settings.save(app.settings.settings.value.copy(stationId = id))
 

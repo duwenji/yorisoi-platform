@@ -38,6 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.duwenji.yorisoi.kit.walk.station.AiCost
 import io.github.duwenji.yorisoi.kit.ui.ScreenBar
+import io.github.duwenji.yorisoi.kit.ui.ANYWHERE_TITLE
+import io.github.duwenji.yorisoi.kit.ui.ELSEWHERE_TITLE
+import io.github.duwenji.yorisoi.kit.ui.HERE_TITLE
+import io.github.duwenji.yorisoi.kit.ui.OUTSIDE_NOTE
+import io.github.duwenji.yorisoi.kit.ui.RegionMark
+import io.github.duwenji.yorisoi.kit.channel.remote.ChannelArea
+import io.github.duwenji.yorisoi.kit.channel.remote.ChannelPlace
 import io.github.duwenji.yorisoi.kit.channel.remote.ListedStatus
 import io.github.duwenji.yorisoi.kit.channel.remote.ListedView
 import io.github.duwenji.yorisoi.kit.channel.remote.ProviderView
@@ -62,6 +69,7 @@ fun ChannelsScreen(viewModel: ChannelsViewModel, onClose: () -> Unit) {
     val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
     val trials by viewModel.trials.collectAsStateWithLifecycle()
     val pendingUse by viewModel.pendingUse.collectAsStateWithLifecycle()
+    val places by viewModel.places.collectAsStateWithLifecycle()
     var adding by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
@@ -92,7 +100,7 @@ fun ChannelsScreen(viewModel: ChannelsViewModel, onClose: () -> Unit) {
             if (providers.isEmpty()) {
                 Text(stringResource(R.string.ch_no_lists), style = MaterialTheme.typography.bodyMedium)
             }
-            providers.forEach { ProviderCard(it, viewModel, enabled = !busy) }
+            providers.forEach { ProviderCard(it, viewModel, enabled = !busy, places) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { adding = true }, enabled = !busy) { Text(stringResource(R.string.ch_add_list)) }
                 // Never during a walk (API-CHANNEL-LIST 取得の時期).
@@ -102,7 +110,7 @@ fun ChannelsScreen(viewModel: ChannelsViewModel, onClose: () -> Unit) {
         }
     }
     if (adding) AddProviderDialog(onDismiss = { adding = false }, onAdd = { url, id -> viewModel.addProvider(url, id) { adding = false } })
-    pendingUse?.let { CostDialog(it.cost, onUse = viewModel::confirmUse, onCancel = viewModel::cancelUse) }
+    pendingUse?.let { CostDialog(it.cost, onUse = viewModel::confirmUse, onCancel = viewModel::cancelUse, outside = it.outside) }
 }
 
 /** That a channel doesn't offer the app's language (platform REQ-LANGUAGES D-8・F-23). */
@@ -113,7 +121,7 @@ internal fun LanguageMark() {
 
 /** What the channel asks of the AI, before it is used (platform AI-ROLES H-9). */
 @Composable
-internal fun CostDialog(cost: AiCost, onUse: () -> Unit, onCancel: () -> Unit) {
+internal fun CostDialog(cost: AiCost, onUse: () -> Unit, onCancel: () -> Unit, outside: Boolean = false) {
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.ch_use_ask, cost.name)) },
@@ -122,6 +130,8 @@ internal fun CostDialog(cost: AiCost, onUse: () -> Unit, onCancel: () -> Unit) {
                 Text(stringResource(R.string.ch_cost, cost.talk.label, cost.guideLabel, cost.maxCallsPerHour))
                 // F-23: a channel without the app's language says so before it is used.
                 if (cost.notInAppLanguage) Text(stringResource(R.string.lang_not_offered_note), color = MaterialTheme.colorScheme.error)
+                // platform REQ-REGIONAL-CHANNELS F-21: outside its area, said here, and it can still be used.
+                if (outside) Text(OUTSIDE_NOTE, color = MaterialTheme.colorScheme.error)
                 if (cost.moreThanStandard) {
                     Text(
                         if (cost.operatorAi) stringResource(R.string.ch_cost_more_operator)
@@ -144,7 +154,7 @@ internal fun CostDialog(cost: AiCost, onUse: () -> Unit, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun ProviderCard(view: ProviderView, viewModel: ChannelsViewModel, enabled: Boolean) {
+private fun ProviderCard(view: ProviderView, viewModel: ChannelsViewModel, enabled: Boolean, places: Map<String, ChannelPlace>) {
     var confirmRemove by rememberSaveable { mutableStateOf(false) }
     val p = view.record
     Card(Modifier.fillMaxWidth()) {
@@ -166,8 +176,17 @@ private fun ProviderCard(view: ProviderView, viewModel: ChannelsViewModel, enabl
             )
             if (!view.listValid && p.list != null) Text(stringResource(R.string.ch_list_expired), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             p.error?.let { Text(stringResource(R.string.ch_check_failed, it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-            // The channels in the app's language first (platform REQ-LANGUAGES D-8).
-            view.channels.sortedBy { !it.channel.offers(Languages.current.tag) }.forEach { ChannelRow(p.id, it, viewModel, enabled) }
+            // This area's, then anywhere's, then other areas' (platform REQ-REGIONAL-CHANNELS D-14), each in the app's
+            // language first (platform REQ-LANGUAGES D-8). The titles only when there is more than one kind.
+            val byArea = view.channels.groupBy { (places["${p.id}/${it.channel.id}"] ?: ChannelPlace.ANYWHERE).area }
+            ChannelArea.entries.forEach { area ->
+                val rows = byArea[area].orEmpty()
+                if (rows.isEmpty()) return@forEach
+                if (byArea.size > 1) Text(areaTitle(area), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                rows.sortedBy { !it.channel.offers(Languages.current.tag) }.forEach {
+                    ChannelRow(p.id, it, viewModel, enabled, places["${p.id}/${it.channel.id}"] ?: ChannelPlace.ANYWHERE)
+                }
+            }
             view.gone.forEach { c ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.ch_gone, c.id), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
@@ -190,11 +209,12 @@ private fun ProviderCard(view: ProviderView, viewModel: ChannelsViewModel, enabl
 }
 
 @Composable
-private fun ChannelRow(providerId: String, view: ListedView, viewModel: ChannelsViewModel, enabled: Boolean) {
+private fun ChannelRow(providerId: String, view: ListedView, viewModel: ChannelsViewModel, enabled: Boolean, place: ChannelPlace) {
     val c = view.channel
     Column(Modifier.fillMaxWidth().padding(top = 6.dp)) {
         val tag = Languages.current.tag
         Text(c.name(tag), style = MaterialTheme.typography.bodyLarge)
+        RegionMark(place.limited, place.outside)
         if (!c.offers(tag)) LanguageMark()
         Text(stringResource(R.string.ch_row, c.summary(tag), c.publisherName, c.version), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         c.publisherChange?.let { Text(stringResource(R.string.ch_key_moved, it.reason), style = MaterialTheme.typography.bodySmall) }
@@ -215,6 +235,13 @@ private fun ChannelRow(providerId: String, view: ListedView, viewModel: Channels
             if (view.installed != null) viewModel.reportTarget(providerId, c.id)?.let { ReportLink(it, null, stringResource(R.string.ch_report)) }
         }
     }
+}
+
+/** The title of the channels of [area] in a list (platform REQ-REGIONAL-CHANNELS D-14). */
+internal fun areaTitle(area: ChannelArea): String = when (area) {
+    ChannelArea.HERE -> HERE_TITLE
+    ChannelArea.ANYWHERE -> ANYWHERE_TITLE
+    ChannelArea.ELSEWHERE -> ELSEWHERE_TITLE
 }
 
 /** Developer mode: a publisher's own channel before review, from a test ticket's QR code (API-CHANNEL-LIST 試用チケット). */

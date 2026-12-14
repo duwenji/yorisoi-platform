@@ -8,6 +8,7 @@ import io.github.duwenji.yorisoi.kit.channel.report.ReportTarget
 import io.github.duwenji.yorisoi.kit.llm.AiRoute
 import io.github.duwenji.yorisoi.kit.walk.station.AiCost
 import io.github.duwenji.yorisoi.kit.channel.remote.ChannelNotice
+import io.github.duwenji.yorisoi.kit.channel.remote.ChannelPlace
 import io.github.duwenji.yorisoi.kit.channel.remote.ChannelSyncException
 import io.github.duwenji.yorisoi.kit.channel.remote.ProviderView
 import io.github.duwenji.yorisoi.kit.channel.remote.TrialChannel
@@ -22,8 +23,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** A channel just taken onto the device, and what it asks of the AI. */
-data class PendingUse(val providerId: String, val channelId: String, val cost: AiCost)
+/**
+ * A channel just taken onto the device, and what it asks of the AI; [outside] when the user is outside its area
+ * (platform REQ-REGIONAL-CHANNELS F-21).
+ */
+data class PendingUse(val providerId: String, val channelId: String, val cost: AiCost, val outside: Boolean = false)
 
 /** The providers the user added and the channels they deliver (API-CHANNEL-LIST 設定画面のリスト). */
 class ChannelsViewModel(application: Application) : AndroidViewModel(application) {
@@ -35,6 +39,9 @@ class ChannelsViewModel(application: Application) : AndroidViewModel(application
     val busy: StateFlow<Boolean> = channels.busy
     val walking: StateFlow<Boolean> = WalkService.walking
     val trials: StateFlow<List<TrialChannel>> = channels.trials
+
+    /** Where each listed channel stands from the user (platform REQ-REGIONAL-CHANNELS F-17). */
+    val places: StateFlow<Map<String, ChannelPlace>> = app.places
     val developerMode: StateFlow<Boolean> = app.settings.settings.map { it.developerMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, app.settings.settings.value.developerMode)
 
@@ -66,7 +73,7 @@ class ChannelsViewModel(application: Application) : AndroidViewModel(application
         val settings = app.settings.settings.value
         val operatorAi = settings.aiRoute == AiRoute.OPERATOR
         val limit = if (operatorAi) app.relay?.quota?.value?.limit else settings.dailyAiLimit
-        _pendingUse.value = PendingUse(providerId, channelId, AiCost.of(station, app.stations.byId(app.profile.channels.standardId), operatorAi, limit))
+        _pendingUse.value = PendingUse(providerId, channelId, AiCost.of(station, app.stations.byId(app.profile.channels.standardId), operatorAi, limit), outside = app.places.value[id]?.outside == true)
     }
 
     /** Who answers for an installed channel, for a report (platform AI-ROLES H-11). */

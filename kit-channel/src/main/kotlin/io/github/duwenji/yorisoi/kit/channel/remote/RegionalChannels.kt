@@ -15,6 +15,31 @@ data class RegionalChannel(val providerId: String, val channel: ListedChannel, v
     val notifies: Boolean get() = prefix.length >= RegionalChannels.NOTICE_MIN_PREFIX
 }
 
+/** Where a listed channel stands from the place the device is (REQ-REGIONAL-CHANNELS F-17・F-22). */
+enum class ChannelArea {
+    /** Its region holds the place. */
+    HERE,
+    /** It has no region, or the place isn't known yet. */
+    ANYWHERE,
+    /** It has a region, and the place is outside it. */
+    ELSEWHERE,
+}
+
+/**
+ * How a channel shows in the lists (REQ-REGIONAL-CHANNELS D-14・D-15).
+ *
+ * @param limited it has a region (「地域限定」), wherever the place is
+ */
+data class ChannelPlace(val limited: Boolean, val area: ChannelArea) {
+    /** The place is outside its region (「範囲の外」). */
+    val outside: Boolean get() = area == ChannelArea.ELSEWHERE
+
+    companion object {
+        /** A channel with no region, such as a built-in one. */
+        val ANYWHERE = ChannelPlace(limited = false, area = ChannelArea.ANYWHERE)
+    }
+}
+
 /**
  * Finds the regional channels for a place (REQ-REGIONAL-CHANNELS D-1・F-1・F-2): on the device, from the lists
  * already taken in, so the place isn't sent anywhere (N-1). The lists are already narrowed to this app's
@@ -29,6 +54,32 @@ object RegionalChannels {
 
     /** Listed statuses a channel can be used from: taken in already, or to be taken in now. */
     private val USABLE = setOf(ListedStatus.AVAILABLE, ListedStatus.INSTALLED, ListedStatus.UPDATE_PENDING)
+
+    /** The place as the geohash the regions are matched against, or null when it isn't known yet (F-22). */
+    fun here(lat: Double?, lon: Double?): String? =
+        if (lat == null || lon == null) null else Regions.geohash(lat, lon, PRECISION)
+
+    /**
+     * Where a channel with [regions] stands from [here] (F-17): any length of prefix counts, unlike the notices
+     * (D-6). While [here] isn't known, a regional channel is with those usable anywhere, never outside (F-22).
+     */
+    fun place(regions: List<String>, here: String?): ChannelPlace {
+        val own = regions.filter { it.isNotEmpty() }
+        if (own.isEmpty()) return ChannelPlace.ANYWHERE
+        val area = when {
+            here == null -> ChannelArea.ANYWHERE
+            own.any { here.startsWith(it) } -> ChannelArea.HERE
+            else -> ChannelArea.ELSEWHERE
+        }
+        return ChannelPlace(limited = true, area = area)
+    }
+
+    /**
+     * Where each channel of the lists stands from [here], as `providerId/channelId` (as a station in use is
+     * named). Every list counts, switched off or expired too, so a channel taken in from it is still marked.
+     */
+    fun places(providers: List<ProviderView>, here: String?): Map<String, ChannelPlace> =
+        providers.flatMap { p -> p.channels.map { v -> "${p.record.id}/${v.channel.id}" to place(v.channel.regions, here) } }.toMap()
 
     /** The regional channels at [lat], [lon], the narrowest region first, then by name (D-8). */
     fun near(lat: Double, lon: Double, providers: List<ProviderView>): List<RegionalChannel> {
