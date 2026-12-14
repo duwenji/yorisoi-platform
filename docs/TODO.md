@@ -29,6 +29,8 @@
 [API-AI-RELAY](contracts/API-AI-RELAY.md)。中継は開発用（yorisoi-console の `YorisoiAiRelay-dev`）と本番（`YorisoiAiRelay-prod`）。
 
 - [ ] 中継のモデルを Claude Haiku 4.5 に切り替えることがあれば、その前にアカウントで Anthropic のユースケースを申告する
+- [ ] P-1 の値段と上限を見直す（開発者の判断）。確かめる・作り直しの呼び出しを含めると 1 回約 0.002 ドルで、たっぷりプランは毎日 90 回ほどを超えると赤字（[費用と手取り](overview/value-proposition.md#費用と手取り)）
+- [ ] 確かめる AI を Qwen3 にしたあと、先に作った話・取り置きの雑談の指摘と作り直しの前後を記録で見る（TALK-QUALITY U-5）。効きが落ちていれば `model-review` を Haiku 4.5 に戻す
 
 ## 準備役（その場で調べて話す）
 
@@ -46,7 +48,7 @@
 - [ ] 散策の見つけ方の値（300 m）を散歩の記録で確かめる（REQ-FREQUENT-WAYS U-1）
 
 決めること:
-- 確かめる AI のモデルを Qwen3・Kimi K2.5 とも比べるか（TALK-QUALITY U-5）、準備役の指示も共通の枠にするか（U-3）、比べる道具を promptfoo に替えるか（U-9）
+- 準備役の指示も共通の枠にするか（TALK-QUALITY U-3）、比べる道具を promptfoo に替えるか（U-9）
 - 月・警報・新しい話題（REQ-ENVIRONMENT U-1〜U-4）
 
 ## その場の素材（スタジオ・一言）

@@ -151,6 +151,20 @@ class ContentReviewTest {
         assertEquals(4, calls.size)
     }
 
+    /** C-5 ④: looked at once, what is found taken out, not rewritten. */
+    @Test
+    fun `without rewrites, reviews once and takes out what is found`() = runBlocking {
+        val r = review(3, "法立寺です。昔は池がありました。静かです。", issues("昔は池がありました。"))
+            .make(Purpose.GUIDE, "s", user, rewrite = false)
+        assertEquals(Reviewed("法立寺です。静かです。", 0, true, listOf("昔は池がありました。")), r)
+        assertEquals(listOf(Purpose.GUIDE, Purpose.REVIEW), calls.map { it.first })
+        assertEquals("id1", calls[1].third)
+        calls.clear()
+        val none = review(0, "法立寺です。昔は池がありました。").make(Purpose.GUIDE, "s", user, rewrite = false)
+        assertEquals(Reviewed("法立寺です。昔は池がありました。", 0, false, emptyList()), none)
+        assertEquals(1, calls.size)
+    }
+
     @Test
     fun `with no rounds, only the machine looks`() = runBlocking {
         val r = review(0, "法立寺です。曹洞宗のお寺です。").make(Purpose.GUIDE, "s", user)
