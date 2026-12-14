@@ -19,10 +19,11 @@
 | ウェブの除外リストの決まりを確認する | [ウェブの除外リストの決まり](policies/web-exclusion.md) |
 | SanpoGuide の操作・試用・運用手順を読む | [SanpoGuide 手引き](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/manual/README.md) |
 | アプリの紹介のページとプライバシーポリシーを直す | [`site/`](../site/)（GitHub Pages で https://duwenji.github.io/yorisoi-platform/ に出る。アプリのリポジトリは非公開なので、ストアに出す公開のページはここに置く） |
+| サーバーとアプリをまとめて新しい版にする | [リリースの手順](operations/release.md)（点検の道具 [`tools/release/audit.sh`](../tools/release/audit.sh)、Issue の型「リリース」） |
 | エコシステムの未完了作業を確認する | [エコシステム TODO](TODO.md) |
 | 秘密メッセージ OpenAPI を検証する | [OpenAPI 手順](contracts/api/README.md) |
 
-`docs/` の下は、`overview/`（全体像・用語・方針）、`requirements/`（要件）、`contracts/`（契約。機械が読む定義は `contracts/api/`）、`policies/`（規程）と `TODO.md` に分けています。各アプリと yorisoi-console も同じ分け方（`design/`・`operations/`・`manual/` などを含む）にそろえています。
+`docs/` の下は、`overview/`（全体像・用語・方針）、`requirements/`（要件）、`contracts/`（契約。機械が読む定義は `contracts/api/`）、`policies/`（規程）、`operations/`（運用の手順）と `TODO.md` に分けています。各アプリと yorisoi-console も同じ分け方（`design/`・`operations/`・`manual/` などを含む）にそろえています。
 
 ## 文書の正本
 
