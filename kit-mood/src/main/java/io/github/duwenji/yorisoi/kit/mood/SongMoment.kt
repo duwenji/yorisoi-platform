@@ -19,6 +19,8 @@ enum class SongBlock(val json: String) {
     OTHER_AUDIO("other_audio"),
     /** No song of the season, time and weather kept on the device (F-34). */
     NO_SONG("no_song"),
+    /** A spot would come to be said while the song plays (F-23). */
+    SPOT_SOON("spot_soon"),
 }
 
 /**

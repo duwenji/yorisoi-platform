@@ -44,7 +44,8 @@ sealed interface TalkEvent {
     data class NearFacility(val advice: FacilityAdvice, val direction: String?) : TalkEvent
     data class Finish(val walk: WalkRecord) : TalkEvent
     /** A notable spot a little ahead (platform REQ-NEARBY-TALK F-10); [distanceM] to 50m, [direction] as for a facility. */
-    data class Preview(val poi: Poi, val distanceM: Int, val direction: String?) : TalkEvent
+    /** [toldOnArrival]: the spot is said on coming to it, so the preview may say so (platform REQ-NEARBY-TALK F-12). */
+    data class Preview(val poi: Poi, val distanceM: Int, val direction: String?, val toldOnArrival: Boolean = true) : TalkEvent
     /** A local event's venue a little ahead (platform REQ-LOCAL-EVENTS F-27); [at] is when, for its day. */
     data class EventPreview(val event: NearbyLocalEvent, val at: Long = System.currentTimeMillis()) : TalkEvent
     /**
@@ -242,6 +243,7 @@ class WalkCompanion(
             "category" to event.poi.category,
             "distance_m" to event.distanceM,
             "direction" to event.direction,
+            "told_on_arrival" to event.toldOnArrival,
         )
         is TalkEvent.EventPreview -> LocalEventTalk.previewVars(event.event, event.at)
         is TalkEvent.Finish -> mapOf(

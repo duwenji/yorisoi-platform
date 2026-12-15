@@ -427,6 +427,8 @@ class WalkService : LifecycleService() {
                 ?.let { makeGuideAhead(s, it.poi, it.distanceM.toInt()) }
         }
         val decision = TalkDecider.decide(situation)
+        // A season's song plays to its end (30〜60 s): the rest waits for it, but a turn in the weather (platform REQ-NEARBY-TALK F-25).
+        if (app.songPlayer.isPlaying && decision !is TalkDecision.WeatherTurn) return
         if (decision != TalkDecision.Nothing) {
             app.diagnostics.event("decision", DiagnosticFields.decision(decision) + DiagnosticFields.situation(situation))
         }
@@ -485,7 +487,9 @@ class WalkService : LifecycleService() {
                 app.feed.update(s)
                 researchSpot(s, location, decision.poi)
                 makeGuideAhead(s, decision.poi, decision.distanceM)
-                speakLine(app.narration.line(TalkEvent.Preview(decision.poi, decision.distanceM, decision.direction), s, weather))
+                // Promised a word on coming to it only where the channel says the spots (platform REQ-NEARBY-TALK F-12).
+                val toldOnArrival = TalkEventKind.SPOT in station.events
+                speakLine(app.narration.line(TalkEvent.Preview(decision.poi, decision.distanceM, decision.direction, toldOnArrival), s, weather))
             }
             is TalkDecision.EventPreview -> talk {
                 s.lastSpotTalkAt = now
@@ -869,8 +873,12 @@ class WalkService : LifecycleService() {
         val media = station.materials?.media
         val spots = station.talkable(app.spots.spots.value)
             .map { it to it.distanceFrom(location) }
-            // Within reach, or a spot a cue names reached a little earlier (REQ-CHANNEL-CONTROLS F-9a).
-            .filter { (poi, d) -> d <= TalkDecider.ANNOUNCE_RADIUS_M || (poi.id in s.cueReached && d <= TalkDecider.CUE_KEEP_RADIUS_M) }
+            // Within reach, a spot a cue names reached a little earlier (REQ-CHANNEL-CONTROLS F-9a), or a spot told of
+            // ahead a little wider (platform REQ-NEARBY-TALK F-11).
+            .filter { (poi, d) ->
+                d <= TalkDecider.ANNOUNCE_RADIUS_M || (poi.id in s.cueReached && d <= TalkDecider.CUE_KEEP_RADIUS_M) ||
+                    (poi.id in s.previewed && d <= TalkDecider.PREVIEWED_REACH_M)
+            }
             .map { (poi, d) ->
                 val already = poi.id in s.talkedAbout || s.visits.any { it.matches(poi) }
                 val last = if (already) null else app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()
@@ -883,6 +891,7 @@ class WalkService : LifecycleService() {
                     cue = cue,
                     planned = s.plan.stops.any { it.poiId == poi.id },
                     cueReachedAt = s.cueReached[poi.id],
+                    previewed = poi.id in s.previewed,
                 )
             }
         val inside = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
@@ -1105,8 +1114,28 @@ class WalkService : LifecycleService() {
         if (TalkEventKind.SONG !in station.events) return SongBlock.CHANNEL
         SongMoment.block(s.songsPlayed, s.lastSongAt, now)?.let { return it }
         if (!app.songPlayer.mayPlay(pauseOthers())) return if (inCall()) SongBlock.CALL else SongBlock.OTHER_AUDIO
+        // A spot to say within the song's length would be passed while it plays (platform REQ-NEARBY-TALK F-23).
+        if (spotSoon(s, station)) return SongBlock.SPOT_SOON
         val song = app.songs.pick(SongMoment.timeOfDay(app.skies.at(null, Instant.ofEpochMilli(now)).time), SongMoment.weather(weather), app.songs.recentlyPlayed())
         return if (song == null) SongBlock.NO_SONG else null
+    }
+
+    /**
+     * Whether a spot not talked of on this walk is within reach, or in front within reach of where the user will be at
+     * the end of a song (platform REQ-NEARBY-TALK F-23): it would be passed while the song plays to its end (F-25).
+     */
+    private fun spotSoon(s: WalkSession, station: Station): Boolean {
+        val location = lastLocation ?: return false
+        val heading = location.hasBearing() && location.speed >= MIN_HEADING_SPEED
+        val reach = TalkDecider.ANNOUNCE_RADIUS_M + (if (heading) location.speed else 0f) * SONG_MAX_SEC
+        return station.talkable(app.spots.spots.value).any { poi ->
+            if (poi.id in s.talkedAbout || poi.category in station.skippedCategories || s.visits.any { it.matches(poi) }) return@any false
+            val d = poi.distanceFrom(location)
+            if (d <= TalkDecider.ANNOUNCE_RADIUS_M) return@any true
+            if (d > reach) return@any false
+            val target = Location("").apply { latitude = poi.lat; longitude = poi.lon }
+            relativeDirection(location.bearing, location.bearingTo(target)) == "前方"
+        }
     }
 
     /** A call is on: the phone isn't in its normal audio mode (as [io.github.duwenji.yorisoi.kit.songs.SongPlayer.mayPlay] reads it). */
@@ -1276,7 +1305,8 @@ class WalkService : LifecycleService() {
         // A line that finishes generating after the walk ended is dropped, so it can't
         // re-post the ongoing walk notification.
         val s = session ?: return
-        // Whatever the companion says next, a song gives way to it (platform REQ-NEARBY-TALK F-25).
+        // A song plays to its end, as the rules wait for it (maybeTalk); a turn in the weather or what the user did
+        // (a channel switched) still says its line, and the song gives way to it (platform REQ-NEARBY-TALK F-25).
         if (app.songPlayer.isPlaying) lifecycleScope.launch { app.songPlayer.stop() }
         // How long it was quiet before this line (platform REQ-NEARBY-TALK F-41); null if it follows another on air.
         app.diagnostics.event("said", "text" to line.text, "spot" to line.spotName, "credit" to line.credit, "silenceMs" to s.silentMs(System.currentTimeMillis()))
@@ -1433,6 +1463,8 @@ class WalkService : LifecycleService() {
         private const val WEATHER_REFRESH_MS = 15 * 60_000L
         // Below walking pace (m/s) the reported heading is noise.
         private const val MIN_HEADING_SPEED = 0.5f
+        // The longest a season's song plays (platform REQ-NEARBY-TALK F-22), in seconds.
+        private const val SONG_MAX_SEC = 60f
 
         /** How often the municipality is looked at for a preparation (platform AGENT A-32 ②). */
         private const val RESEARCH_CHECK_MS = 60_000L
