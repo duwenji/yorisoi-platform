@@ -407,6 +407,21 @@ class TalkDeciderTest {
     }
 
     @Test
+    fun `on a train or a bus only a spot seen from the window is said, and nothing is told of ahead (platform RIDING R-13)`() {
+        val small = spot("小さな祠", 30f)
+        val notable = NearbySpot(Poi("浅草寺", "浅草寺", 35.0, 139.0, "寺院", mapOf("wikipedia" to "ja:浅草寺")), 40f, false, false)
+        val onTrain = calm.copy(transit = true, riding = true)
+        assertEquals(TalkDecision.Nothing, decide(onTrain.copy(spots = listOf(small))))
+        assertEquals(TalkDecision.Spot(notable.poi, 40), decide(onTrain.copy(spots = listOf(small, notable))))
+        val ahead = AheadSpot(Poi("雷門", "雷門", 35.0, 139.0, "史跡", mapOf("wikipedia" to "ja:雷門")), 250f, "前方")
+        assertEquals(TalkDecision.Nothing, decide(onTrain.copy(ahead = listOf(ahead))))
+        // Off the train, on foot, all as before; and a walk on foot that rides now and then keeps them (R-3).
+        assertEquals(TalkDecision.Spot(small.poi, 30), decide(onTrain.copy(riding = false, spots = listOf(small))))
+        assertEquals(TalkDecision.Spot(small.poi, 30), decide(calm.copy(riding = true, spots = listOf(small))))
+        assertTrue(decide(calm.copy(riding = true, ahead = listOf(ahead))) is TalkDecision.Preview)
+    }
+
+    @Test
     fun `the walk's rules, in order, and those a channel can't switch off`() {
         assertEquals(
             listOf("weather", "greeting", "regional", "previewed spot", "spot", "point", "preview", "sunset", "facility", "cued spot", "rest", "milestone", "chat"),

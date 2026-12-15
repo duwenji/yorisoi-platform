@@ -11,12 +11,28 @@ data class PlannedStop(
     val lon: Double,
 )
 
+/**
+ * How the user goes about this walk, chosen in the plan (platform RIDING R-11〜R-15): on foot, by bicycle, or on foot
+ * with trains and buses between. [json] is the value kept with the walk.
+ */
+enum class Transport(val json: String) {
+    WALK("walk"),
+    BICYCLE("bicycle"),
+    TRANSIT("transit"),
+    ;
+
+    companion object {
+        fun of(json: String?): Transport = entries.firstOrNull { it.json == json } ?: WALK
+    }
+}
+
 data class WalkPlan(
     val themeCategory: String? = null,
     val durationMinutes: Int? = null,
     val distanceKm: Int? = null,
     val note: String? = null,
     val stops: List<PlannedStop> = emptyList(),
+    val transport: Transport = Transport.WALK,
 ) {
     fun promptSummary(): String? = buildList {
         themeCategory?.takeIf { it.isNotBlank() }?.let { add("テーマ: $it") }
@@ -38,6 +54,7 @@ object WalkPlanJson {
         .put("durationMinutes", plan.durationMinutes ?: JSONObject.NULL)
         .put("distanceKm", plan.distanceKm ?: JSONObject.NULL)
         .put("note", plan.note ?: JSONObject.NULL)
+        .put("transport", plan.transport.json)
         .put("stops", JSONArray().apply {
             plan.stops.forEach { stop ->
                 put(
@@ -56,6 +73,8 @@ object WalkPlanJson {
         durationMinutes = json.optionalInt("durationMinutes"),
         distanceKm = json.optionalInt("distanceKm"),
         note = json.optionalString("note"),
+        // Walks kept before the choice were on foot.
+        transport = Transport.of(json.optionalString("transport")),
         stops = json.getJSONArray("stops").let { stops ->
             (0 until stops.length()).map { index ->
                 val stop = stops.getJSONObject(index)

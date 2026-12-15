@@ -54,6 +54,7 @@ object GuidePrompt {
         riding: Boolean = false,
         researched: List<Map<String, Any?>>? = null,
         refs: List<SpotRef> = emptyList(),
+        bicycle: Boolean = false,
     ): Map<String, Any?> = mapOf(
         "name" to poi.name,
         "category" to poi.category,
@@ -72,6 +73,8 @@ object GuidePrompt {
         "facts" to facts(poi)?.let { mapOf("lines" to it) },
         "previewed" to previewed,
         "riding" to riding,
+        // The walk is by bicycle (platform RIDING R-14).
+        "bicycle" to bicycle,
         // What the preparer looked up of the spot (platform AGENT A-41・A-43), when it did.
         "researched" to researched?.takeIf { it.isNotEmpty() }?.let { mapOf("facts" to it) },
         "nearby" to Surroundings.guideVars(nearby.filter { it.poi.id != poi.id }),

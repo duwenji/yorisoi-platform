@@ -163,6 +163,9 @@ class WalkCompanion(
                     // Gone by vehicle: not walked, so the AI doesn't speak of it as walked (platform RIDING R-6).
                     "ride_km" to s.ridingDistanceM.takeIf { it >= MIN_RIDE_TOLD_M }?.let(::km),
                     "riding" to s.riding,
+                    // How the user goes about the walk, as chosen in the plan (platform RIDING R-14).
+                    "bicycle" to (s.plan.transport == Transport.BICYCLE),
+                    "transit" to (s.plan.transport == Transport.TRANSIT),
                     "spots" to s.visits.joinToString("、") { it.name }.ifEmpty { null },
                 )
             },

@@ -129,6 +129,7 @@ class GuideRepository(
         riding: Boolean = false,
         researched: SpotHint? = null,
         refs: List<io.github.duwenji.yorisoi.kit.geo.SpotRef> = emptyList(),
+        bicycle: Boolean = false,
     ): String {
         val settings = settingsRepo.settings.value
         check(settings.isConfigured) { "No AI service is set up" }
@@ -145,6 +146,8 @@ class GuideRepository(
         // So does one for a spot passed by vehicle (platform RIDING R-6).
         // In the app's language: one made before the language changed isn't used (platform REQ-LANGUAGES F-2).
         val cacheKey = "${Languages.current.tag}/$ai/${channel.key}/${channel.guideLength}/${poi.id}/$share/$from" + (if (previewed) "/previewed" else "") + (if (riding) "/riding" else "") +
+            // A walk by bicycle is told without walking words (platform RIDING R-14).
+            (if (bicycle) "/bicycle" else "") +
             // A narration with researched hints is kept apart from one without, and by the hints (platform AGENT A-41).
             (researched?.let { "/researched:${it.key}" } ?: "") +
             // So is one given 参考の文章, by them (platform REQ-SPOT-REFERENCES F-16).
@@ -163,7 +166,7 @@ class GuideRepository(
             // Made ahead, it names no distance: the user will be nearer when it is said.
             val user = prompts.render(
                 WalkPrompts.Guide.USER,
-                GuidePrompt.spotVars(poi, distanceM.takeUnless { madeAhead }, share, grounds, sky, moodTone, nearby, previewed, riding, researched?.facts, refs),
+                GuidePrompt.spotVars(poi, distanceM.takeUnless { madeAhead }, share, grounds, sky, moodTone, nearby, previewed, riding, researched?.facts, refs, bicycle),
             )
             if (madeAhead) {
                 // Made ahead and reviewed (TALK-QUALITY C-5 ③); asked for again meanwhile, it is waited for.

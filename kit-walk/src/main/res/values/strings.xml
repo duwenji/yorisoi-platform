@@ -276,6 +276,10 @@
     <string name="plan_start_without">プランなしですぐ開始</string>
     <string name="plan_start_with">このプランで散策を開始</string>
     <string name="plan_theme">テーマ</string>
+    <string name="plan_transport">移動の手段</string>
+    <string name="plan_transport_walk">徒歩</string>
+    <string name="plan_transport_bicycle">自転車</string>
+    <string name="plan_transport_transit">電車・バスも</string>
     <string name="plan_time">時間の目安</string>
     <string name="plan_distance">距離の目安</string>
     <string name="plan_any">指定なし</string>

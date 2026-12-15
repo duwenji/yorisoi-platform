@@ -470,7 +470,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         )
         val producers = Producers(
             listOf(
-                AiGuideProducer(guides, settings, surroundings, previewed = { it in feed.previewed.value }, riding = { feed.riding.value }, researched = { agent.spotHint(it) }, sky = { skies.at(feed.weather.value) },
+                AiGuideProducer(guides, settings, surroundings, previewed = { it in feed.previewed.value }, riding = { feed.riding.value }, bicycle = { feed.bicycle.value }, researched = { agent.spotHint(it) }, sky = { skies.at(feed.weather.value) },
                     // The spot's 参考の文章 (platform REQ-SPOT-REFERENCES F-16・F-19).
                     references = { poi, station -> if (station.manifest.guideRefs) references.around(LatLon(poi.lat, poi.lon)).forGuide(poi) else emptyList() },
                 ),

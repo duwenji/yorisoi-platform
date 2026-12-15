@@ -64,6 +64,8 @@ class AiGuideProducer(
     private val previewed: (String) -> Boolean = { false },
     /** Whether the user is riding a vehicle now (platform RIDING R-3). */
     private val riding: () -> Boolean = { false },
+    /** Whether this walk is by bicycle (platform RIDING R-14). */
+    private val bicycle: () -> Boolean = { false },
     /** What the preparer looked up of a spot, by its id (platform AGENT A-41). */
     private val researched: (String) -> SpotHint? = { null },
     /** The sky and the weather now (platform REQ-ENVIRONMENT F-10). */
@@ -89,6 +91,7 @@ class AiGuideProducer(
                     riding(),
                     researched(spot.poi.id),
                     references(spot.poi, station),
+                    bicycle = bicycle(),
                 )
             } catch (e: IllegalStateException) {
                 if (guides.limitReached()) return MaterialResult.Unavailable(Reason.LIMIT) else throw e

@@ -63,6 +63,7 @@ import io.github.duwenji.yorisoi.kit.voice.AmbientPlayer
 import io.github.duwenji.yorisoi.kit.walk.R
 import io.github.duwenji.yorisoi.kit.walk.app.WalkApplication
 import io.github.duwenji.yorisoi.kit.walk.companion.AheadSpot
+import io.github.duwenji.yorisoi.kit.walk.companion.Transport
 import io.github.duwenji.yorisoi.kit.walk.companion.FacilityAdvice
 import io.github.duwenji.yorisoi.kit.walk.companion.LineSource
 import io.github.duwenji.yorisoi.kit.walk.companion.NearbySpot
@@ -422,6 +423,8 @@ class WalkService : LifecycleService() {
         if (TalkEventKind.SPOT in station.events) {
             nearby(s, location, station, now).ahead
                 .filter { it.poi.category !in station.skippedCategories }
+                // On a train or a bus, only what would be said from the window (platform RIDING R-13).
+                .filter { !(s.riding && s.plan.transport == Transport.TRANSIT) || TalkDecider.seenFromVehicle(it.poi) }
                 .minByOrNull { it.distanceM }
                 ?.takeIf { TalkDecider.spotGapOpenOnArrival(now, s.lastSpotTalkAt, situation.level.spotGapMs, it.distanceM, location.speed) }
                 ?.let { makeGuideAhead(s, it.poi, it.distanceM.toInt()) }
@@ -855,6 +858,7 @@ class WalkService : LifecycleService() {
             researchedKnown = research?.next(now) != null,
             eventAhead = eventAhead(s, location, station, now),
             riding = s.riding,
+            transit = s.plan.transport == Transport.TRANSIT,
         )
     }
 

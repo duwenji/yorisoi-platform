@@ -136,7 +136,8 @@ abstract class WalkActivity : ComponentActivity() {
                             screen = Screen.MAIN
                         },
                         onStartWithPlan = { startWalk(viewModel.planDraft.value) },
-                        onStartWithoutPlan = { startWalk(WalkPlan()) },
+                        // How the user goes about it isn't part of the plan's wishes: it stays (platform RIDING R-11).
+                        onStartWithoutPlan = { startWalk(WalkPlan(transport = viewModel.planDraft.value.transport)) },
                     )
                     Screen.MAIN -> MainScreen(
                         viewModel = viewModel,

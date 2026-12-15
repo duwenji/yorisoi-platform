@@ -178,12 +178,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Whether the plan offers how the user goes about the walk (platform RIDING R-11). */
+    val transports: Boolean get() = app.profile.transports
+
     fun updatePlan(transform: (WalkPlan) -> WalkPlan) {
         _planDraft.update(transform)
     }
 
     fun resetPlanDraft() {
-        _planDraft.value = WalkPlan()
+        // The transport chosen last stays for the next walk (platform RIDING R-11).
+        _planDraft.value = WalkPlan(transport = _planDraft.value.transport)
     }
 
     val facilities: StateFlow<List<FacilityItem>> = combine(app.spots.facilities, app.spots.location) { list, loc ->
