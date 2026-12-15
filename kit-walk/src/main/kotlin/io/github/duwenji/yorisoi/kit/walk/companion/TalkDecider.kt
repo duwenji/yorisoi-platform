@@ -27,6 +27,8 @@ import io.github.duwenji.yorisoi.kit.companion.ChatTopic
  * @param cue the channel's cue for this spot that would fire now, if any
  * @param cueReachedAt when the spot first came within [TalkDecider.ANNOUNCE_RADIUS_M] with its cue on this walk: it is
  *   kept a while after the user moves on, so a talk on air then doesn't lose it (REQ-CHANNEL-CONTROLS F-9a)
+ * @param previewed told of ahead on this walk (platform REQ-NEARBY-TALK F-11): it is in the list up to
+ *   [TalkDecider.PREVIEWED_REACH_M], and said on coming to it without waiting for the gap between spot talks
  */
 data class NearbySpot(
     val poi: Poi,
@@ -37,13 +39,15 @@ data class NearbySpot(
     val planned: Boolean = false,
     val visitedRecently: Boolean = false,
     val cueReachedAt: Long? = null,
+    val previewed: Boolean = false,
 )
 
 /**
  * A notable spot a little ahead of the user, worth telling of before arriving (platform
  * REQ-NEARBY-TALK F-10): not talked about or told of on this walk, nor visited less than a day ago.
+ * [passM]: how far to the side the way, kept straight, passes it; null when not known.
  */
-data class AheadSpot(val poi: Poi, val distanceM: Float, val direction: String?)
+data class AheadSpot(val poi: Poi, val distanceM: Float, val direction: String?, val passM: Float? = null)
 
 /**
  * Everything [TalkDecider] reads, as plain values gathered by the walk service each time.
@@ -199,6 +203,12 @@ object TalkDecider {
     const val REST_MINUTES = 4
     /** A spot this far ahead may be told of before arriving (platform REQ-NEARBY-TALK F-10). */
     const val PREVIEW_RADIUS_M = 300f
+
+    /**
+     * How near a spot told of ahead is said on coming to it (platform REQ-NEARBY-TALK F-11): a little wider than
+     * [ANNOUNCE_RADIUS_M], as the way can pass a spot seen ahead at a side.
+     */
+    const val PREVIEWED_REACH_M = 100f
     /** Only spots this notable ([Poi.notability]: with a wikipedia or wikidata link) are told of ahead. */
     const val PREVIEW_NOTABILITY = 2
     /**
@@ -222,6 +232,15 @@ object TalkDecider {
         // A regional channel here: told once, before the spots, as it's about how to be guided here. No AI, so it's
         // instant and the sunset and facilities follow straight after (platform REQ-REGIONAL-CHANNELS D-10).
         Rule("regional") { s -> s.regionalNotice?.let(TalkDecision::Regional) },
+        // A spot told of ahead is said on coming to it, without waiting for the gap between spot talks: the preview
+        // started that gap again, and at a bicycle's speed the spot comes before it is over (platform REQ-NEARBY-TALK F-11).
+        // A spot a cue names within reach goes first, as for the spots below.
+        Rule("previewed spot", setOf(WalkGate.MOVING, WalkGate.SETTLED)) { s ->
+            if (TalkEventKind.SPOT !in s.events || cuedNear(s) != null) return@Rule null
+            s.spots.filter { it.previewed && !it.alreadyThisWalk && it.cue == null && it.distanceM <= PREVIEWED_REACH_M }
+                .minByOrNull { it.distanceM }
+                ?.let { TalkDecision.Spot(it.poi, it.distanceM.toInt()) }
+        },
         Rule("spot", setOf(WalkGate.SPOT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
             // A spot a cue names is waited for, near or a little ahead: another's talk now would take its time (the
             // "cued spot" rule below; REQ-CHANNEL-CONTROLS F-7・F-8).
@@ -257,6 +276,9 @@ object TalkDecider {
             s.ahead
                 .filter { it.poi.notability >= PREVIEW_NOTABILITY && it.poi.category !in s.skippedCategories }
                 .filter { it.distanceM > ANNOUNCE_RADIUS_M && it.distanceM <= PREVIEW_RADIUS_M }
+                // Only one the way will pass near enough to be said on coming to it (platform REQ-NEARBY-TALK F-10・D-26):
+                // "ahead" spans 45° each side, and a spot far to a side would be told of and then passed unsaid.
+                .filter { it.passM == null || it.passM <= PREVIEWED_REACH_M }
                 .minWithOrNull(
                     compareBy<AheadSpot> { if (it.poi.category in s.preferredCategories) 0 else 1 }
                         .thenByDescending { it.poi.notability }

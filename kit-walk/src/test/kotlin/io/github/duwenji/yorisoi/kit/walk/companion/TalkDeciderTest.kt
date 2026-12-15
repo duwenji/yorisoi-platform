@@ -61,7 +61,8 @@ class TalkDeciderTest {
         planned: Boolean = false,
         visitedRecently: Boolean = false,
         cueReachedAt: Long? = null,
-    ) = NearbySpot(poi(name, category), distanceM, already, visitedBefore, cue, planned, visitedRecently, cueReachedAt)
+        previewed: Boolean = false,
+    ) = NearbySpot(poi(name, category), distanceM, already, visitedBefore, cue, planned, visitedRecently, cueReachedAt, previewed)
     private fun cue(key: String) = CueFire(Cue(key, Trigger.Point(35.0, 139.0, 50), null, Repeat.ONCE_PER_WALK, emptyList()), Subject.None, key)
 
     /** Clear now, a thunderstorm within the next quarter hour. */
@@ -387,9 +388,37 @@ class TalkDeciderTest {
     }
 
     @Test
+    fun `a spot told of ahead is said on coming to it, though the preview started the spot gap again (REQ-NEARBY-TALK F-11)`() {
+        // Previewed a minute ago at a bicycle's speed: the gap between spot talks (2 min) isn't over yet.
+        val justPreviewed = calm.copy(lastSpotTalkAt = now - minute)
+        assertEquals(TalkDecision.Nothing, decide(justPreviewed.copy(spots = listOf(spot("八幡宮", 40f)))))
+        assertEquals(TalkDecision.Spot(poi("八幡宮"), 40), decide(justPreviewed.copy(spots = listOf(spot("八幡宮", 40f, previewed = true)))))
+        // A little wider than a spot's reach, as the way can pass it at a side; not farther.
+        assertEquals(TalkDecision.Spot(poi("八幡宮"), 90), decide(justPreviewed.copy(spots = listOf(spot("八幡宮", 90f, previewed = true)))))
+        assertEquals(TalkDecision.Nothing, decide(justPreviewed.copy(spots = listOf(spot("八幡宮", 120f, previewed = true)))))
+        // Once, and not where the channel doesn't say the spots.
+        assertEquals(TalkDecision.Nothing, decide(justPreviewed.copy(spots = listOf(spot("八幡宮", 40f, previewed = true, already = true)))))
+        assertEquals(
+            TalkDecision.Nothing,
+            decide(justPreviewed.copy(events = allEvents - TalkEventKind.SPOT, spots = listOf(spot("八幡宮", 40f, previewed = true)))),
+        )
+        // Riding a vehicle too (platform RIDING R-3).
+        assertEquals(TalkDecision.Spot(poi("八幡宮"), 40), decide(justPreviewed.copy(riding = true, spots = listOf(spot("八幡宮", 40f, previewed = true)))))
+    }
+
+    @Test
+    fun `a spot ahead is told of only if the way passes near enough to say it on coming (REQ-NEARBY-TALK F-10・D-26)`() {
+        // 250 m ahead, 30° to a side: the way passes it 125 m off, beyond where a told-of spot is said (100 m).
+        val shrine = Poi("宝町稲荷神社", "宝町稲荷神社", 35.0, 139.0, "神社", mapOf("wikipedia" to "ja:宝町稲荷神社"))
+        val offside = calm.copy(ahead = listOf(AheadSpot(shrine, 250f, "前方", passM = 125f)))
+        assertEquals(TalkDecision.Nothing, decide(offside))
+        assertTrue(decide(offside.copy(ahead = listOf(AheadSpot(shrine, 250f, "前方", passM = 80f)))) is TalkDecision.Preview)
+    }
+
+    @Test
     fun `the walk's rules, in order, and those a channel can't switch off`() {
         assertEquals(
-            listOf("weather", "greeting", "regional", "spot", "point", "preview", "sunset", "facility", "cued spot", "rest", "milestone", "chat"),
+            listOf("weather", "greeting", "regional", "previewed spot", "spot", "point", "preview", "sunset", "facility", "cued spot", "rest", "milestone", "chat"),
             TalkDecider.rules.map { it.name },
         )
         // ECOSYSTEM E-6: what the profile lists as events a channel can't stop (channel-package-format.md F-4).
