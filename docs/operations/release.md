@@ -41,8 +41,19 @@ yorisoi-platform で Issue の型「リリース」を選んで作る。題は�
 
 ```bash
 aws sso login --profile sanpo-dev     # 開発者
-tools/release/audit.sh --aws > audit.md
+tools/release/audit.sh --aws > "$TEMP/audit.md"
 ```
+
+`audit.sh` は bash のスクリプトで、Windows では Git for Windows の Git Bash で流す（VS Code ならターミナルの［＋］の横の ▼ から「Git Bash」）。パスの形（`cygpath`）、`cdk diff` の `MSYS_NO_PATHCONV=1`、`AWS_PROFILE`（既定 `sanpo-dev`）と Play の鍵の場所はスクリプトが決めるので、ほかに設定は要らない。PowerShell から呼ぶときは、出力を bash の中でファイルに書く。PowerShell の `>` で受けると、日本語が化けることがある。
+
+```powershell
+& "C:\Program Files\Git\bin\bash.exe" -c 'cd /c/Dev/apps/yorisoi-platform && tools/release/audit.sh --aws > "$TEMP/audit.md"'
+```
+
+- 前提: `gh` にログインしている（開いている PR）、`node` がある（Play の状態・`npx cdk`）、`--aws` では SSO が切れていない（切れていると出力にそう書く）
+- リポジトリは、このリポジトリと同じフォルダに `yorisoi-*` の名前で並んでいるものとする。違う場所なら `ROOT=<フォルダ>` を付ける
+- `--aws` は本番 4 スタックの `cdk diff` を取るので数分かかる
+- 出力はリポジトリの外（`$TEMP` など）に置き、コミットしない
 
 `audit.sh` は何も変えない。次を集めて Markdown で出す。出力を Issue に貼る。
 
