@@ -45,8 +45,9 @@ data class NearbySpot(
 /**
  * A notable spot a little ahead of the user, worth telling of before arriving (platform
  * REQ-NEARBY-TALK F-10): not talked about or told of on this walk, nor visited less than a day ago.
+ * [passM]: how far to the side the way, kept straight, passes it; null when not known.
  */
-data class AheadSpot(val poi: Poi, val distanceM: Float, val direction: String?)
+data class AheadSpot(val poi: Poi, val distanceM: Float, val direction: String?, val passM: Float? = null)
 
 /**
  * Everything [TalkDecider] reads, as plain values gathered by the walk service each time.
@@ -275,6 +276,9 @@ object TalkDecider {
             s.ahead
                 .filter { it.poi.notability >= PREVIEW_NOTABILITY && it.poi.category !in s.skippedCategories }
                 .filter { it.distanceM > ANNOUNCE_RADIUS_M && it.distanceM <= PREVIEW_RADIUS_M }
+                // Only one the way will pass near enough to be said on coming to it (platform REQ-NEARBY-TALK F-10・D-26):
+                // "ahead" spans 45° each side, and a spot far to a side would be told of and then passed unsaid.
+                .filter { it.passM == null || it.passM <= PREVIEWED_REACH_M }
                 .minWithOrNull(
                     compareBy<AheadSpot> { if (it.poi.category in s.preferredCategories) 0 else 1 }
                         .thenByDescending { it.poi.notability }

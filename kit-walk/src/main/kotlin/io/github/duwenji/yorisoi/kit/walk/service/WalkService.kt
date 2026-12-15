@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.kit.walk.service
 
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.flow.drop
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
@@ -124,6 +126,9 @@ class WalkService : LifecycleService() {
 
     private var session: WalkSession? = null
     private var lastLocation: Location? = null
+
+    /** The way the user last went while moving, kept while stopped: a song is chosen by what lies that way (F-23). */
+    private var lastHeading: Float? = null
     private var weather: Weather? = null
 
     /** The preparer's work on this walk (platform AGENT A-32・A-39); null between walks. */
@@ -194,6 +199,7 @@ class WalkService : LifecycleService() {
             // A channel on trial says so first (API-CHANNEL-LIST 試用チケット).
             app.stations.current.value.takeIf { it.source?.trial == true }?.let { s.pendingGreeting = greetingOf(it) }
             session = s
+            lastHeading = null
             if (app.settings.settings.value.developerMode) startDiagnostics(s)
             app.feed.startWalk(s)
             app.songs.startWalk()
@@ -337,6 +343,7 @@ class WalkService : LifecycleService() {
     private fun onLocation(location: Location) {
         val s = session ?: return
         lastLocation = location
+        if (location.hasBearing() && location.speed >= MIN_HEADING_SPEED) lastHeading = location.bearing
         // The greeting is made before the spot search: the spots around it must be measured from here, not from where
         // the last search was (the last walk's, when this one starts somewhere else).
         app.spots.moveTo(location)
@@ -1121,22 +1128,29 @@ class WalkService : LifecycleService() {
     }
 
     /**
-     * Whether a spot not talked of on this walk is within reach, or in front within reach of where the user will be at
-     * the end of a song (platform REQ-NEARBY-TALK F-23): it would be passed while the song plays to its end (F-25).
+     * Whether a spot not talked of on this walk is within reach, or within reach of where the user may be at the end of
+     * a song (platform REQ-NEARBY-TALK F-23): it would be passed while the song plays to its end (F-25). Stopped, the
+     * user may set off during the song: at least [movingSpeedMps], the way last gone, or any way before the first move.
      */
     private fun spotSoon(s: WalkSession, station: Station): Boolean {
         val location = lastLocation ?: return false
-        val heading = location.hasBearing() && location.speed >= MIN_HEADING_SPEED
-        val reach = TalkDecider.ANNOUNCE_RADIUS_M + (if (heading) location.speed else 0f) * SONG_MAX_SEC
+        val moving = location.hasBearing() && location.speed >= MIN_HEADING_SPEED
+        val heading = if (moving) location.bearing else lastHeading
+        val reach = TalkDecider.ANNOUNCE_RADIUS_M + maxOf(if (moving) location.speed else 0f, movingSpeedMps(s)) * SONG_MAX_SEC
         return station.talkable(app.spots.spots.value).any { poi ->
             if (poi.id in s.talkedAbout || poi.category in station.skippedCategories || s.visits.any { it.matches(poi) }) return@any false
             val d = poi.distanceFrom(location)
             if (d <= TalkDecider.ANNOUNCE_RADIUS_M) return@any true
             if (d > reach) return@any false
+            if (heading == null) return@any true
             val target = Location("").apply { latitude = poi.lat; longitude = poi.lon }
-            relativeDirection(location.bearing, location.bearingTo(target)) == "前方"
+            relativeDirection(heading, location.bearingTo(target)) == "前方"
         }
     }
+
+    /** The speed the user goes at once moving, for what a song's length takes them past (platform REQ-NEARBY-TALK F-23). */
+    @Suppress("UNUSED_PARAMETER")
+    private fun movingSpeedMps(s: WalkSession): Float = WALKING_MPS
 
     /** A call is on: the phone isn't in its normal audio mode (as [io.github.duwenji.yorisoi.kit.songs.SongPlayer.mayPlay] reads it). */
     private fun inCall(): Boolean = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
@@ -1208,7 +1222,8 @@ class WalkService : LifecycleService() {
                 if (s.visits.any { it.matches(poi) }) return@mapNotNull null
                 val last = app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()
                 if (last != null && now - last.at < RECENT_VISIT_MS) return@mapNotNull null
-                AheadSpot(poi, d, side)
+                val off = ((location.bearingTo(target) - location.bearing) % 360 + 540) % 360 - 180
+                AheadSpot(poi, d, side, passM = d * abs(sin(Math.toRadians(off.toDouble()))).toFloat())
             }
     }
 
@@ -1465,6 +1480,8 @@ class WalkService : LifecycleService() {
         private const val MIN_HEADING_SPEED = 0.5f
         // The longest a season's song plays (platform REQ-NEARBY-TALK F-22), in seconds.
         private const val SONG_MAX_SEC = 60f
+        // A walking pace (m/s), for where a user stopped may be by a song's end.
+        private const val WALKING_MPS = 1.3f
 
         /** How often the municipality is looked at for a preparation (platform AGENT A-32 ②). */
         private const val RESEARCH_CHECK_MS = 60_000L

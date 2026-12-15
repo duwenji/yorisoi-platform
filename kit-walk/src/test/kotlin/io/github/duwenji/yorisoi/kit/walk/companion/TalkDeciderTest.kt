@@ -407,6 +407,15 @@ class TalkDeciderTest {
     }
 
     @Test
+    fun `a spot ahead is told of only if the way passes near enough to say it on coming (REQ-NEARBY-TALK F-10・D-26)`() {
+        // 250 m ahead, 30° to a side: the way passes it 125 m off, beyond where a told-of spot is said (100 m).
+        val shrine = Poi("宝町稲荷神社", "宝町稲荷神社", 35.0, 139.0, "神社", mapOf("wikipedia" to "ja:宝町稲荷神社"))
+        val offside = calm.copy(ahead = listOf(AheadSpot(shrine, 250f, "前方", passM = 125f)))
+        assertEquals(TalkDecision.Nothing, decide(offside))
+        assertTrue(decide(offside.copy(ahead = listOf(AheadSpot(shrine, 250f, "前方", passM = 80f)))) is TalkDecision.Preview)
+    }
+
+    @Test
     fun `the walk's rules, in order, and those a channel can't switch off`() {
         assertEquals(
             listOf("weather", "greeting", "regional", "previewed spot", "spot", "point", "preview", "sunset", "facility", "cued spot", "rest", "milestone", "chat"),
