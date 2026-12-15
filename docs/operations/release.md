@@ -4,19 +4,19 @@
 
 各部分の細かい手順は、それぞれの正本にある。この文書は順番と、どこで止まって確かめるかを決める。
 
-| 部分                        | 正本                                                                                                                                                                                                                                                                                                                                                                                 |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| ライブラリ（yorisoi）の公開 | [README](../../README.md)、[手元から公開する手順](#ライブラリプロンプトを手元から公開する)                                                                                                                                                                                                                                                                                             |
-| AWS の配備                  | console [配備の手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/deploy.md)・[中継](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/ai-relay.md)・[タイル](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/spot-tiles.md)・[スタジオ](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/studio.md) |
-| アプリの版と Play           | SanpoGuide [release.md](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/operations/release.md)・[play-api.md](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/operations/play-api.md)（CycleGuide・TabiGuide も同じ形）                                                                                                                                      |
-| チャンネル・素材集の申請    | [tools/submit](../../tools/submit/README.md)                                                                                                                                                                                                                                                                                                                                          |
+| 部分 | 正本 |
+|---|---|
+| ライブラリ（yorisoi）の公開 | [README](../../README.md)、[手元から公開する手順](#ライブラリプロンプトを手元から公開する) |
+| AWS の配備 | console [配備の手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/deploy.md)・[中継](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/ai-relay.md)・[タイル](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/spot-tiles.md)・[スタジオ](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/studio.md) |
+| アプリの版と Play | SanpoGuide [release.md](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/operations/release.md)・[play-api.md](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/operations/play-api.md)（CycleGuide・TabiGuide も同じ形） |
+| チャンネル・素材集の申請 | [tools/submit](../../tools/submit/README.md) |
 
 ## 受け持ち
 
-| だれ                    | すること                                                                                                                       |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| 開発者                  | 課題の重さの決定、本番の配備と Play への送信の承認、`aws sso login`、Play Console の［公開］、提供者の鍵での署名、実機の確認 |
-| 作業者（Claude を含む） | 点検、課題の PR、開発用への配備と確認、承認を受けた本番の配備・送信、記録の PR                                                 |
+| だれ | すること |
+|---|---|
+| 開発者 | 課題の重さの決定、本番の配備と Play への送信の承認、`aws sso login`、Play Console の［公開］、提供者の鍵での署名、実機の確認 |
+| 作業者（Claude を含む） | 点検、課題の PR、開発用への配備と確認、承認を受けた本番の配備・送信、記録の PR |
 
 本番の配備、Play への `--commit`、本番への申請は、開発者がその版で承認してから行う。前の版の承認は使わない。
 
@@ -57,23 +57,23 @@ tools/release/audit.sh --aws > "$TEMP/audit.md"
 
 `audit.sh` は何も変えない。次を集めて Markdown で出す。出力を Issue に貼る。
 
-| 見るもの                                          | 課題になるとき                                                          |
-| ------------------------------------------------- | ----------------------------------------------------------------------- |
-| 各リポジトリのブランチ・手元の変更・開いている PR | main でない、push していない変更がある、マージ待ちの PR がある          |
-| ライブラリの版とタグ                              | タグがない（公開した中身の印がない）、アプリの使う版が違う              |
-| プロンプト・パックの版・タグ・validator の版      | タグがない、validator の版がアプリと違う（審査の見本が古い指示で動く）  |
-| 前の版のあとの変更と Play のトラック              | 配っていない変更がある（新しい版が要る）、トラックの版が main と違う    |
-| 本番 4 スタックの `cdk diff`                    | 差がある（main の変更が本番にない）。`replace` があれば中身を必ず読む |
+| 見るもの | 課題になるとき |
+|---|---|
+| 各リポジトリのブランチ・手元の変更・開いている PR | main でない、push していない変更がある、マージ待ちの PR がある |
+| ライブラリの版とタグ | タグがない（公開した中身の印がない）、アプリの使う版が違う |
+| プロンプト・パックの版・タグ・validator の版 | タグがない、validator の版がアプリと違う（審査の見本が古い指示で動く） |
+| 前の版のあとの変更と Play のトラック | 配っていない変更がある（新しい版が要る）、トラックの版が main と違う |
+| 本番 4 スタックの `cdk diff` | 差がある（main の変更が本番にない）。`replace` があれば中身を必ず読む |
 
 あわせて各 TODO（platform・console・各アプリの「Google Play での公開」）を読み、今回の版に関わるものを拾う。
 
 課題に重さを付ける。
 
-| 重さ | 目安                                                                             | 扱い                                             |
-| ---- | -------------------------------------------------------------------------------- | ------------------------------------------------ |
-| 重要 | 利用者に誤りが出る、本番とアプリの組み合わせが壊れる、出した中身を後から追えない | この版で直す。直すまで段 3 に進まない            |
-| 中   | 運用の質が落ちるが、利用者には出ない                                             | この版で直せるなら直す。直さないなら TODO に書く |
-| 後で | 決めることが残っている、必要が見えてから                                         | TODO にあることを確かめて、この版では触らない    |
+| 重さ | 目安 | 扱い |
+|---|---|---|
+| 重要 | 利用者に誤りが出る、本番とアプリの組み合わせが壊れる、出した中身を後から追えない | この版で直す。直すまで段 3 に進まない |
+| 中 | 運用の質が落ちるが、利用者には出ない | この版で直せるなら直す。直さないなら TODO に書く |
+| 後で | 決めることが残っている、必要が見えてから | TODO にあることを確かめて、この版では触らない |
 
 重さは作業者が案を出し、開発者が決める。
 
@@ -114,12 +114,12 @@ npm run build -w web               # 管理システムを出すとき
 cd infra
 ```
 
-| スタック                                 | diff・配備（`<env>` は `dev` か `prod`）                                                   |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| 中継 `YorisoiAiRelay-<env>`            | `npx cdk -a "npx tsx bin/relay.ts" diff -c env=<env>`                                          |
-| タイル `YorisoiSpotTiles-<env>`        | `npx cdk -a "npx tsx bin/tiles.ts" diff -c env=<env>`                                          |
-| スタジオ `YorisoiLocalMaterials-<env>` | `npx cdk -a "npx tsx bin/local-materials.ts" diff -c env=<env>`                                |
-| 管理システム `YorisoiConsole-<env>`    | `npx cdk diff -c env=<env> -c rootPublicKey=<ルート鍵の公開鍵>`（値は console deploy.md の表） |
+| スタック | diff・配備（`<env>` は `dev` か `prod`） |
+|---|---|
+| 中継 `YorisoiAiRelay-<env>` | `npx cdk -a "npx tsx bin/relay.ts" diff -c env=<env>` |
+| タイル `YorisoiSpotTiles-<env>` | `npx cdk -a "npx tsx bin/tiles.ts" diff -c env=<env>` |
+| スタジオ `YorisoiLocalMaterials-<env>` | `npx cdk -a "npx tsx bin/local-materials.ts" diff -c env=<env>` |
+| 管理システム `YorisoiConsole-<env>` | `npx cdk diff -c env=<env> -c rootPublicKey=<ルート鍵の公開鍵>`（値は console deploy.md の表） |
 
 配備は `diff` を `deploy` に変える。
 
@@ -128,12 +128,12 @@ cd infra
 3. 開発者の承認を受けて本番に `deploy`
 4. 確かめる（下の表）。結果を Issue に書く
 
-| スタック     | 本番で確かめること                                                                                                                                         |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 中継         | `curl -s -X POST https://relay.yorisoi-guide.com/v1/session/challenge` が 200 で `nonce` を返す。モデルや上限を変えたら Parameter Store の値           |
-| タイル       | タスク定義を作り直したら、定期実行を待たずに 1 回動かす（spot-tiles.md の「いま作る」）。`https://tiles.yorisoi-guide.com/` の版と、変えた層が入ったこと |
-| スタジオ     | 関数の環境変数（変えた値）。一言はアプリの内部テストで確かめる                                                                                             |
-| 管理システム | 準拠テスト `npm run check -w conformance -- https://channels.yorisoi-guide.com --provider <リストID>`。validator を変えたら見本の審査を 1 回             |
+| スタック | 本番で確かめること |
+|---|---|
+| 中継 | `curl -s -X POST https://relay.yorisoi-guide.com/v1/session/challenge` が 200 で `nonce` を返す。モデルや上限を変えたら Parameter Store の値 |
+| タイル | タスク定義を作り直したら、定期実行を待たずに 1 回動かす（spot-tiles.md の「いま作る」）。`https://tiles.yorisoi-guide.com/` の版と、変えた層が入ったこと |
+| スタジオ | 関数の環境変数（変えた値）。一言はアプリの内部テストで確かめる |
+| 管理システム | 準拠テスト `npm run check -w conformance -- https://channels.yorisoi-guide.com --provider <リストID>`。validator を変えたら見本の審査を 1 回 |
 
 ### 戻すとき
 
@@ -168,9 +168,9 @@ cd infra
 
 ## 不具合を出してしまったとき
 
-| 事態                                       | すること                                                                                                             |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| 本番のスタックで不具合                     | [戻すとき](#戻すとき)のとおり前のコミットで配備し直す                                                                 |
-| アプリの新しい版で不具合（審査中・公開前） | Play Console で公開しない。直した版を出し直す                                                                        |
-| アプリの新しい版で不具合（公開後）         | `node tools/play.mjs edit --track <トラック> --halt` で止める。前の版のコードで `versionCode` を上げて出し直す   |
-| サーバーとアプリの組み合わせで不具合       | サーバーを戻すか、アプリを止めるかを、影響の小さい方で選ぶ。古いアプリが新しいサーバーで動かないなら、サーバーを戻す |
+| 事態 | すること |
+|---|---|
+| 本番のスタックで不具合 | [戻すとき](#戻すとき)のとおり前のコミットで配備し直す |
+| アプリの新しい版で不具合（審査中・公開前） | Play Console で公開しない。直した版を出し直す |
+| アプリの新しい版で不具合（公開後） | `node tools/play.mjs edit --track <トラック> --halt` で止める。前の版のコードで `versionCode` を上げて出し直す |
+| サーバーとアプリの組み合わせで不具合 | サーバーを戻すか、アプリを止めるかを、影響の小さい方で選ぶ。古いアプリが新しいサーバーで動かないなら、サーバーを戻す |
