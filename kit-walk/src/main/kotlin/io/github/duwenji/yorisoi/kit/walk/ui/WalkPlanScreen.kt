@@ -48,6 +48,7 @@ import io.github.duwenji.yorisoi.kit.geo.map.SpotItem
 import io.github.duwenji.yorisoi.kit.geo.map.SpotMap
 import io.github.duwenji.yorisoi.kit.geo.map.rememberHeading
 import io.github.duwenji.yorisoi.kit.walk.companion.PlannedStop
+import io.github.duwenji.yorisoi.kit.walk.companion.Transport
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,6 +107,24 @@ fun WalkPlanScreen(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
+                    // How the user goes about the walk, where the app offers it (platform RIDING R-11).
+                    if (viewModel.transports) {
+                        Text(stringResource(R.string.plan_transport), style = MaterialTheme.typography.titleSmall)
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                Transport.WALK to R.string.plan_transport_walk,
+                                Transport.BICYCLE to R.string.plan_transport_bicycle,
+                                Transport.TRANSIT to R.string.plan_transport_transit,
+                            ).forEach { (transport, label) ->
+                                FilterChip(
+                                    selected = plan.transport == transport,
+                                    onClick = { viewModel.updatePlan { it.copy(transport = transport) } },
+                                    label = { Text(stringResource(label)) },
+                                )
+                            }
+                        }
+                    }
+
                     Text(stringResource(R.string.plan_theme), style = MaterialTheme.typography.titleSmall)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(

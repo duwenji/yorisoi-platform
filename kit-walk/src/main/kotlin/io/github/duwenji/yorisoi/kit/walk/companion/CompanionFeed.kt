@@ -88,6 +88,10 @@ class CompanionFeed {
     /** Whether the user is riding a vehicle now (platform RIDING): the spot's narration says so. */
     val riding: StateFlow<Boolean> = _riding.asStateFlow()
 
+    private val _bicycle = MutableStateFlow(false)
+    /** Whether this walk is by bicycle (the plan's transport, platform RIDING R-14): the spot's narration says so. */
+    val bicycle: StateFlow<Boolean> = _bicycle.asStateFlow()
+
     fun startWalk(session: WalkSession) {
         _lines.value = emptyList()
         _track.value = WalkTrack.NONE
@@ -95,6 +99,7 @@ class CompanionFeed {
         _talkedAbout.value = emptySet()
         _previewed.value = emptySet()
         _guiding.value = null
+        _bicycle.value = session.plan.transport == Transport.BICYCLE
         update(session)
     }
 
@@ -114,6 +119,7 @@ class CompanionFeed {
     fun endWalk() {
         _live.value = null
         _riding.value = false
+        _bicycle.value = false
         _weather.value = null
         _guiding.value = null
         _track.value = WalkTrack.NONE

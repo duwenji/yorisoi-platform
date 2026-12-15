@@ -129,6 +129,11 @@ data class TalkSituation(
     val eventAhead: NearbyLocalEvent? = null,
     /** Whether the user is riding a vehicle now (platform RIDING R-3). */
     val riding: Boolean = false,
+    /**
+     * Whether the user goes with trains and buses (the plan's transport, platform RIDING R-13): while riding, only a
+     * spot seen from the window ([TalkDecider.seenFromVehicle]) is said, and nothing is told of ahead.
+     */
+    val transit: Boolean = false,
 ) : TalkGates<WalkGate> {
     override fun isOpen(gate: WalkGate): Boolean = when (gate) {
         WalkGate.SPOT_GAP -> now - lastSpotTalkAt >= level.spotGapMs
@@ -247,6 +252,8 @@ object TalkDecider {
             if (s.cuedAhead || cuedNear(s) != null) return@Rule null
             val nearby = s.spots
                 .filter { !it.alreadyThisWalk && it.distanceM <= ANNOUNCE_RADIUS_M }
+                // On a train or a bus, only what can be seen from the window (platform RIDING R-13).
+                .filter { !(s.transit && s.riding) || seenFromVehicle(it.poi) }
                 // Not again the day after, unless the plan points at it.
                 .filter { !it.visitedRecently || it.planned }
                 .sortedBy { it.distanceM }
@@ -269,6 +276,8 @@ object TalkDecider {
         // holds, as for a spot; not on a quiet level (platform REQ-NEARBY-TALK F-10〜F-13).
         Rule("preview", setOf(WalkGate.SPOT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
             if (s.level == TalkLevel.QUIET || TalkEventKind.PREVIEW !in s.events) return@Rule null
+            // On a train or a bus the user can't stop at it (platform RIDING R-13).
+            if (s.transit && s.riding) return@Rule null
             // A spot a cue names is coming: it is waited for (REQ-CHANNEL-CONTROLS F-8).
             if (s.cuedAhead) return@Rule null
             // A local event today is gone tomorrow; a spot will still be there (platform REQ-LOCAL-EVENTS F-27).
@@ -333,6 +342,9 @@ object TalkDecider {
     )
 
     private val engine = TalkEngine(rules, TalkDecision.Nothing)
+
+    /** A spot worth a word from a train or a bus window (platform RIDING R-13): a notable one, as told of ahead. */
+    fun seenFromVehicle(poi: Poi): Boolean = poi.notability >= PREVIEW_NOTABILITY
 
     fun decide(s: TalkSituation): TalkDecision = engine.decide(s)
 

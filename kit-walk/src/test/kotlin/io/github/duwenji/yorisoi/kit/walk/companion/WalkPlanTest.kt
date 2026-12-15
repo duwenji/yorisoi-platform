@@ -25,6 +25,17 @@ class WalkPlanTest {
     }
 
     @Test
+    fun `the transport is kept by its word, and a walk kept before the choice was on foot (platform RIDING R-11)`() {
+        assertEquals(Transport.BICYCLE, Transport.of("bicycle"))
+        assertEquals(Transport.TRANSIT, Transport.of("transit"))
+        assertEquals(Transport.WALK, Transport.of(null))
+        assertEquals(Transport.WALK, Transport.of("rocket"))
+        assertEquals(Transport.WALK, WalkPlan().transport)
+        // Not a wish for the AI: the walk's own words say it (R-14).
+        assertEquals(null, WalkPlan(transport = Transport.BICYCLE).promptSummary())
+    }
+
+    @Test
     fun `toggling a selected stop removes it and toggling it again adds it`() {
         val stop = PlannedStop("way/1", "中央公園", "公園", 35.0, 139.0)
         val plan = WalkPlan().toggleStop(stop)

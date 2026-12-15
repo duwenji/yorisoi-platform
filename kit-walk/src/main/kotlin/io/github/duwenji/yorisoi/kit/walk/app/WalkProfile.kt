@@ -44,6 +44,11 @@ class WalkProfile(
      * historic ranks with the documented ones, and a small one waits while such a spot not yet talked of is near.
      */
     val landmarksFirst: Boolean = false,
+    /**
+     * Whether the plan offers how the user goes about the walk: on foot, by bicycle, or with trains and buses (platform
+     * RIDING R-11). Without, every walk is on foot.
+     */
+    val transports: Boolean = false,
 ) {
     /** The name and version the app gives the servers it calls. */
     val userAgent: String get() = "$name/$versionName"

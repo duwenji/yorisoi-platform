@@ -24,6 +24,7 @@ import io.github.duwenji.yorisoi.kit.walk.app.WalkApplication
 import io.github.duwenji.yorisoi.kit.walk.companion.LiveWalk
 import io.github.duwenji.yorisoi.kit.walk.companion.PlanSuggestions
 import io.github.duwenji.yorisoi.kit.walk.companion.SpotCandidate
+import io.github.duwenji.yorisoi.kit.walk.companion.Transport
 import io.github.duwenji.yorisoi.kit.walk.companion.Utterance
 import io.github.duwenji.yorisoi.kit.walk.companion.WalkPlan
 import io.github.duwenji.yorisoi.kit.geo.Facility
@@ -169,6 +170,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _planDraft = MutableStateFlow(WalkPlan())
     val planDraft: StateFlow<WalkPlan> = _planDraft.asStateFlow()
 
+    /** Whether the user chose the transport in the plan since the app opened: then the last walk's no longer counts. */
+    private var transportChosen = false
+
+    init {
+        // How the last walk was gone about, kept with it, is the plan's to begin with (platform RIDING R-11); the
+        // history is read after the app opens.
+        if (app.profile.transports) {
+            viewModelScope.launch {
+                app.history.walks.collect { walks ->
+                    if (!transportChosen) _planDraft.update { it.copy(transport = walks.firstOrNull()?.plan?.transport ?: Transport.WALK) }
+                }
+            }
+        }
+    }
+
     val suggestions: StateFlow<List<SpotCandidate>> = combine(spots, planDraft) { nearby, plan ->
         PlanSuggestions.recommend(
             nearby.mapNotNull { item ->
@@ -178,12 +194,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** Whether the plan offers how the user goes about the walk (platform RIDING R-11). */
+    val transports: Boolean get() = app.profile.transports
+
     fun updatePlan(transform: (WalkPlan) -> WalkPlan) {
+        val before = _planDraft.value.transport
         _planDraft.update(transform)
+        if (_planDraft.value.transport != before) transportChosen = true
     }
 
     fun resetPlanDraft() {
-        _planDraft.value = WalkPlan()
+        // The transport chosen last stays for the next walk (platform RIDING R-11).
+        _planDraft.value = WalkPlan(transport = _planDraft.value.transport)
     }
 
     val facilities: StateFlow<List<FacilityItem>> = combine(app.spots.facilities, app.spots.location) { list, loc ->

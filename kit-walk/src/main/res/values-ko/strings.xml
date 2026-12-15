@@ -276,6 +276,10 @@
     <string name="plan_start_without">계획 없이 바로 시작</string>
     <string name="plan_start_with">이 계획으로 산책 시작</string>
     <string name="plan_theme">테마</string>
+    <string name="plan_transport">이동 수단</string>
+    <string name="plan_transport_walk">도보</string>
+    <string name="plan_transport_bicycle">자전거</string>
+    <string name="plan_transport_transit">전철·버스도</string>
     <string name="plan_time">시간 목표</string>
     <string name="plan_distance">거리 목표</string>
     <string name="plan_any">지정 안 함</string>

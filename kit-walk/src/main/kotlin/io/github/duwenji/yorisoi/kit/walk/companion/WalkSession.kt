@@ -27,8 +27,14 @@ class WalkSession(
     private var lastCounted: Location? = null
     private val route = mutableListOf<LatLon>()
 
+    /**
+     * The speed above which the user is riding a vehicle: a bicycle's is above walking's (platform RIDING R-1・R-12),
+     * so a walk by bicycle isn't taken for a ride.
+     */
+    private val ridingKmh = if (plan.transport == Transport.BICYCLE) BICYCLE_RIDING_KMH else RIDING_KMH
+
     /** Telling a ride from the speed (platform RIDING R-1・R-2). */
-    private val ridingDetector = RidingDetector(enterKmh = RIDING_KMH)
+    private val ridingDetector = RidingDetector(enterKmh = ridingKmh)
 
     /** Whether the user is riding a vehicle now (platform RIDING). */
     val riding: Boolean get() = ridingDetector.riding
@@ -330,7 +336,7 @@ class WalkSession(
     private fun onRidingChange(change: RidingChange) {
         val since = change.timeMs - if (change.riding) RIDE_TOLD_LATE_MS else RIDE_END_TOLD_LATE_MS
         // Only the steps as fast as a vehicle (or, getting off, slower) move over.
-        val moves = { it: Step -> it.at >= since && it.riding != change.riding && (it.kmh > RIDING_KMH) == change.riding }
+        val moves = { it: Step -> it.at >= since && it.riding != change.riding && (it.kmh > ridingKmh) == change.riding }
         val moved = recentSteps.filter(moves)
         moved.forEach {
             if (change.riding) { distanceM -= it.metres; ridingDistanceM += it.metres } else { ridingDistanceM -= it.metres; distanceM += it.metres }
@@ -405,6 +411,9 @@ class WalkSession(
 
         /** Faster than this, kept up, is a vehicle; slower than half of it again, off (platform RIDING R-1・R-2). */
         private const val RIDING_KMH = 12.0
+
+        /** On a walk by bicycle, as CycleGuide tells a vehicle from a bicycle (platform RIDING R-12). */
+        private const val BICYCLE_RIDING_KMH = 40.0
 
         /** How long before it is told a ride began, at most: the speed's window and the 30 seconds it holds. */
         private const val RIDE_TOLD_LATE_MS = 90_000L

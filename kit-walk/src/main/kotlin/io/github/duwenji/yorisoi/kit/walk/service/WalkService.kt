@@ -65,6 +65,7 @@ import io.github.duwenji.yorisoi.kit.voice.AmbientPlayer
 import io.github.duwenji.yorisoi.kit.walk.R
 import io.github.duwenji.yorisoi.kit.walk.app.WalkApplication
 import io.github.duwenji.yorisoi.kit.walk.companion.AheadSpot
+import io.github.duwenji.yorisoi.kit.walk.companion.Transport
 import io.github.duwenji.yorisoi.kit.walk.companion.FacilityAdvice
 import io.github.duwenji.yorisoi.kit.walk.companion.LineSource
 import io.github.duwenji.yorisoi.kit.walk.companion.NearbySpot
@@ -429,6 +430,8 @@ class WalkService : LifecycleService() {
         if (TalkEventKind.SPOT in station.events) {
             nearby(s, location, station, now).ahead
                 .filter { it.poi.category !in station.skippedCategories }
+                // On a train or a bus, only what would be said from the window (platform RIDING R-13).
+                .filter { !(s.riding && s.plan.transport == Transport.TRANSIT) || TalkDecider.seenFromVehicle(it.poi) }
                 .minByOrNull { it.distanceM }
                 ?.takeIf { TalkDecider.spotGapOpenOnArrival(now, s.lastSpotTalkAt, situation.level.spotGapMs, it.distanceM, location.speed) }
                 ?.let { makeGuideAhead(s, it.poi, it.distanceM.toInt()) }
@@ -862,6 +865,7 @@ class WalkService : LifecycleService() {
             researchedKnown = research?.next(now) != null,
             eventAhead = eventAhead(s, location, station, now),
             riding = s.riding,
+            transit = s.plan.transport == Transport.TRANSIT,
         )
     }
 
@@ -1149,8 +1153,7 @@ class WalkService : LifecycleService() {
     }
 
     /** The speed the user goes at once moving, for what a song's length takes them past (platform REQ-NEARBY-TALK F-23). */
-    @Suppress("UNUSED_PARAMETER")
-    private fun movingSpeedMps(s: WalkSession): Float = WALKING_MPS
+    private fun movingSpeedMps(s: WalkSession): Float = if (s.plan.transport == Transport.BICYCLE) CYCLING_MPS else WALKING_MPS
 
     /** A call is on: the phone isn't in its normal audio mode (as [io.github.duwenji.yorisoi.kit.songs.SongPlayer.mayPlay] reads it). */
     private fun inCall(): Boolean = getSystemService(AudioManager::class.java).mode != AudioManager.MODE_NORMAL
@@ -1482,6 +1485,7 @@ class WalkService : LifecycleService() {
         private const val SONG_MAX_SEC = 60f
         // A walking pace (m/s), for where a user stopped may be by a song's end.
         private const val WALKING_MPS = 1.3f
+        private const val CYCLING_MPS = 4.2f
 
         /** How often the municipality is looked at for a preparation (platform AGENT A-32 ②). */
         private const val RESEARCH_CHECK_MS = 60_000L

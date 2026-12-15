@@ -276,6 +276,10 @@
     <string name="plan_start_without">不用计划立即开始</string>
     <string name="plan_start_with">按此计划开始散步</string>
     <string name="plan_theme">主题</string>
+    <string name="plan_transport">出行方式</string>
+    <string name="plan_transport_walk">步行</string>
+    <string name="plan_transport_bicycle">自行车</string>
+    <string name="plan_transport_transit">也坐电车和巴士</string>
     <string name="plan_time">预计时间</string>
     <string name="plan_distance">预计距离</string>
     <string name="plan_any">不指定</string>
