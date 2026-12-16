@@ -82,6 +82,7 @@ tools/release/audit.sh --aws > "$TEMP/audit.md"
 - 1 つの課題を 1 つの PR にする。マージは開発者
 - ライブラリを変えたら版を上げて公開し、アプリの `libs.versions.toml` を上げる PR を作る
 - プロンプトを変えたら `*PromptsVersion` を上げて公開し、console の validator の依存も同じ版にする
+- アプリで yorisoi の版を上げたら、プロンプトの中身が変わらなくても `*PromptsVersion` を上げて公開し直す。公開済みのパックは古い core-prompt でビルドされていて、validator で新しい core-prompt と一緒に使うと `NoSuchMethodError` になる
 - 直したら `audit.sh` を流し直し、重要の課題が残っていないことを Issue に書く
 
 ### ライブラリ・プロンプトを手元から公開する
