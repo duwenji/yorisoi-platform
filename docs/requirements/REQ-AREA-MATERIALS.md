@@ -7,7 +7,7 @@
 | ドキュメント種別 | 要件定義書 |
 | 対象システム/機能 | API-MATERIALS（素材の題材 `about`・照合・AI の根拠）、MATERIALS D-56・D-60、ECOSYSTEM E-16、API-CHANNEL-LIST（`channels[].regions`・`collections[].regions`）、API-SPOT-TILES（`refs` の `areas`）、platform core-format・kit-channel・kit-geo・kit-walk・kit-agent-tools・タイルのバッチ、CycleGuide のアプリ、yorisoi-console（API・画面・validator・`minAppVersions`・アカウントの上限）、審査基準、yorisoi-channels の `tools/checker` と手引き |
 | 承認者 | 開発者（duwenji） |
-| ステータス | 検討中 |
+| ステータス | 承認済（2026-12-19） |
 
 ## 目的・背景
 
