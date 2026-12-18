@@ -171,6 +171,23 @@ class StationMediaTest {
     }
 
     @Test
+    fun `a channel declares up to 30 collections, and more than 10 or ones about areas need newer apps (REQ-AREA-MATERIALS D-11・D-14)`() {
+        fun declaring(n: Int) = manifest {
+            put("collections", JSONArray((1..n).map { JSONObject().put("as", "c$it").put("id", "collection-$it").put("minVersion", 1) }))
+            put("cues", JSONArray((1..n).map { cue("c$it", spot("way/$it"), show("speak", "source", "c$it")) }))
+        }
+        val tenCheck = check(files(declaring(10), withMedia = false))
+        assertTrue("$tenCheck", tenCheck is StationCheck.Ok)
+        val ten = (tenCheck as StationCheck.Ok).station
+        assertEquals(emptyList<String>(), AreaMaterials.used(ten, emptySet()))
+        assertEquals(listOf("about area: c3"), AreaMaterials.used(ten, setOf("collection-3")))
+        val thirty = check(files(declaring(30), withMedia = false))
+        assertTrue("$thirty", thirty is StationCheck.Ok)
+        assertEquals(listOf("collections > 10"), AreaMaterials.used((thirty as StationCheck.Ok).station, emptySet()))
+        assertEquals(RejectCode.BAD_CUE, rejected(files(declaring(31), withMedia = false)))
+    }
+
+    @Test
     fun `the stage counts what selectors and collections may bring`() {
         val media = (check(files(full {
             put("selectors", JSONArray().put(JSONObject().put("as", "history-text")

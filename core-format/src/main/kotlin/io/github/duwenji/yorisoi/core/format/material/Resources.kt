@@ -37,7 +37,17 @@ sealed interface About {
      */
     data class Spot(val osm: String, val name: String?, val lat: Double, val lon: Double) : About
     data class Point(val lat: Double, val lon: Double, val radiusM: Int) : About
+
+    /**
+     * A town, river or road of the spot tiles' `areas` (platform REQ-AREA-MATERIALS D-1): one matches when its id is one
+     * of [osm], or when it is of the same [kind] and [name] with a point within 20km of [lat], [lon] (D-2). It
+     * grounds the talk of places only, never a spot's or a point's narration (D-3).
+     */
+    data class Area(val kind: AreaKind, val name: String, val osm: List<String>, val lat: Double, val lon: Double) : About
 }
+
+/** What an [About.Area] is (API-SPOT-TILES `areas[].kind`). */
+enum class AreaKind(val json: String) { TOWN("town"), RIVER("river"), ROAD("road") }
 
 /** One resource (API-CHANNEL-PACKAGE `resources[]`; in a collection also [about] and [tags], API-MATERIALS). */
 data class Resource(
@@ -114,6 +124,8 @@ object ResourceReader {
     const val MAX_EXTERNAL_TOTAL = 350L * 1024 * 1024
     const val MAX_PREFETCH_TOTAL = 200L * 1024 * 1024
     const val RESOURCES_DIR = "resources/"
+    /** The ids one [About.Area] may name (REQ-AREA-MATERIALS D-1). */
+    const val MAX_AREA_IDS = 20
 
     private val RESOURCE_ID = Regex("[a-z0-9-]{1,40}")
     private val SHA256 = Regex("[0-9a-f]{64}")
@@ -207,7 +219,8 @@ object ResourceReader {
         if (type != MaterialType.TEXT && credit == null) reject(CODE, "$id: ${type.json} needs a credit")
         return Resource(
             id, type, location, duration, alt, transcript, poster, credit,
-            about = if (inCollection) r.optNullable("about")?.let { readAbout(id, it as? JSONObject ?: reject(CODE, "$id: about is not an object")) } else null,
+            about = if (inCollection) r.optNullable("about")?.let { readAbout(id, it as? JSONObject ?: reject(CODE, "$id: about is not an object")) }
+                ?.also { if (it is About.Area && type != MaterialType.TEXT) reject(CODE, "$id: about.type \"area\" is for text") } else null,
             tags = if (inCollection) readTags(id, r) else emptyList(),
             translations = translations,
             alts = alts,
@@ -262,6 +275,17 @@ object ResourceReader {
             val radius = a.int("radiusM", CODE)
             if (radius !in 20..300) reject(CODE, "$id: about.radiusM $radius (20..300)")
             About.Point(lat, lon, radius)
+        }
+        "area" -> {
+            val kindName = a.string("kind", CODE)
+            val kind = AreaKind.entries.firstOrNull { it.json == kindName } ?: reject(CODE, "$id: about.kind \"$kindName\"")
+            val name = a.string("name", CODE).also { checkLength("$id about.name", it, 1, 60, CODE) }
+            val osm = a.optList("osm", CODE).strings("$id about.osm", CODE)
+            if (osm.size > MAX_AREA_IDS) reject(CODE, "$id: ${osm.size} about.osm (max $MAX_AREA_IDS)")
+            osm.firstOrNull { !OSM.matches(it) }?.let { reject(CODE, "$id: about.osm \"$it\"") }
+            if (osm.toSet().size != osm.size) reject(CODE, "$id: about.osm has duplicates")
+            val (lat, lon) = position(id, a)
+            About.Area(kind, name, osm, lat, lon)
         }
         else -> reject(CODE, "$id: about.type \"$type\"")
     }

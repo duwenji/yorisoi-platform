@@ -128,6 +128,38 @@ class CollectionValidatorTest {
     }
 
     @Test
+    fun `a text may be about a town, river or road of the tiles' areas (REQ-AREA-MATERIALS D-1)`() {
+        fun area(change: JSONObject.() -> Unit = {}) = JSONObject().put("type", "area").put("kind", "river").put("name", "隅田川")
+            .put("osm", JSONArray(listOf("relation/3878383"))).put("lat", 35.7100).put("lon", 139.8000).apply(change)
+        fun withArea(about: JSONObject, type: String = "text") = manifest {
+            val r = getJSONArray("resources").getJSONObject(0)
+            r.put("about", about)
+            if (type != "text") getJSONArray("resources").getJSONObject(1).put("about", about)
+        }
+        val result = check(signed(files(withArea(area()))))
+        assertTrue("$result", result is CollectionCheck.Ok)
+        val c = (result as CollectionCheck.Ok).collection
+        assertEquals(About.Area(AreaKind.RIVER, "隅田川", listOf("relation/3878383"), 35.7100, 139.8000), c.resources["hachimangu-intro"]!!.about)
+        assertEquals(listOf("xn7"), Regions.of(c.resources))
+        assertTrue(io.github.duwenji.yorisoi.core.format.AreaMaterials.inCollection(c.resources))
+        // The ids may be left out: then the kind and the name match.
+        assertTrue(check(signed(files(withArea(area { remove("osm") })))) is CollectionCheck.Ok)
+        // Turned away: an unknown kind, a name too long or empty, a bad or repeated id, too many ids, no position, not a text.
+        val bad = listOf(
+            area { put("kind", "lake") },
+            area { put("name", "") },
+            area { put("name", "川".repeat(61)) },
+            area { put("osm", JSONArray(listOf("river/1"))) },
+            area { put("osm", JSONArray(listOf("way/1", "way/1"))) },
+            area { put("osm", JSONArray((1..21).map { "way/$it" })) },
+            area { remove("lat") },
+        )
+        for (about in bad) assertEquals("$about", RejectCode.BAD_RESOURCE, code(check(signed(files(withArea(about))))))
+        assertEquals(RejectCode.BAD_RESOURCE, code(check(signed(files(withArea(area(), type = "audio"))))))
+        assertFalse(io.github.duwenji.yorisoi.core.format.AreaMaterials.inCollection((check(signed(files())) as CollectionCheck.Ok).collection.resources))
+    }
+
+    @Test
     fun `grants name publishers or everyone`() {
         val one = "sg1" + "c".repeat(32)
         val c = (check(signed(files(manifest { put("grants", JSONObject().put("publishers", JSONArray().put(one))) }))) as CollectionCheck.Ok).collection

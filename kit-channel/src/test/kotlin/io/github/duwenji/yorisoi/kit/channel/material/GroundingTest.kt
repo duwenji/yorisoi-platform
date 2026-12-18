@@ -143,4 +143,31 @@ class GroundingTest {
         assertEquals(setOf("本宮は石段の上にあります。", "この辺りは若宮大路の終わりです。"), Grounding.collect(asked, station).map { it.text }.toSet())
         assertEquals(listOf("intro"), SpotMaterials.of(station, spot)!!.resources.map { it.id })
     }
+
+    @Test
+    fun `material about an area grounds the talk of that area only (REQ-AREA-MATERIALS D-2・D-3)`() {
+        fun area(osm: List<String>, name: String = "隅田川", lat: Double = 35.7100, lon: Double = 139.8000) = JSONObject().put("type", "area")
+            .put("kind", "river").put("name", name).put("osm", JSONArray(osm)).put("lat", lat).put("lon", lon)
+        val resources = JSONArray()
+            .put(JSONObject().put("id", "sumida").put("type", "text").put("file", "resources/text/sumida.md").put("about", area(listOf("relation/3878383"))))
+            .put(JSONObject().put("id", "far").put("type", "text").put("file", "resources/text/far.md").put("about", area(emptyList(), lat = 34.0, lon = 135.0)))
+            .put(text("intro"))
+        val station = station(resources, mapOf("sumida" to "隅田川の堤の話です。", "far" to "遠くの同じ名前の川です。", "intro" to "本宮は石段の上にあります。"))
+        val ryogoku = listOf(35.6935 to 139.7840)
+        // By id, though the name differs.
+        val byId = AreaSubject(io.github.duwenji.yorisoi.core.format.material.AreaKind.RIVER, "大川", setOf("relation/3878383"), ryogoku)
+        assertEquals(listOf("sumida"), AreaGrounding.collect(byId, station).map { it.resource })
+        // By kind and name within 20km, though the id differs; the far one of the same name is left out.
+        val byName = AreaSubject(io.github.duwenji.yorisoi.core.format.material.AreaKind.RIVER, "隅田川", setOf("way/1238042192"), ryogoku)
+        assertEquals(listOf("sumida"), AreaGrounding.collect(byName, station).map { it.resource })
+        assertTrue(AreaGrounding.has(byName, station))
+        // Another kind of the same name, or another name: nothing.
+        val town = AreaSubject(io.github.duwenji.yorisoi.core.format.material.AreaKind.TOWN, "隅田川", setOf("node/1"), ryogoku)
+        assertFalse(AreaGrounding.has(town, station))
+        // Never a spot's grounds, and the spot's own text stays its only one.
+        assertEquals(listOf("intro"), Grounding.collect(spot, station).map { it.resource })
+        assertTrue(Grounding.collect(Subject.Point(35.7100, 139.8000, 300), station).isEmpty())
+        // A collection that doesn't allow it grounds nothing.
+        assertFalse(AreaGrounding.has(byName, station(resources, mapOf("sumida" to "x", "far" to "y", "intro" to "z"), grounding = false)))
+    }
 }

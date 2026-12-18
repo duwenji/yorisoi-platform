@@ -43,6 +43,7 @@ object Regions {
         when (val about = r.about) {
             is About.Spot -> geohash(about.lat, about.lon)
             is About.Point -> geohash(about.lat, about.lon)
+            is About.Area -> geohash(about.lat, about.lon)
             null -> null
         }
     }.distinct().sorted()

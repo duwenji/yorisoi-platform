@@ -97,7 +97,7 @@ private fun stageOf(type: MaterialType) = when (type) {
  * A spot is the same by its OSM id, or by its name: the spot is already within reach of the user,
  * so a spot of that name there is the one meant (the area and the node of one place have
  * different ids). A point holds what lies within its radius; material about a point is about the point
- * only, not the spots within it (REQ-CHANNEL-CONTROLS D-9).
+ * only, not the spots within it (REQ-CHANNEL-CONTROLS D-9). Material about an area is matched by [AreaGrounding] instead.
  */
 object SubjectMatch {
     fun matches(about: About, subject: Subject): Boolean = when (subject) {
@@ -105,10 +105,13 @@ object SubjectMatch {
             is About.Spot -> about.osm == subject.id || (about.name != null && about.name == subject.name &&
                 distance(about.lat, about.lon, subject.lat, subject.lon) <= SAME_NAME_WITHIN_M)
             is About.Point -> false
+            is About.Area -> false
         }
         is Subject.Point -> when (about) {
             is About.Spot -> distance(about.lat, about.lon, subject.lat, subject.lon) <= subject.radiusM
             is About.Point -> distance(about.lat, about.lon, subject.lat, subject.lon) <= maxOf(about.radiusM, subject.radiusM)
+            // Material about a town, river or road grounds the talk of places only (REQ-AREA-MATERIALS D-3).
+            is About.Area -> false
         }
         else -> false
     }
