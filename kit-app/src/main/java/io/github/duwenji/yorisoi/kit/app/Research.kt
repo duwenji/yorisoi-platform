@@ -19,6 +19,7 @@ import io.github.duwenji.yorisoi.kit.agent.tools.StandardTools
 import io.github.duwenji.yorisoi.kit.calendar.KoyomiFact
 import io.github.duwenji.yorisoi.kit.channel.Station
 import io.github.duwenji.yorisoi.kit.geo.AreaRef
+import io.github.duwenji.yorisoi.kit.channel.material.AreaGrounding
 import io.github.duwenji.yorisoi.kit.geo.Municipality
 import io.github.duwenji.yorisoi.kit.geo.SpotRef
 import io.github.duwenji.yorisoi.kit.geo.SpotReferences
@@ -190,20 +191,33 @@ private fun Weather.forPrep(sunset: Long?) = PrepWeather(description, temperatur
 private fun NearbyLocalEvent.forPrep() = PrepEvent(event.name, event.venue, event.startDate, event.endDate, event.source.publisher)
 private fun NearbyHighlight.forPrep() = PrepSpot(poi.id, poi.name, poi.category, distanceM, compass, side, oneLine, poi.wikidata?.website)
 
-/** The towns, rivers and roads around with 参考の文章 (platform AGENT A-57), when the channel uses them. */
+/**
+ * The towns, rivers and roads around with 参考の文章 (platform AGENT A-57) when the channel uses them, and those the channel
+ * wrote of (REQ-AREA-MATERIALS F-9) either way.
+ */
 private fun Research.Facts.areas(): List<PrepArea> =
-    if (!station.manifest.guideRefs) emptyList() else references.areas.map { PrepArea(it.id, it.name, it.kind.label()) }
+    references.areas.filter { station.manifest.guideRefs || channelTexts(it).isNotEmpty() }.map { PrepArea(it.id, it.name, it.kind.label()) }
 
-/** The 参考の文章 of [around] and of the areas for the tool `materials` (A-57): the legends marked, each with its page. */
+/**
+ * The texts for the tool `materials` (A-57): the 参考の文章 of [around], and of each area the channel's texts about it
+ * before its 参考の文章 (REQ-AREA-MATERIALS F-9), the legends marked, each with its page. No 参考の文章 when the channel
+ * takes none.
+ */
 private fun Research.Facts.materials(around: List<NearbyHighlight>): List<MaterialText> {
-    if (!station.manifest.guideRefs) return emptyList()
+    val refs = station.manifest.guideRefs
     fun text(r: SpotRef, spotId: String?, areaId: String?) = MaterialText(
         spotId, null, r.text, if (r.isWikipedia) "${r.publisher}『${r.title}』" else "${r.publisher} ${r.title}".trim(),
         reference = true, areaId = areaId, legend = r.part == SpotRef.Part.LEGEND, url = r.url,
     )
-    return around.flatMap { h -> references.of(h.poi).map { text(it, h.poi.id, null) } } +
-        references.areas.flatMap { a -> a.refs.map { text(it, null, a.id) } }
+    val spots = if (!refs) emptyList() else around.flatMap { h -> references.of(h.poi).map { text(it, h.poi.id, null) } }
+    return spots + references.areas.flatMap { a ->
+        channelTexts(a).map { g -> MaterialText(null, null, g.text, g.author ?: g.producerName, reference = false, areaId = a.id) } +
+            (if (refs) a.refs.map { text(it, null, a.id) } else emptyList())
+    }
 }
+
+/** The channel's texts about [area] (REQ-AREA-MATERIALS D-2). */
+private fun Research.Facts.channelTexts(area: AreaRef) = AreaGrounding.collect(area.materialSubject(), station)
 
 /** A town, river or road's kind in the user's words. */
 fun AreaRef.Kind.label(): String = when (this) {

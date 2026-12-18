@@ -3,6 +3,8 @@ package io.github.duwenji.yorisoi.kit.walk.guide
 import io.github.duwenji.yorisoi.core.walk.prompts.WalkPrompts
 import io.github.duwenji.yorisoi.core.format.GuideLength
 import io.github.duwenji.yorisoi.kit.geo.AreaRef
+import io.github.duwenji.yorisoi.kit.geo.SpotReferences
+import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.SpotRef
 import io.github.duwenji.yorisoi.kit.walk.companion.LineSource
@@ -91,14 +93,42 @@ class RichTalkTest {
     @Test
     fun `a place not told of yet is chosen first, then the one told of longest ago, with what was said`() {
         val file = folder.root.resolve("area-talks.json")
-        val areas = listOf("way/1", "way/2").map { AreaRef(it, it, AreaRef.Kind.TOWN, listOf(ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, "文。"))) }
+        val areas = listOf("一", "二").map { AreaRef("way/$it", it, AreaRef.Kind.TOWN, listOf(ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, "文。"))) }
         val talks = AreaTalks(file)
-        assertEquals("way/1", talks.choose(areas, emptySet())?.id)
-        talks.said("way/1", "一つ目の話。", 10)
-        talks.said("way/2", "二つ目の話。", 20)
+        assertEquals("一", talks.choose(areas, emptySet())?.name)
+        talks.said(areas[0].key, "一つ目の話。", 10)
+        talks.said(areas[1].key, "二つ目の話。", 20)
         val again = AreaTalks(file)
-        assertEquals("way/1", again.choose(areas, emptySet())?.id)
-        assertEquals("一つ目の話。", again.before("way/1"))
-        assertNull(again.choose(areas, setOf("way/1", "way/2")))
+        assertEquals("一", again.choose(areas, emptySet())?.name)
+        assertEquals("一つ目の話。", again.before("town:一"))
+        assertNull(again.choose(areas, setOf("town:一", "town:二")))
+    }
+
+    @Test
+    fun `of those not told of yet, one the channel wrote of comes first (REQ-AREA-MATERIALS D-5)`() {
+        val areas = listOf("一", "二", "三").map { AreaRef("way/$it", it, AreaRef.Kind.RIVER, listOf(ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, "文。"))) }
+        val talks = AreaTalks(folder.root.resolve("area-talks.json"))
+        assertEquals("三", talks.choose(areas, emptySet()) { it.name == "三" }?.name)
+        // Once told of, the others not told of yet come before it.
+        talks.said(areas[2].key, "三の話。", 10)
+        assertEquals("一", talks.choose(areas, emptySet()) { it.name == "三" }?.name)
+    }
+
+    @Test
+    fun `the stretches of one river near are one, with all their ids and points (REQ-AREA-MATERIALS D-6)`() {
+        fun river(id: String, name: String, lat: Double, text: String) =
+            AreaRef(id, name, AreaRef.Kind.RIVER, listOf(ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, text)), listOf(LatLon(lat, 139.77)))
+        val refs = SpotReferences(
+            emptyMap(),
+            listOf(river("way/2", "神田川", 35.7010, "神田川の文。"), river("way/1", "神田川", 35.7001, "神田川の文。"), river("way/3", "日本橋川", 35.7003, "日本橋川の文。")),
+        )
+        val near = refs.near(35.7000, 139.77).areas
+        assertEquals(listOf("神田川", "日本橋川"), near.map { it.name })
+        val kanda = near[0]
+        assertEquals("way/1", kanda.id)
+        assertEquals(setOf("way/1", "way/2"), kanda.ids)
+        assertEquals(2, kanda.points.size)
+        assertEquals(1, kanda.refs.size)
+        assertEquals("river:神田川", kanda.key)
     }
 }

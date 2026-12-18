@@ -152,7 +152,7 @@ data class StationMedia(
 internal object CueReader {
     const val MAX_CUES = 500
     const val MAX_ANY_SPOT_CUES = 5
-    const val MAX_COLLECTIONS = 10
+    const val MAX_COLLECTIONS = 30
     const val MAX_SELECTORS = 5
     const val MAX_GAP_MIN = 60
 
@@ -481,4 +481,23 @@ object ChannelControls {
         val about = r.about as? About.Spot ?: return@filter false
         manifest.skipSpots.any { it.matches(about.osm, about.name) }
     }.map { it.id }
+}
+
+/**
+ * What only apps reading platform REQ-AREA-MATERIALS understand (D-14): material about a town, river or road, and more
+ * collections than older apps take. An older app turns away a collection with such material whole, and a channel
+ * declaring more than [OLD_MAX_COLLECTIONS]; the management system sets `minAppVersions` to the apps that read them.
+ */
+object AreaMaterials {
+    /** What apps before REQ-AREA-MATERIALS take (MATERIALS D-56). */
+    const val OLD_MAX_COLLECTIONS = 10
+
+    /** Whether [resources] hold material about an area. */
+    fun inCollection(resources: Resources): Boolean = resources.items.any { it.about is About.Area }
+
+    /** What [station] uses that older apps don't read, given whether each collection it declares holds such material ([areaCollections], by id). */
+    fun used(station: StationPackage, areaCollections: Set<String>): List<String> = buildList {
+        if (station.media.collections.size > OLD_MAX_COLLECTIONS) add("collections > $OLD_MAX_COLLECTIONS")
+        station.media.collections.filter { it.id in areaCollections }.forEach { add("about area: ${it.alias}") }
+    }
 }

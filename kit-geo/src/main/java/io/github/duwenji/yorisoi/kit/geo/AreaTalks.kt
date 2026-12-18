@@ -6,27 +6,32 @@ import java.io.File
 /**
  * What was said of the towns, rivers and roads (the topic 地名と土地の話, platform REQ-RICH-TALK F-16), kept on
  * the phone across walks and rides: one not talked of yet is chosen first, then the one talked of longest ago, with what was
- * said then, so that it is told another way. Only the [MAX] latest are kept.
+ * said then, so that it is told another way. Only the [MAX] latest are kept. They are kept by [AreaRef.key], so a river is
+ * one whichever stretch is near (platform REQ-AREA-MATERIALS D-6).
  */
 class AreaTalks(private val file: File) {
     private data class Talk(val at: Long, val text: String)
 
     private val talks: MutableMap<String, Talk> = read()
 
-    /** The area to talk of next among [areas] (in their order), leaving out [skip] (those talked of on this walk or ride). */
+    /**
+     * The area to talk of next among [areas] (in their order), leaving out [skip] (the keys of those talked of on this walk
+     * or ride): of those not talked of yet, one the channel wrote of ([first]) before the others (REQ-AREA-MATERIALS D-5).
+     */
     @Synchronized
-    fun choose(areas: List<AreaRef>, skip: Set<String>): AreaRef? {
-        val left = areas.filter { it.id !in skip }
-        return left.firstOrNull { it.id !in talks } ?: left.minByOrNull { talks.getValue(it.id).at }
+    fun choose(areas: List<AreaRef>, skip: Set<String>, first: (AreaRef) -> Boolean = { false }): AreaRef? {
+        val left = areas.filter { it.key !in skip }
+        val fresh = left.filter { it.key !in talks }
+        return fresh.firstOrNull(first) ?: fresh.firstOrNull() ?: left.minByOrNull { talks.getValue(it.key).at }
     }
 
-    /** What was said of [id] last time, or null. */
+    /** What was said of [key] last time, or null. */
     @Synchronized
-    fun before(id: String): String? = talks[id]?.text
+    fun before(key: String): String? = talks[key]?.text
 
     @Synchronized
-    fun said(id: String, text: String, at: Long) {
-        talks[id] = Talk(at, text)
+    fun said(key: String, text: String, at: Long) {
+        talks[key] = Talk(at, text)
         if (talks.size > MAX) talks.entries.sortedBy { it.value.at }.take(talks.size - MAX).forEach { talks.remove(it.key) }
         write()
     }

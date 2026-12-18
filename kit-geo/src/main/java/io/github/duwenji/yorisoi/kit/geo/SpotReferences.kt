@@ -59,10 +59,21 @@ data class SpotRef(
 /**
  * A town, river or road with its Wikipedia texts (`areas`, platform REQ-RICH-TALK F-5〜F-8): talked
  * of as 地名と土地の話 (F-15). [id] is its OpenStreetMap element; [points] are a town's representative
- * point, or a river's or road's line thinned to about 200 m (API-SPOT-TILES `points`).
+ * point, or a river's or road's line thinned to about 200 m (API-SPOT-TILES `points`). Near one, those of one kind
+ * and name are taken as one, with all their [ids] (platform REQ-AREA-MATERIALS D-6).
  */
-data class AreaRef(val id: String, val name: String, val kind: Kind, val refs: List<SpotRef>, val points: List<LatLon> = emptyList()) {
+data class AreaRef(
+    val id: String,
+    val name: String,
+    val kind: Kind,
+    val refs: List<SpotRef>,
+    val points: List<LatLon> = emptyList(),
+    val ids: Set<String> = setOf(id),
+) {
     enum class Kind(val json: String) { TOWN("town"), RIVER("river"), ROAD("road") }
+
+    /** What it is known by in what was said of it: one river is one, whichever of its stretches (REQ-AREA-MATERIALS D-6). */
+    val key: String get() = "${kind.json}:$name"
 
     /** Meters from the point to the nearest of [points]; [Double.MAX_VALUE] with none. */
     fun distanceM(lat: Double, lon: Double): Double {
@@ -134,10 +145,20 @@ data class SpotReferences(val spots: Map<String, List<SpotRef>>, val areas: List
      * some 5 km across, so a town in the same tiles may be far from where one is.
      */
     fun near(lat: Double, lon: Double): SpotReferences =
-        copy(areas = areas.map { it to it.distanceM(lat, lon) }.filter { (a, d) -> d <= a.reachM }.sortedBy { it.second }.map { it.first })
+        copy(areas = merged(areas.map { it to it.distanceM(lat, lon) }.filter { (a, d) -> d <= a.reachM }.sortedBy { it.second }.map { it.first }))
 
     companion object {
         val NONE = SpotReferences(emptyMap(), emptyList())
+
+        /**
+         * [areas] (nearest first) with those of one kind and name taken as one (REQ-AREA-MATERIALS D-6): the nearest one's
+         * id, all ids and points, and the texts without repeats. The tiles hold a river's stretches as elements of their own.
+         */
+        fun merged(areas: List<AreaRef>): List<AreaRef> = areas.groupBy { it.key }.values.map { same ->
+            val first = same.first()
+            if (same.size == 1) first
+            else first.copy(refs = same.flatMap { it.refs }.distinctBy { it.text }, points = same.flatMap { it.points }, ids = same.flatMapTo(LinkedHashSet()) { it.ids })
+        }
 
         /** All the texts of one narration (REQ-RICH-TALK N-1). */
         const val GUIDE_MAX = 1_300
