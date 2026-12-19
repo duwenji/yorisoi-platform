@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.core.format
 
+import io.github.duwenji.yorisoi.core.format.material.About
+import io.github.duwenji.yorisoi.core.format.material.AreaKind
 import io.github.duwenji.yorisoi.core.format.material.CollectionManifest
 import io.github.duwenji.yorisoi.core.format.material.CollectionPackage
 import io.github.duwenji.yorisoi.core.format.material.Grants
@@ -123,6 +125,19 @@ class CollectionReferencesTest {
         val r = resolve(m = bad)
         assertEquals(listOf(RejectCode.UNRESOLVED_REFERENCE, RejectCode.BAD_CUE), r.problems.map { it.code })
         assertEquals(RejectCode.UNRESOLVED_REFERENCE, r.rejection()?.first)
+    }
+
+    @Test
+    fun `in review, a declared collection no cue uses must hold material about an area`() {
+        val unused = media.copy(cues = emptyList())
+        assertTrue(resolve(m = unused).problems.isEmpty())
+        val review = CollectionReferences.resolve(unused, publisher, list(), mapOf("kamakura-audio-guide" to pkg()), requireUse = true)
+        assertEquals(RejectCode.BAD_CUE, review.rejection()?.first)
+        val river = pkg().let { p ->
+            p.copy(resources = Resources(p.resources.items.map { if (it.id == "intro") it.copy(about = About.Area(AreaKind.RIVER, "滑川", listOf("way/9"), 35.31, 139.55)) else it }, p.resources.texts))
+        }
+        assertNull(CollectionReferences.resolve(unused, publisher, list(), mapOf("kamakura-audio-guide" to river), requireUse = true).rejection())
+        assertNull(CollectionReferences.resolve(media, publisher, list(), mapOf("kamakura-audio-guide" to pkg()), requireUse = true).rejection())
     }
 
     @Test
