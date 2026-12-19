@@ -9,6 +9,7 @@
 | ライブラリ（yorisoi）の公開 | [README](../../README.md)、[手元から公開する手順](#ライブラリプロンプトを手元から公開する) |
 | AWS の配備 | console [配備の手順](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/deploy.md)・[中継](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/ai-relay.md)・[タイル](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/spot-tiles.md)・[スタジオ](https://github.com/duwenji/yorisoi-console/blob/main/docs/operations/studio.md) |
 | アプリの版と Play | SanpoGuide [release.md](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/operations/release.md)・[play-api.md](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/operations/play-api.md)（CycleGuide・TabiGuide も同じ形） |
+| アプリの CI・プロンプトの公開 | [tools/local-ci](../../tools/local-ci/README.md) |
 | チャンネル・素材集の申請 | [tools/submit](../../tools/submit/README.md) |
 
 ## 受け持ち
@@ -80,6 +81,7 @@ tools/release/audit.sh --aws > "$TEMP/audit.md"
 ## 段 2: 重要な課題を直す
 
 - 1 つの課題を 1 つの PR にする。マージは開発者
+- 非公開の 3 アプリは GitHub Actions を使わない。PR は [tools/local-ci](../../tools/local-ci/README.md) の `check.sh` で手元で確かめ、PR に `local-ci` の印が成功で付いてからマージする。プロンプトは `publish-prompts.sh` で公開する。platform・console（公開のリポジトリ）は Actions のまま
 - ライブラリを変えたら版を上げて公開し、アプリの `libs.versions.toml` を上げる PR を作る
 - プロンプトを変えたら `*PromptsVersion` を上げて公開し、console の validator の依存も同じ版にする
 - アプリで yorisoi の版を上げたら、プロンプトの中身が変わらなくても `*PromptsVersion` を上げて公開し直す。公開済みのパックは古い core-prompt でビルドされていて、validator で新しい core-prompt と一緒に使うと `NoSuchMethodError` になる
