@@ -102,6 +102,14 @@ class AiGateway(
      */
     var language: () -> AppLanguage = { Languages.current }
 
+    /**
+     * The names around and their readings in kana (PLACE-READINGS P-5, the table speech uses): when the reply is in
+     * English or Korean, the names of it in the request are given with their readings ([AppLanguage.readingsNote],
+     * REQ-LANGUAGES D-15), so that the AI doesn't guess them from the kanji.
+     */
+    @Volatile
+    var readings: Map<String, String> = emptyMap()
+
     val isConfigured: Boolean get() = connection().isConfigured(relay != null)
 
     /** Whether today's calls reached the limit (AI-ROLES H-9, API-AI-RELAY R-2). */
@@ -145,7 +153,8 @@ class AiGateway(
         val spokenIn = if (purpose == Purpose.HINTS || purpose == Purpose.REVIEW) AppLanguage.JA else language()
         val prompt = (if (purpose == Purpose.REVIEW) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
         // The marks are asked for in the system prompt (a narration's 「続き：」) or in the request (a bundle's 「1-1：」).
-        val asked = (if (purpose == Purpose.REVIEW) null else spokenIn.reminder("$system\n$user"))?.let { "$user\n\n$it" } ?: user
+        val named = (if (purpose == Purpose.REVIEW) null else spokenIn.readingsNote("$system\n$user", readings))?.let { "$user\n\n$it" } ?: user
+        val asked = (if (purpose == Purpose.REVIEW) null else spokenIn.reminder("$system\n$user"))?.let { "$named\n\n$it" } ?: named
         val startedAt = System.currentTimeMillis()
         val kind = if (reviewOf != null && purpose != Purpose.REVIEW) "rewrite" else purpose.name.lowercase()
         fun report(reply: String?, error: String?) = onCall(

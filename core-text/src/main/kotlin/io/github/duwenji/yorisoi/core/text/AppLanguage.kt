@@ -40,9 +40,21 @@ enum class AppLanguage(val tag: String, val charsPerSecond: Int) {
      */
     val instruction: String? get() = when (this) {
         JA -> null
-        EN -> instructionFor("英語", "ローマ字で書き（例: Sensō-ji）")
+        EN -> instructionFor("英語", "ローマ字で書き（例: Sensō-ji）") + READING
         ZH_HANS -> instructionFor("中国語（簡体字）", "漢字で書き（例: 浅草寺）")
-        KO -> instructionFor("韓国語", "日本語の読みをハングルで書き（例: 센소지）")
+        KO -> instructionFor("韓国語", "日本語の読みをハングルで書き（例: 센소지）") + READING
+    }
+
+    /**
+     * The names' readings to add to the request (REQ-LANGUAGES D-15), or null when this language writes Japanese names
+     * in kanji or keeps them as they are (Japanese, Chinese), or none of [readings] (name to kana) is in [asked].
+     * Longer names first; a name of one character isn't given (PLACE-READINGS P-4). At most [MAX_READINGS].
+     */
+    fun readingsNote(asked: String, readings: Map<String, String>): String? {
+        if (this != EN && this != KO) return null
+        val found = readings.filterKeys { it.length >= 2 && it in asked }.entries.sortedByDescending { it.key.length }.take(MAX_READINGS)
+        if (found.isEmpty()) return null
+        return "（名前の読み: ${found.joinToString("、") { "${it.key}=${it.value}" }}）"
     }
 
     /**
@@ -65,6 +77,16 @@ enum class AppLanguage(val tag: String, val charsPerSecond: Int) {
     }
 
     companion object {
+        /** The most names [readingsNote] gives. */
+        const val MAX_READINGS = 30
+
+        /**
+         * What English and Korean answers are told of a name's reading (REQ-LANGUAGES D-15): the AI read 隅田川テラス
+         * as "Suidagawa" and 横網 as "Yokomame" (2026-12-19), guessing the reading from the kanji.
+         */
+        private const val READING = "日本の名前は、依頼に「名前の読み」があればその読みで書く。読みが渡されていない名前の読みに自信がないときは、" +
+            "読みを推し量らず、名前を言わずに種類や意味で言う（例: the riverside terrace）。"
+
         /** Instructions that ask for the marks: 「1：」「1-1：」「続き：」 written in them. */
         private val MARKS = Regex("「[0-9０-９]+(-[0-9０-９]+)?：」|「続き：」")
 

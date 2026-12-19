@@ -30,10 +30,14 @@ object OutputCheck {
         ContactCheck.violation(text)
             ?: NOTES.takeIf { SpokenText.isNotes(text) }
             ?: OTHER_LANGUAGE.takeIf { LanguageCheck.isOff(text, language) }
+            ?: STRAY_SCRIPT.takeIf { LanguageCheck.hasStrayScript(text, language) }
 
     /** What [violation] says of a reply written as notes rather than speech. */
     const val NOTES = "notes, not speech"
 
     /** What [violation] says of a reply mostly in another language than the app's. */
     const val OTHER_LANGUAGE = "not in the app's language"
+
+    /** What [violation] says of a reply with a word in a script the app doesn't speak (REQ-LANGUAGES D-16). */
+    const val STRAY_SCRIPT = "a word in another script"
 }
