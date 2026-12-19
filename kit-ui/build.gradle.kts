@@ -38,4 +38,6 @@ dependencies {
     implementation(libs.compose.material3)
     // The companion card's and the channel picker's icons.
     implementation(libs.compose.material.icons.extended)
+
+    testImplementation(libs.junit)
 }
