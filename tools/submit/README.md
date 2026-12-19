@@ -27,13 +27,14 @@ node tools/submit/sign.mjs <フォルダか ZIP> --key <鍵のファイル> --ou
 ## 申請する
 
 ```
-node tools/submit/submit.mjs <署名した ZIP> --env dev|prod --provider <提供者ID> [--form <入力の JSON>] [--profile sanpo-dev] [--yes]
+node tools/submit/submit.mjs <署名した ZIP> --env dev|prod --provider <提供者ID> [--form <入力の JSON>] [--profile sanpo-dev] [--register] [--yes]
 ```
 
 - 先に `aws sso login --profile sanpo-dev` が要ります。開発用は `YorisoiConsole-dev`、本番は `YorisoiConsole-prod` です。
 - 管理システムの API の関数を、AWS から提供者として直接呼びます。画面のログインと MFA は通りません。記録には、提供者の操作として残ります。
 - 申請の前に、署名・持ち主・版（リストにある版より新しいか）を確かめ、申請する中身を表示します。本番は `yes` と入力するまで申請しません（`--yes` で聞かずに進みます）。
 - 機械審査が終わるまで待ち（最長 10 分）、状態と結果を表示します。`awaiting_review` でなければ、終了コードは 1 です。
+- まだ登録していない ID は、`--register` を付けたときだけ、申請の前に提供者として登録します（画面の「チャンネル」「素材集」で登録するのと同じ）。付けないと、何もせずに止まります。登録は提供者の上限（チャンネル数・素材集の数）に数えます。
 - 承認はしません。審査と承認は、運営が画面で行います。
 - 素材集を使うチャンネルは、素材集の承認を待ってから申請します。
 

@@ -3,7 +3,9 @@
 // 管理システムの API の関数を AWS から直接呼ぶ（提供者としての呼び出し。画面のログインと MFA は通らない）。
 // 承認はしない。審査と承認は運営が画面で行う。
 //
-//   node tools/submit/submit.mjs <署名した ZIP> --env dev|prod --provider <提供者ID> [--form <入力の JSON>] [--profile sanpo-dev] [--yes]
+//   node tools/submit/submit.mjs <署名した ZIP> --env dev|prod --provider <提供者ID> [--form <入力の JSON>] [--profile sanpo-dev] [--register] [--yes]
+//
+// --register: まだ登録していない ID なら、申請の前に提供者として登録する（POST /api/channels・/api/collections）。
 //
 // 入力の JSON（チャンネルは description・tags・regions・icon、素材集は note だけ使う。icon は JSON からの相対パス）:
 //   { "description": "…", "tags": ["history"], "regions": ["xn77j"], "note": "…", "icon": "icon.png" }
@@ -32,9 +34,9 @@ function args() {
     a.splice(i, 2);
     return v;
   };
-  const r = { env: opt('--env'), provider: opt('--provider'), form: opt('--form'), profile: opt('--profile') ?? 'sanpo-dev', yes: flag('--yes'), zip: a[0] };
+  const r = { env: opt('--env'), provider: opt('--provider'), form: opt('--form'), profile: opt('--profile') ?? 'sanpo-dev', yes: flag('--yes'), register: flag('--register'), zip: a[0] };
   if (!r.zip || !STACKS[r.env] || !r.provider) {
-    console.error('使い方: node tools/submit/submit.mjs <署名した ZIP> --env dev|prod --provider <提供者ID> [--form <入力の JSON>] [--profile sanpo-dev] [--yes]');
+    console.error('使い方: node tools/submit/submit.mjs <署名した ZIP> --env dev|prod --provider <提供者ID> [--form <入力の JSON>] [--profile sanpo-dev] [--register] [--yes]');
     process.exit(2);
   }
   return r;
@@ -91,13 +93,20 @@ try {
     execFileSync('aws', ['lambda', 'invoke', '--function-name', fn, '--payload', `fileb://${inFile}`, outFile, '--region', REGION, '--profile', opts.profile], { stdio: 'ignore' });
     const res = JSON.parse(readFileSync(outFile, 'utf8'));
     const data = res.body ? JSON.parse(res.body) : undefined;
-    if (res.statusCode >= 300) throw new Error(`${method} ${path}: ${res.statusCode} ${res.body ?? ''}`);
+    if (res.statusCode >= 300) throw Object.assign(new Error(`${method} ${path}: ${res.statusCode} ${res.body ?? ''}`), { status: res.statusCode, code: data?.code });
     return data;
   };
 
-  const current = invoke('GET', base);
-  const listed = current.latestApproved?.version;
+  let current;
+  try {
+    current = invoke('GET', base);
+  } catch (e) {
+    if (e.status !== 404) throw e;
+    if (!opts.register) throw new Error(`${manifest.id} はまだ登録されていません。登録してから申請するなら --register を付けてください`);
+  }
+  const listed = current?.latestApproved?.version;
   console.log(`${opts.env}（${stack}）に申請します`);
+  if (!current) console.log(`  ${manifest.id} はまだ登録されていないので、先に登録します`);
   console.log(`  ${isChannel ? 'チャンネル' : '素材集'} ${manifest.id} 版 ${manifest.version}（今リストにあるのは版 ${listed ?? 'なし'}）`);
   console.log(`  提供者 ${opts.provider}（鍵 ${accountId}）、ZIP ${zipBytes.length} バイト${icon ? `、アイコン ${icon.length} バイト` : ''}`);
   for (const [k, v] of Object.entries(body)) console.log(`  ${k}: ${Array.isArray(v) ? v.join(', ') : String(v).slice(0, 60).replace(/\n/g, ' ')}${typeof v === 'string' && v.length > 60 ? '…' : ''}`);
@@ -109,6 +118,10 @@ try {
     if (answer.trim() !== 'yes') throw new Error('取りやめました');
   }
 
+  if (!current) {
+    invoke('POST', isChannel ? '/api/channels' : '/api/collections', isChannel ? { channelId: manifest.id } : { collectionId: manifest.id });
+    console.log(`${manifest.id} を登録しました`);
+  }
   const created = invoke('POST', `${base}/submissions`, body);
   const sid = created.submission.submissionId;
   console.log(`申請 ${sid} を作りました。送っています…`);
