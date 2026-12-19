@@ -27,10 +27,23 @@ else
   git fetch -q origin "pull/$target/head"
 fi
 
-tmp=$(mktemp -d)
+# 一時の worktree は決まった場所に作る。消せなかったものは次に流すときに消す。
+base="${LOCALAPPDATA:-${TMPDIR:-/tmp}}/yorisoi-local-ci"
+mkdir -p "$base"
+for old in "$base"/run-*; do [ -e "$old" ] && rm -rf "$old" 2>/dev/null; done
+git -C "$repo_dir" worktree prune
+tmp=$(mktemp -d "$base/run-XXXXXX")
 work="$tmp/yorisoi-$app"
 log="${TEMP:-/tmp}/local-ci-$app-${sha:0:7}.log"
-cleanup() { git -C "$repo_dir" worktree remove --force "$work" >/dev/null 2>&1 || true; rm -rf "$tmp"; }
+# Gradle の daemon は、一時の worktree のファイルをつかんだまま残る。この道具専用の置き場（registry）で起動し、
+# 終わったらその置き場の daemon だけを止める（エディタなどのほかの daemon には触れない）。Kotlin は in-process でコンパイルする。
+registry="-Dorg.gradle.daemon.registry.base=$base/daemon"
+cleanup() {
+  (cd "$work" 2>/dev/null && ./gradlew "$registry" --stop -q >/dev/null 2>&1) || true
+  git -C "$repo_dir" worktree remove --force "$work" >/dev/null 2>&1 || true
+  for _ in 1 2 3 4 5; do rm -rf "$tmp" 2>/dev/null && return; sleep 3; done
+  echo "一時のフォルダの一部を消せなかった（次に流すときに消す）: $tmp" >&2
+}
 trap cleanup EXIT
 git -c core.autocrlf=false worktree add -q --detach "$work" "$sha"
 # Android SDK の場所だけを渡す（ほかの値は Actions と同じく渡さない）。
@@ -51,7 +64,7 @@ export GITHUB_TOKEN
 # 署名の鍵（keystore.properties）は渡さない。Actions と同じく、署名なしで assembleRelease が通るかを見る。
 
 echo "yorisoi-$app ${sha:0:7}（$target）を流します。ログ: $log"
-if (cd "$work" && ./gradlew test lint assembleRelease --console=plain) >"$log" 2>&1; then
+if (cd "$work" && ./gradlew "$registry" -Pkotlin.compiler.execution.strategy=in-process test lint assembleRelease --console=plain) >"$log" 2>&1; then
   status success "手元で test lint assembleRelease が通った"
   echo "通りました（local-ci: success）"
 else
