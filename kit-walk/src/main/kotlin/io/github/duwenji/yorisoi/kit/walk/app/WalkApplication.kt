@@ -431,6 +431,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         appScope.launch {
             spots.readings.collect { names ->
                 speaker.readings = Readings(names.mapValues { (_, r) -> Readings.Entry(r.reading, if (r.fromSpot) "spot" else "town") })
+                // The same readings go to the AI when it answers in English or Korean (REQ-LANGUAGES D-15).
+                guides.gateway.readings = names.mapValues { it.value.reading }
             }
         }
         speaker.onReplaced = { replaced ->

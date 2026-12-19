@@ -31,6 +31,26 @@ object LanguageCheck {
         }
     }
 
+    /**
+     * Whether [text] has a letter in a script none of the app's languages writes in, nor [language] (REQ-LANGUAGES
+     * D-16): the AI sometimes slips in a word of another language (「灯りの数 шагает すが」, 2026-12-19). Such a reply is
+     * not read out. Hangul counts in Japanese and Chinese; kana and kanji don't count anywhere, since names keep them.
+     */
+    fun hasStrayScript(text: String, language: AppLanguage): Boolean = text.any { c ->
+        Character.isLetter(c) && when (Character.UnicodeScript.of(c.code)) {
+            Character.UnicodeScript.HANGUL -> language == AppLanguage.JA || language == AppLanguage.ZH_HANS
+            in STRAY -> true
+            else -> false
+        }
+    }
+
+    /** Scripts no app language writes in. */
+    private val STRAY = setOf(
+        Character.UnicodeScript.CYRILLIC, Character.UnicodeScript.ARABIC, Character.UnicodeScript.HEBREW,
+        Character.UnicodeScript.THAI, Character.UnicodeScript.DEVANAGARI, Character.UnicodeScript.ARMENIAN,
+        Character.UnicodeScript.GEORGIAN,
+    )
+
     /** Fewer letters than this are too few to tell (a name alone, 「1：」). */
     private const val MIN_LETTERS = 8
     private const val EN_MAX_OTHER = 0.3

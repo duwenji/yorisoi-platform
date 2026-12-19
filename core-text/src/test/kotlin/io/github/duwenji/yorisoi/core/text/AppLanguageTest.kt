@@ -54,4 +54,26 @@ class AppLanguageTest {
         assertEquals(marks, AppLanguage.ZH_HANS.reminder("「1-1：」「1-2：」の形で"))
         assertEquals(marks, AppLanguage.ZH_HANS.reminder("「1：」「2：」と番号を付ける"))
     }
+    @Test
+    fun `English and Korean requests carry the readings of the names in them`() {
+        val readings = mapOf("横網" to "よこあみ", "隅田川テラス" to "すみだがわてらす", "谷" to "や", "両国" to "りょうごく")
+        val asked = "いま走っているあたりの町「横網」について。スポット: 隅田川テラス"
+        assertEquals("（名前の読み: 隅田川テラス=すみだがわてらす、横網=よこあみ）", AppLanguage.EN.readingsNote(asked, readings))
+        assertEquals("（名前の読み: 隅田川テラス=すみだがわてらす、横網=よこあみ）", AppLanguage.KO.readingsNote(asked, readings))
+        assertNull(AppLanguage.JA.readingsNote(asked, readings))
+        assertNull(AppLanguage.ZH_HANS.readingsNote(asked, readings))
+        assertNull(AppLanguage.EN.readingsNote("浅草寺のあたり", readings))
+        assertTrue(AppLanguage.EN.instruction!!.contains("名前の読み"))
+        assertTrue(!AppLanguage.ZH_HANS.instruction!!.contains("名前の読み"))
+    }
+
+    @Test
+    fun `a word in a script the app doesn't speak is stray`() {
+        assertTrue(LanguageCheck.hasStrayScript("灯りの数 шагает すが", AppLanguage.JA))
+        assertTrue(LanguageCheck.hasStrayScript("The bridge مرحبا is old", AppLanguage.EN))
+        assertTrue(LanguageCheck.hasStrayScript("浅草寺の 센소지", AppLanguage.JA))
+        assertTrue(!LanguageCheck.hasStrayScript("센소지(浅草寺)는 오래된 절입니다", AppLanguage.KO))
+        assertTrue(!LanguageCheck.hasStrayScript("Sensō-ji (浅草寺) is an old temple", AppLanguage.EN))
+        assertTrue(!LanguageCheck.hasStrayScript("冬の夜、灯りが温かく見えます", AppLanguage.JA))
+    }
 }
