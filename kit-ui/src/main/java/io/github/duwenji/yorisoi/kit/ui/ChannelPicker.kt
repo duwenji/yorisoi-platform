@@ -101,12 +101,10 @@ fun ChannelPicker(
             }
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false; elsewhereOpen = false }) {
-            // A regional channel here is in the first section only (D-14).
-            val rest = channels.filter { c -> regional.none { it.id == c.id } }
-            val (elsewhere, anywhere) = rest.partition { it.outside }
-            // The one in use stays in sight while the others for other areas are folded (D-16).
-            val shownCurrent = if (collapseElsewhere) elsewhere.filter { it.id == currentId } else emptyList()
-            val folded = if (collapseElsewhere) elsewhere - shownCurrent.toSet() else elsewhere
+            val sections = pickerSections(channels, regional, currentId, collapseElsewhere)
+            val anywhere = sections.anywhere
+            val shownCurrent = sections.currentElsewhere
+            val folded = sections.folded
             fun choose(c: ChannelChoice) {
                 open = false
                 elsewhereOpen = false
@@ -151,18 +149,24 @@ fun ChannelPicker(
                 HorizontalDivider()
             }
             // The section titles only when there is more than one kind (D-14).
-            if (anywhere.isNotEmpty() || shownCurrent.isNotEmpty()) {
-                if (regional.isNotEmpty() || elsewhere.isNotEmpty()) SectionTitle(ANYWHERE_TITLE)
-                shownCurrent.forEach { item(it) }
+            if (anywhere.isNotEmpty()) {
+                if (regional.isNotEmpty() || sections.hasElsewhere) SectionTitle(ANYWHERE_TITLE)
                 anywhere.forEach { item(it) }
             }
+            // The one in use, outside its area, under the title for other areas and never folded (D-16).
+            if (shownCurrent.isNotEmpty()) {
+                if (regional.isNotEmpty() || anywhere.isNotEmpty()) HorizontalDivider()
+                SectionTitle(ELSEWHERE_TITLE)
+                shownCurrent.forEach { item(it) }
+            }
             if (folded.isNotEmpty()) {
-                HorizontalDivider()
+                if (shownCurrent.isEmpty()) HorizontalDivider()
                 if (collapseElsewhere) {
                     DropdownMenuItem(
                         text = {
                             Text(
-                                localized("$ELSEWHERE_TITLE（${folded.size}）", "$ELSEWHERE_TITLE (${folded.size})", "$ELSEWHERE_TITLE（${folded.size}）", "$ELSEWHERE_TITLE (${folded.size})"), style = MaterialTheme.typography.labelMedium,
+                                if (shownCurrent.isEmpty()) localized("$ELSEWHERE_TITLE（${folded.size}）", "$ELSEWHERE_TITLE (${folded.size})", "$ELSEWHERE_TITLE（${folded.size}）", "$ELSEWHERE_TITLE (${folded.size})")
+                                else localized("ほかに ${folded.size} 件", "${folded.size} more", "另外 ${folded.size} 个", "그 밖에 ${folded.size}개"), style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                             )
                         },
@@ -176,6 +180,36 @@ fun ChannelPicker(
             }
         }
     }
+}
+
+/**
+ * How [ChannelPicker] lays out the installed channels (platform REQ-REGIONAL-CHANNELS D-14・D-16).
+ *
+ * @param anywhere usable anywhere (and, while the place isn't known, the regional ones too: F-22)
+ * @param currentElsewhere the one in use when it is outside its area and the others for other areas are
+ *   folded: shown unfolded under the title for other areas, never under the one for anywhere
+ * @param folded the others for other areas
+ */
+data class PickerSections(
+    val anywhere: List<ChannelChoice>,
+    val currentElsewhere: List<ChannelChoice>,
+    val folded: List<ChannelChoice>,
+) {
+    /** Whether any channel is for another area, in use or not. */
+    val hasElsewhere: Boolean get() = currentElsewhere.isNotEmpty() || folded.isNotEmpty()
+}
+
+/** Splits [channels] into [PickerSections]; a [regional] one here is in the first section only (D-14). */
+fun pickerSections(
+    channels: List<ChannelChoice>,
+    regional: List<ChannelChoice>,
+    currentId: String,
+    collapseElsewhere: Boolean,
+): PickerSections {
+    val rest = channels.filter { c -> regional.none { it.id == c.id } }
+    val (elsewhere, anywhere) = rest.partition { it.outside }
+    val current = if (collapseElsewhere) elsewhere.filter { it.id == currentId } else emptyList()
+    return PickerSections(anywhere, current, elsewhere - current.toSet())
 }
 
 @Composable
