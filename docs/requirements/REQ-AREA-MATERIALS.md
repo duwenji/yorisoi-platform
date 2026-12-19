@@ -78,6 +78,7 @@
 | D-15 | `regions` の数は、古いアプリに影響しないので `minAppVersions` に入れない | D-12 |
 | D-16 | 形式の変更は 1 回の `core-format` のマイナー版にまとめる。`format` は上げない。ECOSYSTEM E-16 の「素材集の `about` はスポット・地点だけ」を「スポット・地点・面」に改める | MATERIALS D-60・REQ-CHANNEL-CONTROLS D-14 と同じ |
 | D-17 | `collections[].regions`（API-CHANNEL-LIST P-15）は、面の題材の `lat`・`lon` も geohash の 3 文字にして含める | スポット・地点と同じ計算にする |
+| D-18 | 面の題材の素材を含む素材集は、どのきっかけでも参照せずに宣言してよい（API-CHANNEL-PACKAGE の「宣言した素材集は、どれかのきっかけで参照すること」の例外）。面の題材の素材を含まない素材集は、今どおりきっかけで参照する | 面の素材はきっかけに当てず、アプリが地名と土地の話で使う（D-3）。川だけの素材集を宣言すると、参照するきっかけがなく審査で拒まれていた（東京めぐりガイドの `tokyo-rivers-materials`、2026-12-19）。参照のない宣言を拒む元の理由（書き忘れ・消し忘れ）は、面の素材のない素材集では残る |
 
 ## 機能要件
 
@@ -112,6 +113,7 @@
 | F-14 | 管理システム: D-14 の `minAppVersions` を書く。設定 `appAreaMaterialVersions` を足す |
 | F-15 | 運営が、開発者のアカウントの上限を 100・100 にする（D-13） |
 | F-16 | conformance の V-25 で、`collections[].regions` に面の題材の位置を含める（D-17） |
+| F-20 | core-format: 参照のない素材集の宣言を、チャンネルの形式の確かめ（`Cues.read`）から、素材集の中身が読める参照の解決（`CollectionReferences.resolve` の `requireUse`）に移し、面の題材の素材を含む素材集を除く（D-18）。管理システムの機械審査と yorisoi-channels の `tools/checker` は `requireUse` で確かめる。アプリは確かめない |
 
 ### ⑤ 審査・道具・手引き
 | ID | 要件 |

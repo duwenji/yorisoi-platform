@@ -184,11 +184,13 @@ internal object CueReader {
         if (anySpot > MAX_ANY_SPOT_CUES) reject(RejectCode.BAD_CUE, "$anySpot cues for any spot (max $MAX_ANY_SPOT_CUES)")
 
         val off = readShorthands(json, lenient)
-        // Every declared collection and selector must be used by some cue (once the cues an app
-        // left out are gone, that may no longer hold, and needn't).
+        // Every declared selector must be used by some cue (once the cues an app left out are gone,
+        // that may no longer hold, and needn't). A declared collection may go unused when it holds
+        // material about a town, river or road, which only its contents tell: CollectionReferences.resolve
+        // checks collections (platform REQ-AREA-MATERIALS D-18).
         if (lenient) return StationMedia(resources, collections, selectors, cues, off)
         val used = cues.flatMap { c -> c.present.flatMap { p -> p.items.flatten() } }.filterIsInstance<Reference.Alias>().map { it.alias }.toSet()
-        (aliases - used).firstOrNull()?.let { reject(RejectCode.BAD_CUE, "\"$it\" is declared but no cue uses it") }
+        (selectors.map { it.alias } - used).firstOrNull()?.let { reject(RejectCode.BAD_CUE, "\"$it\" is declared but no cue uses it") }
         return StationMedia(resources, collections, selectors, cues, off)
     }
 

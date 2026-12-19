@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.core.format
 
+import io.github.duwenji.yorisoi.core.format.material.About
 import io.github.duwenji.yorisoi.core.format.material.CollectionPackage
 import io.github.duwenji.yorisoi.core.format.material.MaterialType
 
@@ -45,9 +46,14 @@ object CollectionReferences {
      * @param packages the collections read so far, by id, at the version the list names.
      * @param appId the app resolving, whose id a collection's `grants.apps` must hold (API-MATERIALS
      *   I-11); null for the management system, which reviews a channel for every app.
+     * @param requireUse the management system's review (API-CHANNEL-PACKAGE): a declared collection no cue
+     *   refers to is a problem, unless it holds material about a town, river or road, which the app uses
+     *   without a cue (platform REQ-AREA-MATERIALS D-3・D-18). An app leaves it false: the cues it left out
+     *   may be the ones that used a collection.
      */
     fun resolve(
         media: StationMedia, publisher: String?, list: ChannelList, packages: Map<String, CollectionPackage>, appId: String? = null,
+        requireUse: Boolean = false,
     ): CollectionResolution {
         val publisherIds = publisher?.let { setOf(it) + list.formerPublisherIds(it) }.orEmpty()
         val statuses = media.collections.associate { use -> use.alias to status(use, publisherIds, list, packages[use.id], appId) }
@@ -66,7 +72,17 @@ object CollectionReferences {
                 }
             }
         }
-        return CollectionResolution(statuses, problems)
+        return CollectionResolution(statuses, problems + if (requireUse) unused(media, statuses) else emptyList())
+    }
+
+    /** Declared collections no cue refers to and that hold no material about an area (D-18); not yet read ones aren't known. */
+    private fun unused(media: StationMedia, statuses: Map<String, CollectionStatus>): List<ReferenceProblem> {
+        val used = media.cues.flatMap { c -> c.present.flatMap { it.items.flatten() } }.filterIsInstance<Reference.Alias>().map { it.alias }.toSet()
+        return media.collections.filter { it.alias !in used }.mapNotNull { use ->
+            val pkg = (statuses[use.alias] as? CollectionStatus.Usable)?.pkg ?: return@mapNotNull null
+            if (pkg.resources.items.any { it.about is About.Area }) return@mapNotNull null
+            ReferenceProblem("collections", Reference.Alias(use.alias, null), RejectCode.BAD_CUE, "\"${use.alias}\" is declared but no cue uses it, and it holds no material about a town, river or road")
+        }
     }
 
     /**
