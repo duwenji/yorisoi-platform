@@ -4,7 +4,7 @@
 
 | ファイル | すること |
 |---|---|
-| `check.sh` | PR の先頭（か main）を一時の worktree に出し、`./gradlew test lint assembleRelease` を流す。結果を、そのコミットの印（commit status、名前は `local-ci`）として GitHub に付ける |
+| `check.sh` | PR の先頭（か main）を一時の worktree に出し、`./gradlew test lint assembleRelease` を流す。結果を、そのコミットの印（commit status、名前は `local-ci`）として GitHub に付ける。一時の worktree は `%LOCALAPPDATA%/yorisoi-local-ci` に作る。ほかのプロセスがつかんで消せなかったものは、次に流すときに消す |
 | `publish-prompts.sh` | main の最新でタグ `prompts-v<版>` を打って push し、`:prompts:test :prompts:publish` で GitHub Packages に公開して、公開されたことを確かめる |
 
 前提: Git Bash、`gh` にログインしている、`~/.gradle/gradle.properties` に `gpr.key`（`write:packages` の付いたトークン）。アプリのリポジトリは、このリポジトリと同じフォルダに `yorisoi-<アプリ>` の名前で並んでいるものとする。違う場所なら `ROOT=<フォルダ>` を付ける。
