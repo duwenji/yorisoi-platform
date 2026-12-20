@@ -55,7 +55,7 @@
 
 - [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
   - X-1〜X-3 と X-4 の配布は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands` は開発用と本番の両方、platform 2.115.0。SanpoGuide 1.33.0・CycleGuide 1.33.0・TabiGuide 1.6.0 をクローズドテストまで。CycleGuide は止まっているときだけボタン）
-  - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。SanpoGuide・CycleGuide の記録の集計道具で要望を数える。TabiGuide の記録は集計道具がまだない
+  - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。3 アプリの記録の集計道具（SanpoGuide・TabiGuide の `analyze_walks.py`、CycleGuide の `analyze-rides.py`）で要望を数える
   - 次は段 2 の X-5〜X-7（音声・文字の自由入力）
 
 ## その場の素材（スタジオ・一言）
