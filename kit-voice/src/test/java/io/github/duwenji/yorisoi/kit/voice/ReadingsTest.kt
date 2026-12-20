@@ -44,4 +44,13 @@ class ReadingsTest {
         assertEquals(listOf(Readings.Replaced("大谷田", "おおやた", "town"), Readings.Replaced("谷中", "やなか", "town")), applied.replaced)
         assertEquals(Readings.Applied("大谷田", emptyList()), Readings.NONE.apply("大谷田"))
     }
+
+    @Test
+    fun `a word of one kanji standing alone is read as given, and left as it is inside a word`() {
+        val applied = Readings.NONE.apply("名前に「仏」とあるが、仏教とは関係がない。今日は仏滅。")
+        assertEquals("名前に「ほとけ」とあるが、仏教とは関係がない。今日は仏滅。", applied.text)
+        assertEquals(listOf(Readings.Replaced("仏", "ほとけ", "word")), applied.replaced)
+        assertEquals("ほとけさまのお顔。大仏と仏像", spoken("仏さまのお顔。大仏と仏像"))
+        assertEquals("ほとけ", spoken("仏"))
+    }
 }
