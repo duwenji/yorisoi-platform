@@ -1,0 +1,91 @@
+package io.github.duwenji.yorisoi.kit.requests
+
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.Languages
+import io.github.duwenji.yorisoi.core.text.Words
+import kotlin.math.roundToInt
+
+/**
+ * The fixed lines that say the candidates (F-17, F-18). No AI: every name, distance and hour comes from the map data
+ * (D-3). Names go out as they are; the app reads them through PLACE-READINGS before speaking (F-22).
+ */
+object RequestLines {
+    /**
+     * The line for the first [Candidates.SPOKEN] of [candidates]: 「食事の候補です。1 番、〇〇、ラーメン、西へ 200 メートル。…
+     * 地図に出しました。」 [direction] gives the way to a candidate, phrased to go before the distance (「西へ」「右手」);
+     * null leaves it out. [widenedFrom] is the range first searched when the candidates come from the second, wider
+     * search (F-3).
+     */
+    fun found(
+        request: Request,
+        candidates: List<Candidate>,
+        direction: (Candidate) -> Words? = { c -> c.place.bearingDeg?.let(::compass) },
+        widenedFrom: Int? = null,
+        language: AppLanguage = Languages.current,
+    ): String {
+        val l = language
+        val kind = request.kind.labelWords.of(l)
+        val parts = mutableListOf<String>()
+        if (widenedFrom != null) parts += WIDENED.of(l).replace("{d}", distance(request.rangeM.toDouble(), l))
+        parts += INTRO.of(l).replace("{k}", kind)
+        candidates.take(Candidates.SPOKEN).forEach { c -> parts += item(c, direction(c), l) }
+        request.unsupported.takeIf { it.isNotEmpty() }?.let { words ->
+            parts += UNSUPPORTED.of(l).replace("{w}", words.joinToString(SEP_WORDS.of(l)))
+        }
+        parts += ON_MAP.of(l)
+        return parts.joinToString(SEP_SENTENCE.of(l))
+    }
+
+    /** The line when nothing was found even over the wider range, [request] being the wider one (F-18). */
+    fun none(request: Request, language: AppLanguage = Languages.current): String =
+        NONE.of(language).replace("{k}", request.kind.labelWords.of(language)).replace("{d}", distance(request.rangeM.toDouble(), language))
+
+    /** One of the eight directions, phrased to go before the distance: 「西へ」. */
+    fun compass(bearingDeg: Double): Words = COMPASS[(((bearingDeg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8]
+
+    /**
+     * A distance as it is said: 10 m steps under 100 m, 50 m steps under 1 km (GPS isn't accurate enough for more),
+     * then kilometres to one decimal.
+     */
+    fun distance(meters: Double, language: AppLanguage = Languages.current): String = when {
+        meters < 95 -> METERS.of(language).replace("{n}", ((meters / 10).roundToInt() * 10).coerceAtLeast(10).toString())
+        meters < 975 -> METERS.of(language).replace("{n}", ((meters / 50).roundToInt() * 50).toString())
+        else -> KILOMETERS.of(language).replace("{n}", ((meters / 100).roundToInt() / 10.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() })
+    }
+
+    private fun item(c: Candidate, way: Words?, l: AppLanguage): String {
+        val name = c.place.name?.takeIf { it.isNotBlank() } ?: c.place.label?.of(l) ?: ""
+        val cuisine = CuisineKind.allOf(c.place.tags).firstOrNull()?.words?.of(l)
+        val where = WHERE.of(l).replace("{w}", way?.of(l).orEmpty()).replace("{d}", distance(c.place.distanceM, l)).trim()
+        val hours = UNKNOWN_HOURS.of(l).takeIf { c.open == OpenState.UNKNOWN }
+        return NUMBER.of(l).replace("{n}", c.number.toString()) +
+            listOfNotNull(name.takeIf { it.isNotEmpty() }, cuisine, where, hours).joinToString(SEP_ITEM.of(l))
+    }
+
+    private val INTRO = Words("{k}の候補です", "Here are {k} nearby", "附近的{k}如下", "근처의 {k} 후보입니다")
+    private val WIDENED = Words(
+        "近くになかったので、{d}まで広げて探しました", "Nothing close by, so I looked within {d}", "附近没有，已扩大到{d}范围内搜索",
+        "근처에 없어서 {d}까지 넓혀서 찾았습니다",
+    )
+    private val NUMBER = Words("{n} 番、", "Number {n}, ", "{n}号，", "{n}번, ")
+    private val WHERE = Words("{w} {d}", "{d} {w}", "{w}{d}", "{w} {d}")
+    private val UNKNOWN_HOURS = Words("営業時間は分かりません", "hours unknown", "营业时间不明", "영업시간 정보 없음")
+    private val UNSUPPORTED = Words("「{w}」かどうかは分かりません", "I can't tell whether they're \"{w}\"", "无法得知是否「{w}」", "'{w}' 여부는 알 수 없습니다")
+    private val ON_MAP = Words("地図に出しました。", "They're on the map.", "已显示在地图上。", "지도에 표시했습니다.")
+    private val NONE = Words(
+        "近くに{k}の候補は見つかりませんでした。{d}まで広げて探しました。", "No {k} found nearby, even within {d}.",
+        "附近没有找到{k}，已扩大到{d}范围内搜索。", "근처에서 {k} 후보를 찾지 못했습니다. {d}까지 넓혀서 찾아봤습니다.",
+    )
+    private val METERS = Words("{n} メートル", "{n} meters", "{n}米", "{n}미터")
+    private val KILOMETERS = Words("{n} キロ", "{n} kilometers", "{n}公里", "{n}킬로미터")
+    private val SEP_SENTENCE = Words("。", ". ", "。", ". ")
+    private val SEP_ITEM = Words("、", ", ", "，", ", ")
+    private val SEP_WORDS = Words("・", ", ", "、", ", ")
+
+    private val COMPASS = listOf(
+        Words("北へ", "to the north", "往北", "북쪽으로"), Words("北東へ", "to the northeast", "往东北", "북동쪽으로"),
+        Words("東へ", "to the east", "往东", "동쪽으로"), Words("南東へ", "to the southeast", "往东南", "남동쪽으로"),
+        Words("南へ", "to the south", "往南", "남쪽으로"), Words("南西へ", "to the southwest", "往西南", "남서쪽으로"),
+        Words("西へ", "to the west", "往西", "서쪽으로"), Words("北西へ", "to the northwest", "往西北", "북서쪽으로"),
+    )
+}
