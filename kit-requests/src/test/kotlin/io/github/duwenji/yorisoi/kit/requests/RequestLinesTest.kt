@@ -18,6 +18,27 @@ class RequestLinesTest {
     )
 
     @Test
+    fun `a station is said as one, without hours`() {
+        val station = Request.of(RequestKind.STATION, Mover.WALK)
+        val chosen = Candidates.choose(
+            listOf(
+                place("浅草", 350.0, 135.0, "name" to "浅草", "railway" to "station"),
+                place("浅草二天門", 400.0, 90.0, "name" to "浅草二天門", "public_transport" to "station"),
+            ),
+            station, java.time.LocalDateTime.of(2026, 12, 21, 12, 0),
+        )
+        assertEquals(listOf(null, null), chosen.map { it.open })
+        assertEquals(
+            "駅の候補です。1 番、浅草駅、南東へ 350 メートル。2 番、浅草二天門、東へ 400 メートル。地図に出しました。",
+            RequestLines.found(station, chosen, language = AppLanguage.JA),
+        )
+        assertEquals(
+            "Here are stations nearby. Number 1, 浅草, 350 meters to the southeast. Number 2, 浅草二天門, 400 meters to the east. They're on the map.",
+            RequestLines.found(station, chosen, language = AppLanguage.EN),
+        )
+    }
+
+    @Test
     fun `AC-5 the found line in Japanese`() {
         assertEquals(
             "食事の候補です。1 番、麺屋さくら、ラーメン、西へ 200 メートル。2 番、食堂みどり、北へ 500 メートル、営業時間は分かりません。" +

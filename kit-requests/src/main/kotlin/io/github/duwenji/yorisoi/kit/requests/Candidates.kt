@@ -48,7 +48,7 @@ object Candidates {
         val seen = mutableSetOf<String>()
         return places.asSequence()
             .filter { it.distanceM <= request.rangeM && request.accepts(it.tags) }
-            .map { it to stateOf(it, at, holiday, holidayBefore) }
+            .map { it to if (request.kind.hasHours) stateOf(it, at, holiday, holidayBefore) else null }
             .filter { (_, state) -> state != OpenState.CLOSED }
             .sortedWith(compareBy({ (_, state) -> if (state == OpenState.UNKNOWN) 1 else 0 }, { (place, _) -> place.distanceM }))
             .filter { (place, _) -> chainOf(place)?.let(seen::add) ?: true }

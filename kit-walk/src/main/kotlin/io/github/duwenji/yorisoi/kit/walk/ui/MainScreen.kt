@@ -231,6 +231,8 @@ fun MainScreen(
     }
     var allNotices by remember { mutableStateOf(false) }
     var askOpen by remember { mutableStateOf(false) }
+    // The cards over the top of the map: a request's candidates are fitted below them.
+    var coveredTop by remember { mutableIntStateOf(0) }
 
     var group by rememberSaveable { mutableStateOf<SpotGroup?>(null) }
     val shown = group?.let { g -> spots.filter { SpotGroup.of(it.poi.category) == g } } ?: spots
@@ -310,6 +312,7 @@ fun MainScreen(
                     rode = track.rode,
                     candidates = candidates,
                     onCandidateClick = viewModel::routeTo,
+                    coveredTop = with(LocalDensity.current) { coveredTop.toDp() },
                 )
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                 (map.tiles as? MapTiles.Google)?.let { tiles ->
@@ -340,7 +343,10 @@ fun MainScreen(
                     )
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 8.dp).onSizeChanged { coveredTop = it.height },
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (walking || lines.isNotEmpty()) {
                     // The scene is part of walk mode, not something to look at while walking.
                     CompanionCard(

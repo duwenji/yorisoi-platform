@@ -57,7 +57,8 @@ internal fun RequestKindsSheet(kinds: List<RequestKind>, onPick: (RequestKind) -
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        kinds.forEach { kind -> SuggestionChip(onClick = { onPick(kind) }, label = { Text(kind.label) }) }
+        // The kinds' names are words for a sentence (「meals」); a button's starts with a capital.
+        kinds.forEach { kind -> SuggestionChip(onClick = { onPick(kind) }, label = { Text(kind.label.replaceFirstChar(Char::uppercaseChar)) }) }
     }
 }
 
@@ -71,15 +72,15 @@ internal fun RequestPill(state: RequestState, onClear: () -> Unit, modifier: Mod
         is RequestState.Found -> {
             val k = state.request.kind.label
             val n = state.candidates.size
-            localized("$k の候補 $n 件・番号を押すと道を出します", "$n ${k}: tap a number for the way", "${k}：$n 个候选，点编号显示路线", "$k 후보 ${n}곳 · 번호를 누르면 길 안내")
+            localized("${k}の候補 $n 件・番号を押すと道を出します", "${k.replaceFirstChar(Char::uppercaseChar)}: $n found · tap a number for the way", "${k}：$n 个候选，点编号显示路线", "$k 후보 ${n}곳 · 번호를 누르면 길 안내")
         }
         is RequestState.None -> {
             val k = state.request.kind.label
-            localized("近くに$k は見つかりませんでした", "No $k nearby", "附近没有找到$k", "주변에 $k 없음")
+            localized("近くに${k}は見つかりませんでした", "No $k nearby", "附近没有找到$k", "주변에 $k 없음")
         }
         is RequestState.Failed -> {
             val k = state.request.kind.label
-            localized("$k を探せませんでした", "Couldn't look for $k", "无法查找$k", "$k 을(를) 찾지 못했습니다")
+            localized("${k}を探せませんでした", "Couldn't look for $k", "无法查找$k", "$k 을(를) 찾지 못했습니다")
         }
     }
     Surface(
