@@ -50,6 +50,10 @@
 - 準備役の指示も共通の枠にするか（TALK-QUALITY U-3）、比べる道具を promptfoo に替えるか（U-9）
 - 月・警報・新しい話題（REQ-ENVIRONMENT U-1〜U-4）
 
+## アプリ利用者の要望
+
+- [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
+
 ## その場の素材（スタジオ・一言）
 
 [REQ-STUDIO](requirements/REQ-STUDIO.md)・[REQ-NOTES](requirements/REQ-NOTES.md)・[MATERIALS](overview/materials.md)・[API-LOCAL-MATERIALS](contracts/API-LOCAL-MATERIALS.md)。サーバーは開発用と本番（`https://local.yorisoi-guide.com/`）。アプリ側の部品は [kit-local-materials](../kit-local-materials/README.md)。Play のデータ セーフティの見直しは各アプリの TODO。
