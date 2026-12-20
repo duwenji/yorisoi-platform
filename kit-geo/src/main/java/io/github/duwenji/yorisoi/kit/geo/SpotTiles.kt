@@ -134,6 +134,35 @@ class SpotTiles(
             },
         )
 
+    /** What the tiles have for a request (REQ-REQUESTS F-5); [asked] when any tile was asked for just now. */
+    internal class ForRequest(val errands: List<Errand>, val facilities: List<Facility>, val asked: Boolean)
+
+    /**
+     * The errand layer's places ([errands]) and the base layer's facilities ([facilities]) of every tile a circle of
+     * [radiusM] around the point reaches (API-SPOT-TILES AP-17), not cut to the circle; null when any of them can't
+     * be had, so that the request asks Overpass instead (AP-18). Kept and asked about again as the other layers are.
+     */
+    internal suspend fun forRequest(
+        lat: Double,
+        lon: Double,
+        radiusM: Double,
+        errands: Boolean,
+        facilities: Boolean,
+        store: SpotTileStore?,
+        freshMs: Long,
+    ): ForRequest? {
+        val layers = listOfNotNull(ERRANDS.takeIf { errands }, BASE.takeIf { facilities })
+        val got = Geohash.cells(lat, lon, radiusM, PRECISION).flatMap { hash ->
+            layers.map { layer -> tile(layer, hash, store, freshMs, forceRefresh = false).takeIf { it.tile != null } ?: return null }
+        }
+        val tiles = got.mapNotNull { it.tile }
+        return ForRequest(
+            tiles.filter { it.layer == ERRANDS }.flatMap { it.errands },
+            tiles.filter { it.layer == BASE }.flatMap { it.facilities },
+            got.any { it.asked },
+        )
+    }
+
     private fun Tile.pastUntil(today: LocalDate) = eventsUntil?.let { it < today } ?: false
 
     private fun layers(shops: Set<SpotKind>) = if (shops.isEmpty()) listOf(BASE) else listOf(BASE, SHOPS)
@@ -226,7 +255,12 @@ class SpotTiles(
         val places: Map<String, String> = emptyMap(),
         /** The refs layer's texts; null for the other layers. */
         val refs: SpotReferences? = null,
+        /** The errands layer's places (REQ-REQUESTS F-4); empty for the other layers. */
+        val errands: List<Errand> = emptyList(),
     )
+
+    /** A place of the errands layer: where it is and the tags a request reads. */
+    internal data class Errand(val id: String, val lat: Double, val lon: Double, val tags: Map<String, String>)
 
     /** The tile, or null when it isn't one this version reads (API-SPOT-TILES AP-8). */
     private fun read(layer: String, hash: String, body: String, etag: String?, fetchedAt: Long): Tile? = try {
@@ -243,6 +277,7 @@ class SpotTiles(
         private const val TAG = "SpotTiles"
         const val BASE = "base"
         const val SHOPS = "shops"
+        const val ERRANDS = "errands"
         const val EVENTS = "events"
         const val REFS = "refs"
         const val PRECISION = 5
@@ -264,6 +299,13 @@ class SpotTiles(
             }
             if (layer == REFS) {
                 return Tile(layer, hash, null, 0L, emptyList(), emptyList(), emptyList(), DoubleArray(0), refs = SpotReferences.parse(o))
+            }
+            if (layer == ERRANDS) {
+                val errands = o.getJSONArray("errands").objects().map { e ->
+                    val t = e.getJSONObject("tags")
+                    Errand(e.getString("id"), e.getDouble("lat"), e.getDouble("lon"), t.keys().asSequence().associateWith { t.getString(it) })
+                }
+                return Tile(layer, hash, null, 0L, emptyList(), emptyList(), emptyList(), DoubleArray(0), errands = errands)
             }
             if (layer == EVENTS) {
                 val events = o.getJSONArray("events").objects().mapNotNull(LocalEvent::fromJson)

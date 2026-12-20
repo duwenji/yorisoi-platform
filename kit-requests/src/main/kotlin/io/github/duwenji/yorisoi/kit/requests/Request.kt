@@ -93,7 +93,7 @@ sealed class RequestCondition(val code: String) {
  * The cuisines a request can name, and said after a candidate's name (F-17). [code] is the spelling in the AI's
  * answer; [osm] are the values of OSM's `cuisine` it covers.
  */
-enum class CuisineKind(val code: String, internal val words: Words, private val osm: Set<String> = setOf(code)) {
+enum class CuisineKind(val code: String, internal val words: Words, val osm: Set<String> = setOf(code)) {
     RAMEN("ramen", Words("ラーメン", "ramen", "拉面", "라멘")),
     SOBA("soba", Words("そば", "soba", "荞麦面", "소바")),
     UDON("udon", Words("うどん", "udon", "乌冬面", "우동")),

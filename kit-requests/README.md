@@ -4,7 +4,7 @@
 
 | 部品 | 内容 |
 |---|---|
-| `RequestKind` | 要望の種類（`meal`・`cafe`・`toilets`・…）。`facilities` は基本の層で探す kit-geo の `FacilityKind` の名前、`matches(tags)` は用事の層の店・駅がその種類か。`WALK`・`TRAVEL`・`CYCLE` が各アプリのボタンの並び（F-2） |
+| `RequestKind` | 要望の種類（`meal`・`cafe`・`toilets`・…）。`facilities` は基本の層で探す kit-geo の `FacilityKind` の名前、`errand` は用事の層の店・駅を見分けるタグと値（タイルのバッチと kit-geo の Overpass の問い合わせも同じ一覧を使う）、`matches(tags)` は名前のある店・駅がその種類か。`WALK`・`TRAVEL`・`CYCLE` が各アプリのボタンの並び（F-2） |
 | `Request` | 要望（種類・条件・範囲・写せなかった言葉）。`of(kind, mover)` がボタンの要望、`parse(...)` が AI の答えから知っている値だけで作る要望（F-1）、`widened()` が範囲を 2 倍にした要望（F-3） |
 | `Mover` | 歩き（既定 800 m、1 分 80 m）と自転車（既定 2,000 m、1 分 250 m） |
 | `RequestCondition`・`CuisineKind` | OSM のタグに写せる条件（料理の種類・車いす・外の席・持ち帰り・禁煙）と、料理の種類の一覧 |
@@ -20,4 +20,4 @@ val candidates = Candidates.choose(places, request, LocalDateTime.now(ZoneOffset
 val line = if (candidates.isEmpty()) RequestLines.none(request.widened()) else RequestLines.found(request, candidates)
 ```
 
-`places` は、探す側（kit-geo）が `RequestKind` の `facilities` と `matches` で集めた `Place` の一覧です。祝日（`PH`）の規則を使うには、`choose` に `holiday`・`holidayBefore` を渡します（kit-calendar の祝日）。
+`places` は、kit-geo の `SpotRepository.placesFor(request, from)` が返す `RequestPlaces` の `places` です（タイルの用事の層・基本の層、取れなければ Overpass）。祝日（`PH`）の規則を使うには、`choose` に `holiday`・`holidayBefore` を渡します（kit-calendar の祝日）。

@@ -2,6 +2,7 @@ package io.github.duwenji.yorisoi.kit.geo
 
 import android.location.Location
 import io.github.duwenji.yorisoi.core.format.SpotKind
+import io.github.duwenji.yorisoi.kit.requests.Request
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -253,6 +254,31 @@ class SpotRepository(
     }
 
     /** Shows the nearest kept answer that still covers the point, if any. */
+    /**
+     * The places for a [request] around [from], the user's position (REQ-REQUESTS F-5): from the operator's tiles,
+     * fetched for it (the errand layer only when the request's kind needs it, API-SPOT-TILES AP-17) and kept as the
+     * other tiles are; from Overpass, asked for the request's kind and conditions only, when a tile can't be had or
+     * there are no [tiles] (AP-18). Doesn't change the spots shown, nor wait after the spots' failed searches.
+     */
+    suspend fun placesFor(request: Request, from: LatLon): RequestPlaces {
+        val kinds = RequestSearch.facilityKinds(request.kind)
+        val found = tiles?.forRequest(
+            from.lat, from.lon, request.rangeM.toDouble(), request.kind.needsErrandLayer, kinds.isNotEmpty(),
+            cache?.takeIf { useCache() }?.tiles, freshMs().coerceIn(0L, SpotCache.MAX_AGE_MS),
+        )
+        if (found != null) {
+            return RequestPlaces(RequestSearch.fromTiles(found, request, from), if (found.asked) SpotSource.TILES else SpotSource.KEPT_TILES)
+        }
+        return try {
+            val body = overpass.post(RequestSearch.query(request, from.lat, from.lon))
+            RequestPlaces(RequestSearch.fromOverpass(body, request, from), SpotSource.NETWORK)
+        } catch (e: IOException) {
+            RequestPlaces(emptyList(), null, failed = true)
+        } catch (e: org.json.JSONException) {
+            RequestPlaces(emptyList(), null, failed = true)
+        }
+    }
+
     private fun showFallback(cache: SpotCache, lat: Double, lon: Double, shops: Set<SpotKind>) {
         cache.find(lat, lon, shops, FALLBACK_DISTANCE_M, SpotCache.MAX_AGE_MS, signals, facilityKinds)?.let { show(it, SpotSource.FALLBACK) }
     }

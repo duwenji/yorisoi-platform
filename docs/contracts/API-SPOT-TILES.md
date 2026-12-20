@@ -65,7 +65,7 @@ API-SPOT-TILES で、アプリはスポット・施設・お店・信号を、�
 |---|---|---|
 | S-1 | 取り先 | 運営が地域ごとのタイルを前もって作り、静的なファイルとして配る。アプリはまずタイルを使い、取れないときだけ今の Overpass に問い合わせる（S-9） |
 | S-2 | タイルの単位 | geohash 5 桁（日本の緯度で約 4km × 5km）。1 枚に、その範囲に中心がある要素をすべて入れる。公園などの輪郭は、中心があるタイルに丸ごと入れる |
-| S-3 | 層 | 1 枚のタイルを 2 つの層に分けて配る。**基本**: スポット・施設（`FacilityKind` のすべて）・信号。**お店**: 店の種類（API-CHANNEL-PACKAGE の `restaurant`〜`shop`）。お店の層は、チャンネルが店の種類を探すとき（`searchedKinds` が空でないとき）だけ取る。都心ではお店が約半分を占めるため |
+| S-3 | 層 | 1 枚のタイルを 3 つの層に分けて配る。**基本**: スポット・施設（`FacilityKind` のすべて）・信号。**お店**: 店の種類（API-CHANNEL-PACKAGE の `restaurant`〜`shop`）。**用事**: アプリ利用者の要望で探す店と駅（チェーン店を含む。[REQ-REQUESTS](../requirements/REQ-REQUESTS.md) F-4）。お店の層は、チャンネルが店の種類を探すとき（`searchedKinds` が空でないとき）だけ取る。都心ではお店が約半分を占めるため。用事の層は、要望が出たときだけ取る（REQ-REQUESTS D-6） |
 | S-4 | 中身 | 今の `OverpassClient.query` と同じ条件で抜き出す（名前のあるスポットの種類、施設の種類と `access` の除外、チェーン店の除外）。ただし件数の上限（`out geom 150` など）はかけない。スポットとお店は OSM のタグをそのまま持つ（AI の根拠と写真の手がかりに使うため）。施設は種類・位置・名前だけ持つ。座標は小数 5 桁、輪郭は 5m で間引く。アプリの種類の判定（`categoryOf`・`FacilityKind.of`）は今のまま端末で行う |
 | S-5 | 範囲と新しさ | 日本全体。週に 1 回作り直す。日本全体でも gzip 後で約 100MB なので、地域を絞らない |
 
@@ -111,9 +111,9 @@ flowchart LR
 | No. | 論点 | 決定 |
 |---|---|---|
 | ST-1 | 接続先 | 配信の基点の URL はアプリに組み込む。デバッグ版は開発用の配信を使う。リリース版は本番用の配信（独自ドメイン `https://tiles.yorisoi-guide.com/`）を使う。アプリ利用者には設定させない |
-| ST-2 | 層 | `base`（スポット・施設・信号）・`shops`（お店）・`events`（地域の催し）・`refs`（参考の文章）。どれも同じタイルの番号で置く |
-| ST-3 | 範囲 | `base`・`shops` は、Geofabrik の日本の抽出の範囲（`japan.poly`）に少しでもかかるタイルを、中身が空でもすべて置く。範囲にかからないタイルは置かない（404）。`events` は、催しのあるタイルだけ置く（ST-11） |
-| ST-4 | 新しさ | 週に 1 回作り直す。3 つの層を同じバッチで作る（REQ-LOCAL-EVENTS D-13）。作り直したタイルは、遅くとも 1 時間で配信に反映される |
+| ST-2 | 層 | `base`（スポット・施設・信号）・`shops`（お店）・`errands`（要望で探す店と駅）・`events`（地域の催し）・`refs`（参考の文章）。どれも同じタイルの番号で置く |
+| ST-3 | 範囲 | `base`・`shops`・`errands` は、Geofabrik の日本の抽出の範囲（`japan.poly`）に少しでもかかるタイルを、中身が空でもすべて置く。範囲にかからないタイルは置かない（404）。`events` は、催しのあるタイルだけ置く（ST-11） |
+| ST-4 | 新しさ | 週に 1 回作り直す。`base`・`shops`・`errands`・`events` を同じバッチで作る（REQ-LOCAL-EVENTS D-13）。作り直したタイルは、遅くとも 1 時間で配信に反映される |
 | ST-5 | 取り直し | URL は版を含まない。中身（時刻を除く）が変わったタイルだけを置き直すので、それ以外のタイルの `ETag` は変わらない。アプリは残っているタイルの `ETag` を `If-None-Match` で送り、変わっていなければ 304 を受ける |
 | ST-6 | 圧縮 | タイルは gzip で置き、`Content-Encoding: gzip` で返す。アプリの HTTP クライアントが展開する |
 | ST-7 | 送るもの | アプリが送るのは、URL（層とタイルの番号）・`If-None-Match`・アプリ名と版の `User-Agent` だけ。クエリ文字列・インストール ID・位置は送らない。配信はアクセスログを残さない |
@@ -167,7 +167,7 @@ sequenceDiagram
 
 ### URL と層
 
-アプリは、チャンネルが店の種類を探すとき（`searchedKinds` が空でないとき）だけ `shops` を取る。`events` は、近くの催しを話すとき（AP-9）だけ取る。`refs` は、チャンネルが参考の文章を使うとき（AP-14）に、`base` と同じタイルを取る。`base` はいつも取る。
+アプリは、チャンネルが店の種類を探すとき（`searchedKinds` が空でないとき）だけ `shops` を取る。`errands` は、アプリ利用者の要望で店か駅を探すとき（AP-17）だけ取る。`events` は、近くの催しを話すとき（AP-9）だけ取る。`refs` は、チャンネルが参考の文章を使うとき（AP-14）に、`base` と同じタイルを取る。`base` はいつも取る。
 
 ### HTTP の応答
 
@@ -175,7 +175,7 @@ sequenceDiagram
 |---|---|---|
 | 200 | タイル。`ETag`・`Content-Encoding: gzip`・`Content-Type: application/json` | 使い、`ETag` と取った時刻と一緒に残す |
 | 304 | `If-None-Match` のタイルから変わっていない | 残っているタイルを使い、取った時刻を新しくする |
-| 404 | `base`・`shops`: 範囲外のタイル（ST-3）。`events`: 催しのないタイル（ST-11）。`refs`: 参考の文章のないタイル（ST-15） | 残っているそのタイルを消す。`base`・`shops` は、その検索を Overpass に問い合わせる。`events`・`refs` は、そのタイルに催し・参考の文章がないものとする |
+| 404 | `base`・`shops`・`errands`: 範囲外のタイル（ST-3）。`events`: 催しのないタイル（ST-11）。`refs`: 参考の文章のないタイル（ST-15） | 残っているそのタイルを消す。`base`・`shops`・`errands` は、その検索を Overpass に問い合わせる。`events`・`refs` は、そのタイルに催し・参考の文章がないものとする |
 | その他（5xx・通信の失敗・10 秒の時間切れ） | 取れない | 残っていれば古くても（90 日まで）使う。なければ Overpass に問い合わせる |
 
 配信は、範囲外のタイルに 404 を返す（403 を返さない）。
@@ -190,7 +190,7 @@ sequenceDiagram
 |---|---|---|
 | `format` | 文字列 | `yorisoi-spot-tile` |
 | `version` | 整数 | `1`。互換の変更（項目を足す）では上げない |
-| `layer` | 文字列 | `base`・`shops`・`events`（`refs` は[参考の文章の層](#参考の文章の層)の形） |
+| `layer` | 文字列 | `base`・`shops`・`errands`・`events`（`refs` は[参考の文章の層](#参考の文章の層)の形） |
 | `tile` | 文字列 | geohash の 5 桁 |
 | `osmTimestamp` | 文字列 | タイルの中身を作った OSM データの時刻（ISO 8601、UTC）。中身が変わらない週は作り直さないので、中身が最後に変わった週のもの |
 | `generatedAt` | 文字列 | タイルを作った時刻（ISO 8601、UTC）。`osmTimestamp` と同じく、中身が最後に変わった週のもの |
@@ -212,13 +212,19 @@ sequenceDiagram
 |---|---|---|
 | `shops` | 配列 | お店（下の「要素」）。輪郭は持たない |
 
+`errands` の層:
+
+| 項目 | 型 | 内容 |
+|---|---|---|
+| `errands` | 配列 | 要望で探す店と駅（下の「要素」）。輪郭と `wikidata` は持たず、`tags` は `name`・`name:ja`・`name:en`・`amenity`・`shop`・`railway`・`public_transport`・`brand`・`cuisine`・`opening_hours`・`wheelchair`・`outdoor_seating`・`takeaway`・`smoking` のうちあるものだけ |
+
 要素（スポット・お店）:
 
 | 項目 | 型 | 内容 |
 |---|---|---|
 | `id` | 文字列 | `node/123`・`way/123`・`relation/123`（今の `Poi.id` と同じ形。話した記録・よく通る道の記録がそのまま使える） |
 | `lat`・`lon` | 数値 | 位置（[タイルの単位と位置](#タイルの単位と位置)） |
-| `tags` | オブジェクト | OSM のタグをすべて（文字列から文字列） |
+| `tags` | オブジェクト | OSM のタグをすべて（文字列から文字列）。`errands` は上のタグだけ |
 | `shape` | オブジェクト | スポットだけ、輪郭があるとき。`area`（真偽。面か線か）と `lines`（線の配列。各線は `[緯度, 経度, …]`、2 点以上） |
 | `wikidata` | オブジェクト | スポットだけ、使える Wikidata の項目があるとき（[Wikidata の値](#wikidata-の値)） |
 
@@ -523,6 +529,16 @@ sequenceDiagram
 
 スポットの条件とお店の条件の両方に合う要素は、スポットに入れる。
 
+用事（`errands` の `errands`。`name` があり、`access` が `private`・`no` でないもの。チェーン店も入れる）。kit-requests の `RequestKind` が店と駅を探す種類（[REQ-REQUESTS](../requirements/REQ-REQUESTS.md)「要望の種類」）を合わせたもの:
+
+| 条件 |
+|---|
+| `amenity` が `restaurant`・`fast_food`・`food_court`・`cafe`・`ice_cream`・`pharmacy` |
+| `shop` が `confectionery`・`pastry`・`bakery`・`supermarket`・`drugstore`・`chemist`・`department_store`・`mall`、またはお店の `food_shop`・`crafts`・`shop` の値 |
+| `railway=station`、または `public_transport=station` |
+
+用事の条件は、スポット・施設・お店の条件と別に判定する。スポットやお店にも入る要素（名前のある駅・チェーンでない飲食店）は、`errands` にも入る。施設の条件に合う要素（コンビニなど）は `errands` に入れず、要望では `base` の `facilities` から探す。
+
 ## アプリの取り方
 
 | No. | 決まり |
@@ -542,6 +558,8 @@ sequenceDiagram
 | AP-14 | `refs` は、チャンネルの `guide.refs`（API-CHANNEL-PACKAGE）が偽でないとき、`base` と同じタイル（AP-1 の 1〜4 枚）を取る。残し方・取り直しは AP-4・AP-5 と同じ |
 | AP-15 | `refs` が取れず残ってもいないときは、参考の文章がないものとして続ける。スポットの検索と Overpass への問い合わせは変えない。Overpass から取ったスポットには参考の文章を付けない |
 | AP-16 | `areas` は、取った `refs`（AP-14 の 1〜4 枚）のものを `id` でまとめ、`points` は合わせて使う。知らない `source`・`part`・`kind` の件と、`points` のない件は使わない。話すのは、いまいる場所の近くのもの（町は代表点から 1 km、川と街道は点のどれかから 300 m 以内。REQ-RICH-TALK F-15）だけ |
+| AP-17 | `errands` は、要望の種類が店か駅を探すとき（`RequestKind.needsErrandLayer`）だけ取る。取るタイルは、要望の範囲（REQ-REQUESTS F-3。広げたときはその範囲）の円にかかるすべてのタイル。施設を探す種類では、同じタイルの `base` も取る。残し方・取り直しは AP-4・AP-5 と同じ |
+| AP-18 | AP-17 のタイルのうち 1 つでも取れず残ってもいないときは、その要望の種類と条件だけを Overpass に問い合わせる（REQ-REQUESTS F-5）。スポットの検索は変えない |
 | AP-13 | `places` は、スポットの検索で取った `base`（AP-1 の 1〜4 枚）のものを合わせて使う。同じ町名に違う読みがあれば、その町名を使わない。`places` のないタイルは、町名の読みがないものとする |
 
 ## エラー表
@@ -572,11 +590,13 @@ sequenceDiagram
 | CK-13 | `places` が[町名の読み](#町名の読み)の作り方どおりで（1 字の名前・読みが 2 つある名前・一覧の名前がない）、`name` の順に並ぶ |
 | CK-14 | `refs` のファイルが `spot-refs.schema.json` に合い、`spots` のキーがそのタイルの `base` のスポットだけで、文に URL・メールアドレス・電話番号が残らない |
 | CK-15 | `guide.refs` が偽のチャンネルでは `refs` を取らない。`refs` が取れなくても、`base` の検索は今と同じ |
+| CK-16 | `errands` を足しても、`base`・`shops` の中身が変わらない（REQ-REQUESTS AC-2）。要望が出ないときは `errands` を取らない |
 
 ## 互換性方針・移行メモ
 
 - パスは `/v1`、タイルの `version` は `1`。項目を足すこと、施設の `kind` を足すこと（`FacilityKind` に種類を足すとき）は互換の変更とし、アプリは知らないものを無視する
 - 抜き出しの条件を広げること（スポットやお店の種類を足す）、`wikidata` に項目を足すことは互換の変更とする。アプリは自分が知る条件で分け、合わない要素を使わない
+- `errands` の層を足すことは互換の変更とする。古いアプリは `errands` を取らない
 - `events` の層を足すこと、催しに項目を足すこと、`source.license` に値を足すことは互換の変更とする。古いアプリは `events` を取らない。アプリは知らない `license` の値の催しも使う（ライセンスは運営がバッチで確かめている）
 - `base` に `places` を足すことは互換の変更とする。古いアプリは `places` を無視する。足した週には、町のあるタイルの `ETag` がすべて変わる
 - `refs` の層を足すこと、`part`・`source`・`kind`・`license` に値を足すことは互換の変更とする。古いアプリは `refs` を取らない
