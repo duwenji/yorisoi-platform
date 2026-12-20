@@ -8,6 +8,10 @@ package io.github.duwenji.yorisoi.kit.voice
  * The longest name at a place is put in first, and nothing inside it is matched again: with 大谷田
  * only, 大谷田新町歩道橋 is read おおやた新町歩道橋. A name right after a kanji is left as it is (谷中 in
  * 大谷中学校); what comes after it doesn't matter (大谷田公園).
+ *
+ * A few words of one kanji are misread when they stand alone, with no kanji before or after them:
+ * the engine reads 仏 as フランス, as in 仏大統領. Those in [ALONE] are read as given there (P-7);
+ * inside a word (仏滅・大仏) the engine reads them right, and they are left as they are.
  */
 class Readings(entries: Map<String, Entry>) {
     /** A name's reading, and where it came from ([from]: for the developer mode's record, P-12). */
@@ -29,7 +33,6 @@ class Readings(entries: Map<String, Entry>) {
     val isEmpty: Boolean get() = byFirst.isEmpty()
 
     fun apply(text: String): Applied {
-        if (byFirst.isEmpty()) return Applied(text, emptyList())
         val out = StringBuilder(text.length)
         val replaced = mutableListOf<Replaced>()
         var i = 0
@@ -37,6 +40,9 @@ class Readings(entries: Map<String, Entry>) {
             val hit = byFirst[text[i]]
                 ?.takeIf { i == 0 || !isKanji(text[i - 1]) }
                 ?.firstOrNull { (name, _) -> text.startsWith(name, i) }
+                ?: ALONE[text[i]]
+                    ?.takeIf { (i == 0 || !isKanji(text[i - 1])) && (i + 1 == text.length || !isKanji(text[i + 1])) }
+                    ?.let { text[i].toString() to it }
             if (hit == null) {
                 out.append(text[i])
                 i++
@@ -52,6 +58,9 @@ class Readings(entries: Map<String, Entry>) {
 
     companion object {
         val NONE = Readings(emptyMap())
+
+        /** Words of one kanji and how they are read when they stand alone (P-7). */
+        val ALONE: Map<Char, Entry> = mapOf('仏' to Entry("ほとけ", "word"))
 
         private fun isKanji(c: Char) = Character.UnicodeScript.of(c.code) == Character.UnicodeScript.HAN
     }
