@@ -126,6 +126,8 @@ fun SpotMap(
     onFacilityClick: ((Facility) -> Unit)? = null,
     walkedParts: List<List<LatLon>> = listOf(walked),
     rode: List<List<LatLon>> = emptyList(),
+    candidates: List<CandidateMark> = emptyList(),
+    onCandidateClick: ((CandidateMark) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -268,6 +270,34 @@ fun SpotMap(
         }
         // The selected spot last, so no other marker covers it.
         map.overlays += markers.spots.sortedBy { it.id == selectedId }
+        // A request's candidates over the spots, numbered as the fixed line says them (REQ-REQUESTS F-10, F-21).
+        markers.onCandidateClick = onCandidateClick
+        if (candidates != markers.candidateMarks) {
+            markers.candidates.forEach { it.closeInfoWindow() }
+            markers.candidates = candidates.map { c ->
+                Marker(map).apply {
+                    position = GeoPoint(c.lat, c.lon)
+                    icon = drawNumberIcon(context, c.number)
+                    setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                    title = c.title
+                    setOnMarkerClickListener { m, _ ->
+                        m.showInfoWindow()
+                        markers.onCandidateClick?.invoke(c)
+                        true
+                    }
+                }
+            }
+            markers.candidateMarks = candidates
+            // Fitted to the candidates and the user, until the user touches the map.
+            markers.fitBox = if (candidates.isEmpty()) {
+                null
+            } else {
+                BoundingBox.fromGeoPointsSafe(candidates.map { GeoPoint(it.lat, it.lon) } + listOfNotNull(location?.let { GeoPoint(it.latitude, it.longitude) }))
+            }
+            markers.fitHeld = false
+            if (markers.fitBox != null) fitTo(map, markers, density)
+        }
+        map.overlays += markers.candidates
         if (location != null) {
             val me = markers.me ?: Marker(map).apply {
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
@@ -366,6 +396,9 @@ private class MapMarkers {
     var spotIds: Set<String>? = null
     var spots: List<Marker> = emptyList()
     var spotsById: Map<String, SpotItem> = emptyMap()
+    var candidateMarks: List<CandidateMark> = emptyList()
+    var candidates: List<Marker> = emptyList()
+    var onCandidateClick: ((CandidateMark) -> Unit)? = null
     var onSpotClick: (SpotItem) -> Unit = {}
     var me: Marker? = null
     var route: Polyline? = null
@@ -487,6 +520,27 @@ private fun drawSpotIcon(context: Context, color: Int, selected: Boolean): Drawa
     canvas.drawCircle(c, c, c - rim, Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
     return BitmapDrawable(context.resources, bitmap)
 }
+
+/** A candidate's number in a dark green disc with a white rim, 28dp (REQ-REQUESTS F-10). */
+private fun drawNumberIcon(context: Context, number: Int): Drawable {
+    val d = context.resources.displayMetrics.density
+    val size = (28 * d).roundToInt()
+    val c = size / 2f
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawCircle(c, c, c, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    canvas.drawCircle(c, c, c - 2 * d, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CANDIDATE_COLOR })
+    val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        textSize = 15 * d
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    canvas.drawText(number.toString(), c, c - (text.descent() + text.ascent()) / 2, text)
+    return BitmapDrawable(context.resources, bitmap)
+}
+
+private const val CANDIDATE_COLOR = 0xFF2E7D32.toInt()
 
 /** Same dot as `me_dot`, with a fading beam behind it. Canvas rotation is clockwise, like compass degrees. */
 private fun drawHeadingIcon(context: Context, degrees: Float): Drawable {

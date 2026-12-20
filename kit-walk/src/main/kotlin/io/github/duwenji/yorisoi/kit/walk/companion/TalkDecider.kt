@@ -349,6 +349,12 @@ object TalkDecider {
     fun decide(s: TalkSituation): TalkDecision = engine.decide(s)
 
     /**
+     * Whether a request's line (platform REQ-REQUESTS) goes before what was [decided]: after a turn in the weather and
+     * the sunset, before the rest (D-10). A topic's or a spot's parts left go on after it (TALK-QUALITY S-8).
+     */
+    fun requestFirst(decided: TalkDecision): Boolean = decided !is TalkDecision.WeatherTurn && decided !is TalkDecision.Sunset
+
+    /**
      * The spot a cue names to say next, not talked of on this walk (even if visited the day before): within reach, or
      * reached a little earlier and not yet far behind. The one reached first comes first, so a wide spot entered at
      * once (distance 0) doesn't keep putting off a gate reached before it; then the nearest (F-9a).

@@ -53,7 +53,8 @@
 ## アプリ利用者の要望
 
 - [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
-  - X-1・X-2 は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands`）。用事の層は開発用だけにあり、都心のタイルで gzip 後 90 KB 以下。次は X-3（3 アプリのボタン）
+  - X-1・X-2 は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands`）。用事の層は開発用だけにあり、都心のタイルで gzip 後 90 KB 以下
+  - X-3 は platform の部品（kit-geo `RequestDesk`・地図の番号、kit-walk のボタンと話す順番）まで。残りは CycleGuide の画面（F-11 の走行中は出さない）と、各アプリの `analyze_walks` の数え方（F-24）、3 アプリの版の取り込み
   - 本番のタイルのスタックは、X-3 の版を alpha に出す前に配備して、バッチを 1 回動かす（それまで本番のアプリは用事の層を取らず、取っても 404 から Overpass に替わる）
 
 ## その場の素材（スタジオ・一言）

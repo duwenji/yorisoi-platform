@@ -49,6 +49,10 @@ import io.github.duwenji.yorisoi.kit.geo.FrequentWayFinder
 import io.github.duwenji.yorisoi.kit.geo.FrequentWayStore
 import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.OverpassClient
+import io.github.duwenji.yorisoi.kit.geo.RequestDesk
+import io.github.duwenji.yorisoi.kit.requests.Mover
+import io.github.duwenji.yorisoi.kit.calendar.KoyomiKind
+import java.util.concurrent.atomic.AtomicReference
 import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.RouteClient
 import io.github.duwenji.yorisoi.kit.geo.RouteGeometry
@@ -72,6 +76,7 @@ import io.github.duwenji.yorisoi.kit.songs.SongPlayer
 import io.github.duwenji.yorisoi.kit.voice.Readings
 import io.github.duwenji.yorisoi.kit.voice.Speaker
 import io.github.duwenji.yorisoi.kit.walk.companion.CompanionFeed
+import io.github.duwenji.yorisoi.kit.walk.companion.Utterance
 import io.github.duwenji.yorisoi.kit.walk.companion.Surroundings
 import io.github.duwenji.yorisoi.kit.walk.companion.WalkCompanion
 import io.github.duwenji.yorisoi.kit.walk.diagnostics.DiagnosticFields
@@ -152,6 +157,32 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
     /** Spot searches kept on the device; they tell where the user walked, so cleared with the history. */
     lateinit var spotCache: SpotCache
         private set
+
+    /** The user's requests (platform REQ-REQUESTS): the screen asks, the map shows the candidates. */
+    lateinit var requests: RequestDesk
+        private set
+
+    /** A request's line waiting for its turn on a walk (D-10); WalkService says it. */
+    private val requestLine = AtomicReference<String?>(null)
+
+    /**
+     * Says a request's line: on a walk, in its turn after the safety lines (WalkService [takeRequestLine]); otherwise
+     * at once, shown with the lines.
+     */
+    private fun sayRequestLine(text: String) {
+        if (WalkService.walking.value) {
+            requestLine.set(text)
+        } else {
+            feed.add(Utterance(System.currentTimeMillis(), text))
+            speaker.speak(text)
+        }
+    }
+
+    /** Whether a request's line waits for its turn on the walk. */
+    fun hasRequestLine(): Boolean = requestLine.get() != null
+
+    /** The request's line waiting, taken to be said. */
+    fun takeRequestLine(): String? = requestLine.getAndSet(null)
 
     /** The preparer and the operator's files it reads (platform AGENT). */
     lateinit var agent: AgentHub
@@ -327,6 +358,16 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             freshMs = { TimeUnit.DAYS.toMillis(settings.settings.value.spotCacheFreshDays.toLong()) },
             tiles = SpotTiles(profile.urls.spotTiles, profile.userAgent, tilesHttp()),
             facilityKinds = profile.facilities,
+        )
+        requests = RequestDesk(
+            appScope,
+            // The tiles are read off the main thread: an errand layer holds a couple of thousand places.
+            search = { request, from -> withContext(Dispatchers.Default) { spots.placesFor(request, from) } },
+            here = { spots.location.value?.let { LatLon(it.latitude, it.longitude) } },
+            mover = Mover.WALK,
+            say = ::sayRequestLine,
+            isHoliday = { day -> koyomi.on(day).any { it.kind == KoyomiKind.HOLIDAY && it.date == day } },
+            record = diagnostics::event,
         )
         references = References(
             { spots.references(it) },

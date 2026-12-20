@@ -239,6 +239,8 @@ class WalkService : LifecycleService() {
         researchJob?.cancel()
         research = null
         app.agent.endOuting()
+        // A request's line not said in the walk isn't said after it; the candidates stay on the map.
+        app.takeRequestLine()
         _walking.value = false
         super.onDestroy()
     }
@@ -440,6 +442,12 @@ class WalkService : LifecycleService() {
                 ?.let { makeGuideAhead(s, it.poi, it.distanceM.toInt()) }
         }
         val decision = TalkDecider.decide(situation)
+        // A request's line goes before the rest but the safety turns (platform REQ-REQUESTS D-10), and a song gives
+        // way to it; the parts left of a topic or a spot (sayMore) go on at the next tick.
+        if (app.hasRequestLine() && TalkDecider.requestFirst(decision)) {
+            talk { app.takeRequestLine()?.let { speakLine(it) } }
+            return
+        }
         // A season's song plays to its end (30〜60 s): the rest waits for it, but a turn in the weather (platform REQ-NEARBY-TALK F-25).
         if (app.songPlayer.isPlaying && decision !is TalkDecision.WeatherTurn) return
         if (decision != TalkDecision.Nothing) {

@@ -190,6 +190,8 @@ fun MainScreen(
     pendingUse?.let { CostDialog(it.cost, onUse = channelsModel::confirmUse, onCancel = channelsModel::cancelUse) }
     val channelNotices by viewModel.channelNotices.collectAsStateWithLifecycle()
     val relayQuota by viewModel.relayQuota.collectAsStateWithLifecycle()
+    val request by viewModel.request.collectAsStateWithLifecycle()
+    val candidates by viewModel.candidates.collectAsStateWithLifecycle()
 
     val topBar = @Composable {
         MainTopBar(
@@ -228,6 +230,7 @@ fun MainScreen(
         channelNotices.lastOrNull()?.let { add(Notice(stringResource(R.string.notice_channel, it.text), onOpenChannels)) }
     }
     var allNotices by remember { mutableStateOf(false) }
+    var askOpen by remember { mutableStateOf(false) }
 
     var group by rememberSaveable { mutableStateOf<SpotGroup?>(null) }
     val shown = group?.let { g -> spots.filter { SpotGroup.of(it.poi.category) == g } } ?: spots
@@ -305,6 +308,8 @@ fun MainScreen(
                     onFacilityClick = viewModel::routeTo,
                     walkedParts = track.walked,
                     rode = track.rode,
+                    candidates = candidates,
+                    onCandidateClick = viewModel::routeTo,
                 )
                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
                 (map.tiles as? MapTiles.Google)?.let { tiles ->
@@ -328,6 +333,12 @@ fun MainScreen(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 84.dp),
                 )
                 if (walking) NoteMicButton(studio, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 136.dp))
+                if (viewModel.requestKinds.isNotEmpty()) {
+                    RequestButton(
+                        onClick = { askOpen = true },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = if (walking) 188.dp else 136.dp),
+                    )
+                }
             }
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (walking || lines.isNotEmpty()) {
@@ -345,6 +356,7 @@ fun MainScreen(
                 if (nearestFacilities.isNotEmpty()) {
                     FacilityBar(nearestFacilities, onClick = { viewModel.focus(it.facility); viewModel.routeTo(it.facility) })
                 }
+                RequestPill(request, onClear = viewModel::clearRequest, modifier = Modifier.padding(horizontal = 12.dp))
                 notices.firstOrNull()?.let { first ->
                     NoticePill(
                         first.text, more = notices.size - 1,
@@ -353,6 +365,12 @@ fun MainScreen(
                     )
                 }
             }
+        }
+    }
+
+    if (askOpen) {
+        ModalBottomSheet(onDismissRequest = { askOpen = false }) {
+            RequestKindsSheet(viewModel.requestKinds, onPick = { askOpen = false; viewModel.ask(it) })
         }
     }
 

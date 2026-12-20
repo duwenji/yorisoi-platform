@@ -152,6 +152,14 @@ val spots = SpotRepository(
 - 1 件は `NearbyLocalEvent`: 催し・距離（50m 単位）・方角（8 方位）・進む向きから見た側（`relativeDirection`）。`precision` が `AREA` の催しは方角と側が null（AI は町の名前だけを言う）
 - `LocalEvents.ahead(events, here, headingDeg, nowMs, exclude)`: 予告用。前方（`relativeDirection` が前方）300m 以内の、`precision` が `POINT` の今日の催しのうち、いちばん近いもの
 
+## 要望の候補（`placesFor`・`RequestDesk`）
+
+アプリ利用者の要望（[REQ-REQUESTS](../docs/requirements/REQ-REQUESTS.md)、型は [kit-requests](../kit-requests/README.md)）の候補を探します。
+
+- `SpotRepository.placesFor(request, from)` は、範囲にかかるタイルの用事の層（`errands`）と基本の層の施設から、その種類の場所を返します。タイルが取れないときは、その種類と条件だけを Overpass に問い合わせます。どちらも取れないときは `failed` を返します
+- `RequestDesk` は、要望を 1 つずつ受けて、探す・候補を選ぶ（`Candidates`）・候補がなければ範囲を 2 倍にして 1 回探し直す・定型文（`RequestLines`）を `say` に渡す、までをします。どこまで進んだかは `state`（探している・候補あり・なし・探せなかった）で見せ、要望ごとに `record` へ `request`、候補を選んだときに `request_chosen` を渡します。新しい要望は進んでいる要望を取り消します
+- `SpotMap` の `candidates`（`CandidateMark`）は番号付きの緑の丸で描き、出たときに候補と現在地が収まる縮尺にします。押すと `onCandidateClick` を呼びます。候補への道は `RouteTarget(picked = true)` で描き、着くか消すまで残ります
+
 ## よく通る道
 
 要件は [REQ-FREQUENT-WAYS](../docs/requirements/REQ-FREQUENT-WAYS.md)。散歩や走行で何度も通る道を見つけて残し、その道のスポットを前もって取っておきます。
