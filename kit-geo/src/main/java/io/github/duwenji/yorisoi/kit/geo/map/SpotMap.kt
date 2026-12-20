@@ -50,7 +50,10 @@ import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
+import kotlin.math.max
 import kotlin.math.min
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
 /** Marker for each facility kind; the colors double as the legend in the nearest-facilities bar. */
@@ -102,6 +105,8 @@ fun facilityColor(kind: FacilityKind) = when (kind) {
  * small arrow shows north; null keeps north up.
  * [onTilesFailed] is called when OpenStreetMap tiles keep failing to download, so the screen
  * can switch to other tiles.
+ * [candidates] (a request's) are fitted with the user below [coveredTop], the height of the cards over the top of
+ * the map, so none is hidden under them.
  * [onFacilityClick] is called when an amenity is tapped (to show the way to it); without it, the
  * tap shows the amenity's name in a bubble.
  */
@@ -128,6 +133,7 @@ fun SpotMap(
     rode: List<List<LatLon>> = emptyList(),
     candidates: List<CandidateMark> = emptyList(),
     onCandidateClick: ((CandidateMark) -> Unit)? = null,
+    coveredTop: Dp = 0.dp,
 ) {
     val context = LocalContext.current
     val density = context.resources.displayMetrics.density
@@ -252,6 +258,7 @@ fun SpotMap(
         if (fitWalked && walked.size >= 2 && walked !== markers.fittedTo) {
             markers.fitBox = BoundingBox.fromGeoPointsSafe((walked + rode.flatten()).map { GeoPoint(it.lat, it.lon) })
             markers.fitHeld = false
+            markers.fitTopPx = 0
             markers.fittedTo = walked
             fitTo(map, markers, density)
         }
@@ -272,6 +279,12 @@ fun SpotMap(
         map.overlays += markers.spots.sortedBy { it.id == selectedId }
         // A request's candidates over the spots, numbered as the fixed line says them (REQ-REQUESTS F-10, F-21).
         markers.onCandidateClick = onCandidateClick
+        val covered = (coveredTop.value * density).roundToInt()
+        // The cards over the map grew or shrank (the line came, the status changed): fitted again below them.
+        if (candidates.isNotEmpty() && candidates == markers.candidateMarks && covered != markers.fitTopPx && !markers.fitHeld) {
+            markers.fitTopPx = covered
+            fitTo(map, markers, density)
+        }
         if (candidates != markers.candidateMarks) {
             markers.candidates.forEach { it.closeInfoWindow() }
             markers.candidates = candidates.map { c ->
@@ -295,6 +308,7 @@ fun SpotMap(
                 BoundingBox.fromGeoPointsSafe(candidates.map { GeoPoint(it.lat, it.lon) } + listOfNotNull(location?.let { GeoPoint(it.latitude, it.longitude) }))
             }
             markers.fitHeld = false
+            markers.fitTopPx = covered
             if (markers.fitBox != null) fitTo(map, markers, density)
         }
         map.overlays += markers.candidates
@@ -411,6 +425,9 @@ private class MapMarkers {
     var fitBox: BoundingBox? = null
     var fitHeld = false
     var fitWatched = false
+
+    /** The height at the top of the map covered by cards, kept clear of [fitBox] when it is fitted. */
+    var fitTopPx = 0
     val touchWatch = object : Overlay() {
         override fun onTouchEvent(event: MotionEvent, mapView: MapView): Boolean {
             if (event.actionMasked == MotionEvent.ACTION_DOWN) fitHeld = true
@@ -466,11 +483,11 @@ private fun fitTo(map: MapView, markers: MapMarkers, density: Float) {
         map.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
             if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
                 // After the layout, not in the middle of it.
-                map.post { if (!markers.fitHeld) markers.fitBox?.let { fitNow(map, it, density) } }
+                map.post { if (!markers.fitHeld) markers.fitBox?.let { fitNow(map, it, density, markers.fitTopPx) } }
             }
         }
     }
-    if (map.isLayoutOccurred) markers.fitBox?.let { fitNow(map, it, density) }
+    if (map.isLayoutOccurred) markers.fitBox?.let { fitNow(map, it, density, markers.fitTopPx) }
 }
 
 /**
@@ -478,7 +495,7 @@ private fun fitTo(map: MapView, markers: MapMarkers, density: Float) {
  * (it draws them enlarged), so a short way would be shown blurred. A way that never moved is shown
  * at [POINT_ZOOM].
  */
-private fun fitNow(map: MapView, box: BoundingBox, density: Float) {
+private fun fitNow(map: MapView, box: BoundingBox, density: Float, coveredTop: Int = 0) {
     if (map.width == 0 || map.height == 0) return
     val tilesMax = map.tileProvider.tileSource.maximumZoomLevel.toDouble()
     if (box.latitudeSpan == 0.0 && box.longitudeSpanWithDateLine == 0.0) {
@@ -488,8 +505,21 @@ private fun fitNow(map: MapView, box: BoundingBox, density: Float) {
     }
     // On a small map, less room around the way, so there is room left to fit it in.
     val border = min((FIT_BORDER_DP * density).roundToInt(), min(map.width, map.height) / 4)
-    map.zoomToBoundingBox(box, false, border, tilesMax, null)
+    map.zoomToBoundingBox(belowCovered(box, map.height - 2 * border, coveredTop), false, border, tilesMax, null)
 }
+
+/**
+ * [box] stretched north so that, fitted into [height] pixels, it lies in the part below the [covered] top; at most
+ * half the height is given up, so a tall cover doesn't shrink the box to nothing.
+ */
+internal fun belowCovered(box: BoundingBox, height: Int, covered: Int): BoundingBox {
+    if (covered <= 0 || height <= 0) return box
+    val visible = max(height - covered, height / 2)
+    val north = box.latSouth + box.latitudeSpan * height / visible
+    return BoundingBox(min(north, MAX_LATITUDE), box.lonEast, box.latSouth, box.lonWest)
+}
+
+private const val MAX_LATITUDE = 85.0
 
 /** A way that never moved: a few streets around it. */
 private const val POINT_ZOOM = 17.0

@@ -58,12 +58,26 @@ object RequestLines {
     }
 
     private fun item(c: Candidate, way: Words?, l: AppLanguage): String {
-        val name = c.place.name?.takeIf { it.isNotBlank() } ?: c.place.label?.of(l) ?: ""
+        val name = c.place.name?.takeIf { it.isNotBlank() }?.let { stationNamed(it, c.place.tags, l) } ?: c.place.label?.of(l) ?: ""
         val cuisine = CuisineKind.allOf(c.place.tags).firstOrNull()?.words?.of(l)
         val where = WHERE.of(l).replace("{w}", way?.of(l).orEmpty()).replace("{d}", distance(c.place.distanceM, l)).trim()
         val hours = UNKNOWN_HOURS.of(l).takeIf { c.open == OpenState.UNKNOWN }
         return NUMBER.of(l).replace("{n}", c.number.toString()) +
             listOfNotNull(name.takeIf { it.isNotEmpty() }, cuisine, where, hours).joinToString(SEP_ITEM.of(l))
+    }
+
+    /**
+     * A railway station's name as it is said: OSM names a station in Japan without 「駅」 (「浅草」), which alone is
+     * heard as the town; in Japanese and Chinese the word is added. Other names, and a ferry's pier, are left as they are.
+     */
+    private fun stationNamed(name: String, tags: Map<String, String>, l: AppLanguage): String {
+        if (tags["railway"] != "station") return name
+        val suffix = when (l) {
+            AppLanguage.JA -> "駅"
+            AppLanguage.ZH_HANS -> "站"
+            else -> return name
+        }
+        return if (name.endsWith(suffix) || name.endsWith("駅")) name else name + suffix
     }
 
     private val INTRO = Words("{k}の候補です", "Here are {k} nearby", "附近的{k}如下", "근처의 {k} 후보입니다")

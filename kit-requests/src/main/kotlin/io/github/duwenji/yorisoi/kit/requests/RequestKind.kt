@@ -41,6 +41,9 @@ enum class RequestKind(
 
     internal val labelWords: Words get() = words
 
+    /** Whether its places keep opening hours to tell (F-6): not a station, which is there whenever trains run. */
+    val hasHours: Boolean get() = this != STATION
+
     /** Whether this kind looks in the errand layer of the tiles (F-4, D-6); fetched only when such a request is made. */
     val needsErrandLayer: Boolean get() = errand.isNotEmpty()
 

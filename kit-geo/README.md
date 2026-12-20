@@ -158,7 +158,7 @@ val spots = SpotRepository(
 
 - `SpotRepository.placesFor(request, from)` は、範囲にかかるタイルの用事の層（`errands`）と基本の層の施設から、その種類の場所を返します。タイルが取れないときは、その種類と条件だけを Overpass に問い合わせます。どちらも取れないときは `failed` を返します
 - `RequestDesk` は、要望を 1 つずつ受けて、探す・候補を選ぶ（`Candidates`）・候補がなければ範囲を 2 倍にして 1 回探し直す・定型文（`RequestLines`）を `say` に渡す、までをします。どこまで進んだかは `state`（探している・候補あり・なし・探せなかった）で見せ、要望ごとに `record` へ `request`、候補を選んだときに `request_chosen` を渡します。新しい要望は進んでいる要望を取り消します
-- `SpotMap` の `candidates`（`CandidateMark`）は番号付きの緑の丸で描き、出たときに候補と現在地が収まる縮尺にします。押すと `onCandidateClick` を呼びます。候補への道は `RouteTarget(picked = true)` で描き、着くか消すまで残ります
+- `SpotMap` の `candidates`（`CandidateMark`）は番号付きの緑の丸で描き、出たときに候補と現在地が収まる縮尺にします。地図の上に重なるカード（話のカード・施設の帯・要望の様子）の高さを `coveredTop` に渡すと、その下に収めます。押すと `onCandidateClick` を呼びます。候補への道は `RouteTarget(picked = true)` で描き、着くか消すまで残ります
 
 ## よく通る道
 
