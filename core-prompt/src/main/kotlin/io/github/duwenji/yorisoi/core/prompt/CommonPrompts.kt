@@ -2,7 +2,8 @@ package io.github.duwenji.yorisoi.core.prompt
 
 /**
  * The prompt frame both apps share (platform TALK-QUALITY P-6・P-10): the spot talk's and the companion's
- * system prompts, their parts, the reviewer's prompts (C-2・C-3) and how a bundle of chats is asked for (S-2).
+ * system prompts, their parts, the reviewer's prompts (C-2・C-3), how a bundle of chats is asked for (S-2) and
+ * how a request is read (REQ-REQUESTS F-13).
  * They are resources of this library under `yorisoi/prompts/common/`, named `common/...` in a prompt file
  * (`{{> common/speech}}`), so an app's pack includes them by name and the channel management system renders
  * the very same text.
@@ -26,6 +27,14 @@ object CommonPrompts {
         const val SYSTEM = "common/review/system"
         const val USER = "common/review/user"
         const val REWRITE = "common/review/rewrite"
+    }
+
+    /**
+     * The system prompt that turns what the user said or wrote into a request (platform REQ-REQUESTS F-13・F-14). Not
+     * part of the talk's frame ([FILES]): it names the kinds of every app, cycling's among them.
+     */
+    object Request {
+        const val SYSTEM = "common/request/system"
     }
 
     /**

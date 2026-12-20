@@ -153,6 +153,15 @@ class CommonPromptsTest {
         }
     }
 
+    /** REQ-REQUESTS F-13: the request prompt takes no values and asks for the JSON alone. */
+    @Test
+    fun `the request prompt renders as written and asks for the JSON`() {
+        val text = templates.render(CommonPrompts.Request.SYSTEM, emptyMap())
+        assertFalse(text.contains("{{"))
+        assertTrue(text.contains("JSON だけを出します"))
+        assertTrue(text.contains("\"kind\": null"))
+    }
+
     private companion object {
         val LINES = mapOf("humor" to "ユーモアを多めにする", "scholar" to "物知りらしく", "gentle" to "やさしく、気づかい")
     }

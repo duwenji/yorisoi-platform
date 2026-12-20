@@ -12,6 +12,8 @@
 | `Candidates` | 範囲・条件に合い、閉まっていない場所を、開いているもの→分からないものの順、それぞれ近い順に、チェーンは 1 つにして最大 10 件、番号を付けて返す（F-7・F-8）。施設と駅は営業時間を言わないので `open` が null（`RequestKind.hasHours`） |
 | `RequestLines` | 候補を話す定型文（最初の 3 件）と、見つからなかったときの定型文。4 言語（F-17・F-18） |
 
+段 2 の自由入力では、文を運営の AI の中継に `kind: request` で送り、要望の型の JSON に直してもらう（F-13）。固定の指示は core-prompt の `common/request/system`（`CommonPrompts.Request.SYSTEM`）で、種類・条件・料理の綴りはこのモジュールの一覧と同じ（`RequestPromptTest` で確かめる）。答えの `kind`・`conditions`・`within_minutes`・`unsupported` を `Request.parse` に渡す。
+
 ## 使い方
 
 ```kotlin

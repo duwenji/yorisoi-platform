@@ -23,5 +23,7 @@ kotlin {
 dependencies {
     // Words and the app's language, for the kinds' names and the fixed lines.
     api(project(":core-text"))
+    // The request prompt (core-prompt common/request/system) must spell the kinds, conditions and cuisines as here.
+    testImplementation(project(":core-prompt"))
     testImplementation(libs.junit)
 }
