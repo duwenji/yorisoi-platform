@@ -55,6 +55,7 @@ class RequestLinesTest {
         )
         assertEquals("近くに食事の候補は見つかりませんでした。1.6 キロまで広げて探しました。", RequestLines.none(wide, AppLanguage.JA))
         assertEquals("No meals found nearby, even within 1.6 kilometers.", RequestLines.none(wide, AppLanguage.EN))
+        assertEquals("食事の候補を探せませんでした。通信か現在地を確かめてください。", RequestLines.failed(meal, AppLanguage.JA))
     }
 
     @Test

@@ -34,6 +34,15 @@ import io.github.duwenji.yorisoi.kit.mood.SongMoment
  * between them. The decision's order is the contract here, not how it is written.
  */
 class TalkDeciderTest {
+    @Test
+    fun `a request's line goes after the safety turns and before the rest`() {
+        val thunder = io.github.duwenji.yorisoi.kit.geo.weather.WeatherChange(WeatherChangeKind.THUNDER, 20, "雷")
+        assertFalse(TalkDecider.requestFirst(TalkDecision.WeatherTurn(thunder)))
+        assertFalse(TalkDecider.requestFirst(TalkDecision.Sunset(15)))
+        assertTrue(TalkDecider.requestFirst(TalkDecision.Spot(poi("寺"), 50)))
+        assertTrue(TalkDecider.requestFirst(TalkDecision.Nothing))
+    }
+
     private val now = 10_000_000_000L
     private val minute = 60_000L
 

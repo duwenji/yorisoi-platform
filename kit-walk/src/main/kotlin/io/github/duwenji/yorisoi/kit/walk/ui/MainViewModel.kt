@@ -9,6 +9,9 @@ import io.github.duwenji.yorisoi.kit.geo.map.FacilityItem
 import io.github.duwenji.yorisoi.kit.geo.map.MapTiles
 import io.github.duwenji.yorisoi.kit.geo.map.RouteKeeper
 import io.github.duwenji.yorisoi.kit.geo.map.RouteTarget
+import io.github.duwenji.yorisoi.kit.geo.map.CandidateMark
+import io.github.duwenji.yorisoi.kit.geo.RequestState
+import io.github.duwenji.yorisoi.kit.requests.RequestKind
 import io.github.duwenji.yorisoi.kit.geo.map.RouteToSpot
 import io.github.duwenji.yorisoi.kit.geo.map.SpotItem
 import android.annotation.SuppressLint
@@ -322,6 +325,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The way to a facility tapped on the map or in the nearest list. */
     fun routeTo(facility: Facility) {
         routes.show(RouteTarget.of(facility))
+    }
+
+    /** The kinds of request the screen offers (platform REQ-REQUESTS F-2). */
+    val requestKinds: List<RequestKind> = app.profile.requestKinds
+
+    /** Where the user's request stands (F-10). */
+    val request: StateFlow<RequestState> = app.requests.state
+
+    /** The candidates of the request, numbered on the map (F-9). */
+    val candidates: StateFlow<List<CandidateMark>> = app.requests.state.map { state ->
+        val found = state as? RequestState.Found ?: return@map emptyList()
+        found.candidates.map { c ->
+            CandidateMark(c.place.id, c.number, c.place.lat, c.place.lon, c.place.name ?: c.place.label?.text ?: found.request.kind.label)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /** Asks for places of [kind] with a button (F-2). */
+    fun ask(kind: RequestKind) {
+        app.requests.ask(kind)
+    }
+
+    /** The way to the candidate tapped on the map, kept until reached or cleared (F-19, F-20). */
+    fun routeTo(mark: CandidateMark) {
+        val found = app.requests.state.value as? RequestState.Found ?: return
+        found.candidates.firstOrNull { it.place.id == mark.id }?.let(app.requests::chose)
+        routes.show(RouteTarget(mark.id, mark.title, mark.lat, mark.lon, picked = true))
+    }
+
+    /** Takes the candidates off the map (F-10). */
+    fun clearRequest() {
+        // The way to a candidate goes with the candidates (F-20); one to a facility stays.
+        val led = route.value?.target
+        val shown = (app.requests.state.value as? RequestState.Found)?.candidates.orEmpty()
+        if (led != null && led.picked && led.facility == null && shown.any { it.place.id == led.id }) routes.clear()
+        app.requests.clear()
+        // Its line, not said yet on the walk, isn't said after the candidates are gone.
+        app.takeRequestLine()
     }
 
     private val _loading = MutableStateFlow(false)

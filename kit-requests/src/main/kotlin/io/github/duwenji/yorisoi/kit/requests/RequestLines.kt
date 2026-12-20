@@ -40,6 +40,10 @@ object RequestLines {
     fun none(request: Request, language: AppLanguage = Languages.current): String =
         NONE.of(language).replace("{k}", request.kind.labelWords.of(language)).replace("{d}", distance(request.rangeM.toDouble(), language))
 
+    /** The line when the places couldn't be searched: no network, and no tiles kept; or where the user is isn't known. */
+    fun failed(request: Request, language: AppLanguage = Languages.current): String =
+        FAILED.of(language).replace("{k}", request.kind.labelWords.of(language))
+
     /** One of the eight directions, phrased to go before the distance: 「西へ」. */
     fun compass(bearingDeg: Double): Words = COMPASS[(((bearingDeg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8]
 
@@ -75,6 +79,10 @@ object RequestLines {
     private val NONE = Words(
         "近くに{k}の候補は見つかりませんでした。{d}まで広げて探しました。", "No {k} found nearby, even within {d}.",
         "附近没有找到{k}，已扩大到{d}范围内搜索。", "근처에서 {k} 후보를 찾지 못했습니다. {d}까지 넓혀서 찾아봤습니다.",
+    )
+    private val FAILED = Words(
+        "{k}の候補を探せませんでした。通信か現在地を確かめてください。", "I couldn't look for {k}. Please check the connection and your location.",
+        "无法搜索{k}。请检查网络和当前位置。", "{k} 후보를 찾을 수 없었습니다. 통신과 현재 위치를 확인해 주세요.",
     )
     private val METERS = Words("{n} メートル", "{n} meters", "{n}米", "{n}미터")
     private val KILOMETERS = Words("{n} キロ", "{n} kilometers", "{n}公里", "{n}킬로미터")

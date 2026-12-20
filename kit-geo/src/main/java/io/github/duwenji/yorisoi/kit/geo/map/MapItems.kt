@@ -14,9 +14,17 @@ data class FacilityItem(val facility: Facility, val distanceM: Int?)
 
 /**
  * Where a way drawn on the map leads: a spot, or a facility of the kind [facility].
- * [name] is what the label over the map says.
+ * [name] is what the label over the map says. [picked] when the user chose it (a facility, or a candidate for a
+ * request, REQ-REQUESTS F-20): it stays until cleared or reached, and a spot the app suggests doesn't replace it.
  */
-data class RouteTarget(val id: String, val name: String, val lat: Double, val lon: Double, val facility: FacilityKind? = null) {
+data class RouteTarget(
+    val id: String,
+    val name: String,
+    val lat: Double,
+    val lon: Double,
+    val facility: FacilityKind? = null,
+    val picked: Boolean = facility != null,
+) {
     val at: LatLon get() = LatLon(lat, lon)
 
     companion object {
@@ -31,4 +39,7 @@ data class RouteTarget(val id: String, val name: String, val lat: Double, val lo
  * The way to [target] drawn on the map; [askedFrom] is where the route was last looked up.
  * While [loading], [route] is a straight placeholder.
  */
+/** A candidate for a request on the map, by its [number] (REQ-REQUESTS F-10); [title] is what its bubble says. */
+data class CandidateMark(val id: String, val number: Int, val lat: Double, val lon: Double, val title: String)
+
 data class RouteToSpot(val target: RouteTarget, val route: WalkRoute, val askedFrom: LatLon, val loading: Boolean = false)

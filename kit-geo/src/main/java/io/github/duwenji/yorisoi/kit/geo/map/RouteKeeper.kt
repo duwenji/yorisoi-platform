@@ -18,7 +18,7 @@ import kotlinx.coroutines.launch
  * changes, and again only when the user has left it, so the routing server (a public one) isn't
  * asked on every step. While it loads, and if it can't be found, a straight line shows the direction.
  *
- * A facility the user picked stays until they [clear] it or reach it; a spot the app [suggest]s
+ * A facility or a candidate the user picked stays until they [clear] it or reach it; a spot the app [suggest]s
  * doesn't replace it, since someone looking for a toilet shouldn't be led elsewhere.
  */
 class RouteKeeper(
@@ -48,7 +48,7 @@ class RouteKeeper(
 
     /** A spot the app points to by itself (the one introduced last); shown unless a facility is. */
     fun suggest(target: RouteTarget) {
-        if (_target.value?.facility == null) _target.value = target
+        if (_target.value?.picked != true) _target.value = target
     }
 
     fun clear() {
@@ -65,7 +65,7 @@ class RouteKeeper(
         val current = _route.value?.takeIf { it.target == target }
         if (current != null) {
             // Reached: only after coming from farther, so a facility picked close by still shows.
-            if (target.facility != null && RouteGeometry.distanceM(here, to) < ARRIVED_M &&
+            if (target.picked && RouteGeometry.distanceM(here, to) < ARRIVED_M &&
                 RouteGeometry.distanceM(current.askedFrom, to) >= ARRIVED_M
             ) {
                 _target.compareAndSet(target, null)

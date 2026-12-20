@@ -7,6 +7,7 @@ import io.github.duwenji.yorisoi.core.walk.prompts.WalkPromptPack
 import io.github.duwenji.yorisoi.kit.channel.ResourceChannels
 import io.github.duwenji.yorisoi.kit.channel.report.Report
 import io.github.duwenji.yorisoi.kit.geo.FacilityKind
+import io.github.duwenji.yorisoi.kit.requests.RequestKind
 
 /**
  * What one walking app is, where the two differ (yorisoi-tabiguide docs/design/architecture.md W-3): the app
@@ -49,6 +50,11 @@ class WalkProfile(
      * RIDING R-11). Without, every walk is on foot.
      */
     val transports: Boolean = false,
+    /**
+     * The kinds of request the screen offers, in this order (platform REQ-REQUESTS F-2): a traveler's when the app
+     * searches a traveler's facilities (TabiGuide), else a walker's.
+     */
+    val requestKinds: List<RequestKind> = if (FacilityKind.TOURIST_INFO in facilities) RequestKind.TRAVEL else RequestKind.WALK,
 ) {
     /** The name and version the app gives the servers it calls. */
     val userAgent: String get() = "$name/$versionName"
