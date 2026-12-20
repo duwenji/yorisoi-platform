@@ -36,6 +36,8 @@ kotlin {
 dependencies {
     // The spot kinds a search asks for (SpotKind).
     api(project(":core-format"))
+    // What a request is for and its conditions (REQ-REQUESTS F-5: RequestPlaces).
+    api(project(":kit-requests"))
     // The bar on top of the frequent ways screen.
     implementation(project(":kit-ui"))
 

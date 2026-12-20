@@ -4,24 +4,31 @@ import io.github.duwenji.yorisoi.core.text.Words
 
 /**
  * What can be asked for (REQ-REQUESTS「要望の種類」). [code] is the spelling in the AI's answer (段 2); [facilities] are the
- * names of kit-geo's `FacilityKind` searched in the tiles' base layer; [errand] tells the places of the errand layer
- * (F-4) that are of this kind, from their OSM tags, and is null for kinds made of facilities only.
+ * names of kit-geo's `FacilityKind` searched in the tiles' base layer; [errand] are the OSM tags (a key and its values,
+ * any of them) that tell the named places of the errand layer (F-4) of this kind, empty for kinds made of facilities only.
+ * The tiles' batch and kit-geo's Overpass search read the same lists.
  */
 enum class RequestKind(
     val code: String,
     private val words: Words,
     val facilities: Set<String> = emptySet(),
-    private val errand: ((Map<String, String>) -> Boolean)? = null,
+    val errand: Map<String, Set<String>> = emptyMap(),
 ) {
-    MEAL("meal", Words("食事", "meals", "餐厅", "식사"), errand = { it["amenity"] in MEAL_AMENITIES }),
-    CAFE("cafe", Words("カフェ・甘味", "cafés and sweets", "咖啡馆和甜品", "카페·디저트"), errand = ::isCafe),
+    MEAL("meal", Words("食事", "meals", "餐厅", "식사"), errand = mapOf("amenity" to setOf("restaurant", "fast_food", "food_court"))),
+    CAFE(
+        "cafe", Words("カフェ・甘味", "cafés and sweets", "咖啡馆和甜品", "카페·디저트"),
+        errand = mapOf("amenity" to setOf("cafe", "ice_cream"), "shop" to setOf("confectionery", "pastry", "bakery")),
+    ),
     CONVENIENCE("convenience", Words("コンビニ", "convenience stores", "便利店", "편의점"), setOf("CONVENIENCE_STORE")),
     TOILETS("toilets", Words("トイレ", "toilets", "厕所", "화장실"), setOf("TOILETS")),
     DRINK("drink", Words("飲み物", "drinks", "饮品", "음료"), setOf("DRINKING_WATER", "VENDING_MACHINE", "CONVENIENCE_STORE")),
-    REST("rest", Words("休憩", "places to rest", "休息处", "쉴 곳"), setOf("BENCH", "SHELTER"), errand = { it["amenity"] == "cafe" }),
-    STATION("station", Words("駅", "stations", "车站", "역"), errand = ::isStation),
-    GROCERIES("groceries", Words("食料品・日用品", "groceries and daily goods", "食品和日用品", "식료품·생활용품"), errand = ::isGroceries),
-    SHOPPING("shopping", Words("買い物", "shops", "购物", "쇼핑"), errand = { it["shop"] in SHOPPING_SHOPS }),
+    REST("rest", Words("休憩", "places to rest", "休息处", "쉴 곳"), setOf("BENCH", "SHELTER"), mapOf("amenity" to setOf("cafe"))),
+    STATION("station", Words("駅", "stations", "车站", "역"), errand = mapOf("railway" to setOf("station"), "public_transport" to setOf("station"))),
+    GROCERIES(
+        "groceries", Words("食料品・日用品", "groceries and daily goods", "食品和日用品", "식료품·생활용품"),
+        errand = mapOf("shop" to setOf("supermarket", "drugstore", "chemist"), "amenity" to setOf("pharmacy")),
+    ),
+    SHOPPING("shopping", Words("買い物", "shops", "购物", "쇼핑"), errand = mapOf("shop" to SHOPPING_SHOPS)),
     TOURIST_INFO("tourist_info", Words("観光案内所", "tourist information", "旅游咨询处", "관광안내소"), setOf("TOURIST_INFO")),
     LOCKER("locker", Words("コインロッカー", "luggage lockers", "储物柜", "물품보관함"), setOf("LUGGAGE_LOCKER")),
     BIKE_SHOP("bike_shop", Words("自転車店", "bicycle shops", "自行车店", "자전거 가게"), setOf("BICYCLE_SHOP")),
@@ -35,10 +42,11 @@ enum class RequestKind(
     internal val labelWords: Words get() = words
 
     /** Whether this kind looks in the errand layer of the tiles (F-4, D-6); fetched only when such a request is made. */
-    val needsErrandLayer: Boolean get() = errand != null
+    val needsErrandLayer: Boolean get() = errand.isNotEmpty()
 
-    /** Whether a place of the errand layer with these OSM [tags] is of this kind. */
-    fun matches(tags: Map<String, String>): Boolean = errand?.invoke(tags) == true
+    /** Whether a place with these OSM [tags] is a named place of the errand layer of this kind. */
+    fun matches(tags: Map<String, String>): Boolean =
+        !tags["name"].isNullOrBlank() && errand.any { (key, values) -> tags[key] in values }
 
     companion object {
         /** The kind spelled [code] in the AI's answer, or null for one this app doesn't know (F-1). */
@@ -54,18 +62,6 @@ enum class RequestKind(
         val CYCLE: List<RequestKind> = listOf(MEAL, CAFE, CONVENIENCE, TOILETS, DRINK, BIKE_SHOP, PUMP, BIKE_PARKING)
     }
 }
-
-private val MEAL_AMENITIES = setOf("restaurant", "fast_food", "food_court")
-private val CAFE_SHOPS = setOf("confectionery", "pastry", "bakery")
-
-private fun isCafe(tags: Map<String, String>) = tags["amenity"] in setOf("cafe", "ice_cream") || tags["shop"] in CAFE_SHOPS
-
-/** Named ones only: a station is said by its name. */
-private fun isStation(tags: Map<String, String>) =
-    (tags["railway"] == "station" || tags["public_transport"] == "station") && !tags["name"].isNullOrBlank()
-
-private fun isGroceries(tags: Map<String, String>) =
-    tags["shop"] in setOf("supermarket", "drugstore", "chemist") || tags["amenity"] == "pharmacy"
 
 /** The channel format's shop kinds food_shop, crafts and shop (API-CHANNEL-PACKAGE「店の種類」), and large stores. */
 private val SHOPPING_SHOPS = setOf(

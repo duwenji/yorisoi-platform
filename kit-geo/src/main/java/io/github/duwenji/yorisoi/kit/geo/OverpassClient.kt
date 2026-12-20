@@ -132,10 +132,11 @@ class OverpassClient(
         shops: Set<SpotKind> = emptySet(),
         signals: Boolean = false,
         facilities: Set<FacilityKind> = FacilityKind.WALK,
-    ): String =
-        withContext(Dispatchers.IO) {
-            val query = query(lat, lon, radiusM, shops, signals, facilities)
+    ): String = post(query(lat, lon, radiusM, shops, signals, facilities))
 
+    /** The answer to [query], from the first server that gives one. */
+    internal suspend fun post(query: String): String =
+        withContext(Dispatchers.IO) {
             // Public Overpass servers are often busy (429/504); fall through to the next mirror.
             val failures = mutableListOf<String>()
             var lastError: IOException? = null

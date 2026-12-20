@@ -46,12 +46,13 @@ class RequestTest {
 
     @Test
     fun `the kinds tell the errand layer's places`() {
-        assertTrue(RequestKind.MEAL.matches(mapOf("amenity" to "fast_food")))
-        assertTrue(RequestKind.CAFE.matches(mapOf("shop" to "bakery")))
+        assertTrue(RequestKind.MEAL.matches(mapOf("amenity" to "fast_food", "name" to "バーガー")))
+        assertFalse(RequestKind.MEAL.matches(mapOf("amenity" to "fast_food")))
+        assertTrue(RequestKind.CAFE.matches(mapOf("shop" to "bakery", "name" to "パン屋")))
         assertTrue(RequestKind.STATION.matches(mapOf("railway" to "station", "name" to "浅草")))
         assertFalse(RequestKind.STATION.matches(mapOf("railway" to "station")))
-        assertTrue(RequestKind.GROCERIES.matches(mapOf("amenity" to "pharmacy")))
-        assertTrue(RequestKind.SHOPPING.matches(mapOf("shop" to "department_store")))
+        assertTrue(RequestKind.GROCERIES.matches(mapOf("amenity" to "pharmacy", "name" to "薬局")))
+        assertTrue(RequestKind.SHOPPING.matches(mapOf("shop" to "department_store", "name" to "百貨店")))
         assertFalse(RequestKind.TOILETS.needsErrandLayer)
         assertTrue(RequestKind.REST.needsErrandLayer)
     }

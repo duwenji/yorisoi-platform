@@ -58,6 +58,9 @@ enum class FacilityKind(
     /** The kind's name, in the app's language (said in fixed lines and shown on the map). */
     val label: String get() = words.text
 
+    /** The kind's name in the four languages, for the fixed lines that say it (REQ-REQUESTS F-17). */
+    val labelWords: Words get() = words
+
     /** The kind's name in Japanese, for the AI's instructions. */
     val labelJa: String get() = words.ja
 
