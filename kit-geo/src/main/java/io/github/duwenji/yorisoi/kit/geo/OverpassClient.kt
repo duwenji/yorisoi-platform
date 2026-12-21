@@ -152,8 +152,17 @@ class OverpassClient(
                     http.newCall(request).execute().use { res ->
                         if (res.isSuccessful) {
                             val body = res.body!!.string()
-                            Log.i(TAG, "OK ${elapsed(startedAt)}ms ${body.length}B $endpoint")
-                            return@withContext body
+                            // A server whose database is down answers 200 with an XHTML page
+                            // ("Error: runtime error: open64 ..."), not JSON: a failure, try the next.
+                            if (body.trimStart().startsWith("{")) {
+                                Log.i(TAG, "OK ${elapsed(startedAt)}ms ${body.length}B $endpoint")
+                                return@withContext body
+                            }
+                            val why = errorLine(body)
+                            lastError = IOException("Overpass API error: $why")
+                            failures += "${request.url.host} not JSON ($why) ${elapsed(startedAt)}ms"
+                            Log.w(TAG, "not JSON after ${elapsed(startedAt)}ms $endpoint: $why")
+                            return@use
                         }
                         lastError = IOException("Overpass API error: HTTP ${res.code}")
                         failures += "${request.url.host} HTTP ${res.code} ${elapsed(startedAt)}ms"
@@ -292,6 +301,12 @@ class OverpassClient(
     }
 
     private fun elapsed(since: Long) = System.currentTimeMillis() - since
+
+    /** The "Error: ..." line of a server's error page, or its first characters. */
+    private fun errorLine(page: String): String {
+        val text = page.replace(Regex("<[^>]*>"), "")
+        return (Regex("Error:[^\\n]*").find(text)?.value ?: text).replace(Regex("\\s+"), " ").trim().take(120)
+    }
 
     companion object {
         private const val TAG = "Overpass"
