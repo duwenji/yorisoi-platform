@@ -205,7 +205,10 @@ private fun WordsField(onWords: (String, String) -> Unit, listen: (suspend () ->
     }
 }
 
-/** Where the request stands over the map, with a way to take the candidates off (F-10). Nothing when idle. */
+/**
+ * Where the request stands over the map, with a way to take the candidates off (F-10). Nothing when idle. It ends short
+ * of the column of map buttons on the right ([CLEAR_OF_BUTTONS]), so its ✕ never sits on the request button.
+ */
 @Composable
 fun RequestPill(state: RequestState, onClear: () -> Unit, modifier: Modifier = Modifier) {
     val text = when (state) {
@@ -235,7 +238,7 @@ fun RequestPill(state: RequestState, onClear: () -> Unit, modifier: Modifier = M
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = OVER_MAP_ALPHA),
         shadowElevation = 2.dp,
-        modifier = modifier,
+        modifier = modifier.padding(end = CLEAR_OF_BUTTONS),
     ) {
         Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (state is RequestState.Searching || state is RequestState.Reading) {
@@ -252,6 +255,9 @@ fun RequestPill(state: RequestState, onClear: () -> Unit, modifier: Modifier = M
         }
     }
 }
+
+/** The width of the map buttons (small floating buttons, 40 dp) and a gap, kept free beside the pill. */
+private val CLEAR_OF_BUTTONS = 48.dp
 
 /** The most characters typed (API-AI-RELAY: `request` takes 500). */
 private const val MAX_WORDS = 500
