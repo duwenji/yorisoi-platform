@@ -18,6 +18,14 @@ class RequestLinesTest {
     )
 
     @Test
+    fun `a place of several cuisines is said by the one asked for`() {
+        val shop = Candidate(1, place("牛門", 300.0, 45.0, "amenity" to "restaurant", "cuisine" to "japanese;ramen"), OpenState.OPEN)
+        val asked = Request(RequestKind.MEAL, listOf(RequestCondition.Cuisine(CuisineKind.RAMEN)), rangeM = 400)
+        assertEquals("食事の候補です。1 番、牛門、ラーメン、北東へ 300 メートル。地図に出しました。", RequestLines.found(asked, listOf(shop), language = AppLanguage.JA))
+        assertEquals("食事の候補です。1 番、牛門、和食、北東へ 300 メートル。地図に出しました。", RequestLines.found(Request.of(RequestKind.MEAL, Mover.WALK), listOf(shop), language = AppLanguage.JA))
+    }
+
+    @Test
     fun `a station is said as one, without hours`() {
         val station = Request.of(RequestKind.STATION, Mover.WALK)
         val chosen = Candidates.choose(

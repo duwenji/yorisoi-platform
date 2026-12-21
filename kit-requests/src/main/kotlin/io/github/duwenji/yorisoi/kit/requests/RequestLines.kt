@@ -28,7 +28,7 @@ object RequestLines {
         val parts = mutableListOf<String>()
         if (widenedFrom != null) parts += WIDENED.of(l).replace("{d}", distance(request.rangeM.toDouble(), l))
         parts += INTRO.of(l).replace("{k}", kind)
-        candidates.take(Candidates.SPOKEN).forEach { c -> parts += item(c, direction(c), l) }
+        candidates.take(Candidates.SPOKEN).forEach { c -> parts += item(c, request, direction(c), l) }
         request.unsupported.takeIf { it.isNotEmpty() }?.let { words ->
             parts += UNSUPPORTED.of(l).replace("{w}", words.joinToString(SEP_WORDS.of(l)))
         }
@@ -67,9 +67,12 @@ object RequestLines {
         else -> KILOMETERS.of(language).replace("{n}", ((meters / 100).roundToInt() / 10.0).let { if (it % 1.0 == 0.0) it.toInt().toString() else it.toString() })
     }
 
-    private fun item(c: Candidate, way: Words?, l: AppLanguage): String {
+    private fun item(c: Candidate, request: Request, way: Words?, l: AppLanguage): String {
         val name = c.place.name?.takeIf { it.isNotBlank() }?.let { stationNamed(it, c.place.tags, l) } ?: c.place.label?.of(l) ?: ""
-        val cuisine = CuisineKind.allOf(c.place.tags).firstOrNull()?.words?.of(l)
+        // The cuisine asked for, which the place has (F-7); else the first it lists.
+        val asked = request.conditions.filterIsInstance<RequestCondition.Cuisine>().map { it.cuisine }
+        val cuisines = CuisineKind.allOf(c.place.tags)
+        val cuisine = (cuisines.firstOrNull { it in asked } ?: cuisines.firstOrNull())?.words?.of(l)
         val where = WHERE.of(l).replace("{w}", way?.of(l).orEmpty()).replace("{d}", distance(c.place.distanceM, l)).trim()
         val hours = UNKNOWN_HOURS.of(l).takeIf { c.open == OpenState.UNKNOWN }
         return NUMBER.of(l).replace("{n}", c.number.toString()) +

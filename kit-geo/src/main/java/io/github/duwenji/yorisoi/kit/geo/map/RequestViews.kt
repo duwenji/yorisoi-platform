@@ -227,10 +227,8 @@ fun RequestPill(state: RequestState, onClear: () -> Unit, modifier: Modifier = M
             val k = state.request.kind.label
             localized("${k}を探せませんでした", "Couldn't look for $k", "无法查找$k", "$k 을(를) 찾지 못했습니다")
         }
-        is RequestState.NotAKind -> {
-            val ks = state.kinds.joinToString(localized("・", ", ", "、", ", ")) { it.label }
-            localized("地図で探せるのは $ks", "I can find: $ks", "可以查找：$ks", "찾을 수 있는 것: $ks")
-        }
+        // What can be asked for is said and on the card; the pill stays one line, clear of the buttons on the right.
+        is RequestState.NotAKind -> localized("地図では探せない頼みでした", "Not something I can find on the map", "这不是地图上能找到的", "지도에서 찾을 수 없는 요청입니다")
         is RequestState.Misread -> localized("うまく受け取れませんでした", "Couldn't take that in", "没能理解", "요청을 받지 못했습니다")
     }
     Surface(
