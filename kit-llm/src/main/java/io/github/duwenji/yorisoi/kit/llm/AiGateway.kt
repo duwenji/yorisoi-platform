@@ -5,6 +5,7 @@ import io.github.duwenji.yorisoi.core.agent.PreparerModel
 import io.github.duwenji.yorisoi.core.agent.Reply
 import io.github.duwenji.yorisoi.core.agent.ToolDef
 import io.github.duwenji.yorisoi.core.agent.Turn
+import io.github.duwenji.yorisoi.core.prompt.CommonPrompts
 import io.github.duwenji.yorisoi.core.text.AppLanguage
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
@@ -149,19 +150,20 @@ class AiGateway(
         if (!c.isConfigured(relay != null)) throw AiUnavailableException("No AI service is set up")
         val uncounted = reviewOf != null || purpose == Purpose.REVIEW
         if (!uncounted && (limitReached() || !takeCall(c))) throw AiUnavailableException("The daily limit of AI calls is reached")
-        // Hints are notes for the narrator, in whatever language the pages are (D-10); a review is JSON.
-        val spokenIn = if (purpose == Purpose.HINTS || purpose == Purpose.REVIEW) AppLanguage.JA else language()
-        val prompt = (if (purpose == Purpose.REVIEW) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
+        // Hints are notes for the narrator, in whatever language the pages are (D-10); a review and a request are JSON.
+        val data = purpose == Purpose.REVIEW || purpose == Purpose.REQUEST
+        val spokenIn = if (purpose == Purpose.HINTS || data) AppLanguage.JA else language()
+        val prompt = (if (data) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
         // The marks are asked for in the system prompt (a narration's 「続き：」) or in the request (a bundle's 「1-1：」).
-        val named = (if (purpose == Purpose.REVIEW) null else spokenIn.readingsNote("$system\n$user", readings))?.let { "$user\n\n$it" } ?: user
-        val asked = (if (purpose == Purpose.REVIEW) null else spokenIn.reminder("$system\n$user"))?.let { "$named\n\n$it" } ?: named
+        val named = (if (data) null else spokenIn.readingsNote("$system\n$user", readings))?.let { "$user\n\n$it" } ?: user
+        val asked = (if (data) null else spokenIn.reminder("$system\n$user"))?.let { "$named\n\n$it" } ?: named
         val startedAt = System.currentTimeMillis()
         val kind = if (reviewOf != null && purpose != Purpose.REVIEW) "rewrite" else purpose.name.lowercase()
         fun report(reply: String?, error: String?) = onCall(
-            // Hints are written as a list on purpose: only speech counts as notes. A review is JSON, not speech.
+            // Hints are written as a list on purpose: only speech counts as notes. A review and a request are JSON, not speech.
             AiCall(
                 kind, c.name, prompt, asked, reply, error,
-                reply?.takeUnless { purpose == Purpose.REVIEW }?.let { OutputCheck.violation(it, spokenIn) }
+                reply?.takeUnless { data }?.let { OutputCheck.violation(it, spokenIn) }
                     ?.takeUnless { purpose == Purpose.HINTS && it == OutputCheck.NOTES },
                 System.currentTimeMillis() - startedAt,
             ),
@@ -179,13 +181,27 @@ class AiGateway(
         val text = generated.text
         // Recorded as the AI wrote it, so stage directions and marks it slipped in can still be counted.
         val now = language()
-        if (purpose != Purpose.HINTS && purpose != Purpose.REVIEW && now != spokenIn) {
+        if (purpose != Purpose.HINTS && !data && now != spokenIn) {
             val changed = LanguageChangedException(spokenIn, now)
             report(text, changed.message)
             throw changed
         }
         report(text, null)
-        return Generated(if (purpose == Purpose.REVIEW) text else OutputCheck.spoken(text), generated.reviewId)
+        return Generated(if (data) text else OutputCheck.spoken(text), generated.reviewId)
+    }
+
+    /**
+     * The user's [words] turned into a request (platform REQ-REQUESTS F-13): the AI's reply to the fixed prompt
+     * core-prompt `common/request/system`, JSON for kit-requests `RequestReply` to read. Only the words are sent, never
+     * where the user is (D-8). Counted like any call (D-11, F-16); the words are cut at [MAX_REQUEST_CHARS].
+     *
+     * @throws AiUnavailableException when no AI is set up or today's limit is reached
+     */
+    suspend fun readRequest(words: String): String =
+        generate(Purpose.REQUEST, requestPrompt, words.codePoints().limit(MAX_REQUEST_CHARS.toLong()).toArray().let { String(it, 0, it.size) })
+
+    private val requestPrompt: String by lazy {
+        CommonPrompts.templates { error("The request prompt reads only the shared frame: $it") }.render(CommonPrompts.Request.SYSTEM)
     }
 
     /**
@@ -237,6 +253,9 @@ class AiGateway(
     companion object {
         /** The most rewrites after a review when the relay hasn't said, and on the user's own key (C-12). */
         const val DEFAULT_REVIEW_ROUNDS = 3
+
+        /** The most characters of the user's words sent to be read as a request (API-AI-RELAY: `request` takes 500). */
+        const val MAX_REQUEST_CHARS = 500
 
         /** A client for the user's own key ([AiRoute.OWN_KEY]). */
         fun createClient(c: AiConnection): LlmClient = when (c.provider) {

@@ -44,6 +44,9 @@ enum class Purpose(val kind: String) {
 
     /** The reviewer's look at a narration before it is said (platform TALK-QUALITY C-1・C-9). */
     REVIEW("review"),
+
+    /** The user's words turned into a request, as JSON (platform REQ-REQUESTS F-13): data, in no language. */
+    REQUEST("request"),
 }
 
 /**

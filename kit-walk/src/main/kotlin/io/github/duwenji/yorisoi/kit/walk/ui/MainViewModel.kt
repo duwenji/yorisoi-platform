@@ -11,6 +11,11 @@ import io.github.duwenji.yorisoi.kit.geo.map.RouteKeeper
 import io.github.duwenji.yorisoi.kit.geo.map.RouteTarget
 import io.github.duwenji.yorisoi.kit.geo.map.CandidateMark
 import io.github.duwenji.yorisoi.kit.geo.RequestState
+import io.github.duwenji.yorisoi.kit.geo.map.WordsEntry
+import io.github.duwenji.yorisoi.core.text.Languages
+import io.github.duwenji.yorisoi.kit.ui.AppLocales
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import io.github.duwenji.yorisoi.kit.requests.RequestKind
 import io.github.duwenji.yorisoi.kit.geo.map.RouteToSpot
 import io.github.duwenji.yorisoi.kit.geo.map.SpotItem
@@ -344,6 +349,31 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Asks for places of [kind] with a button (F-2). */
     fun ask(kind: RequestKind) {
         app.requests.ask(kind)
+    }
+
+    /**
+     * Whether the user's own words can be asked now (段 2, F-16, D-11), read when the kinds are opened: not without an
+     * AI or a network, and said to be used up once today's calls are.
+     */
+    fun wordsEntry(): WordsEntry {
+        val gateway = app.guides.gateway
+        if (!app.requests.takesWords || !gateway.isConfigured || !online()) return WordsEntry.HIDDEN
+        return if (gateway.limitReached()) WordsEntry.USED_UP else WordsEntry.OPEN
+    }
+
+    /** Asks in the user's own words, typed or said (F-12, F-13). */
+    fun askWords(words: String, entry: String) {
+        app.requests.askWords(words, entry)
+    }
+
+    /** What the user says, written out on the device in the app's language (D-8, F-15); null where the device can't. */
+    val listen: (suspend () -> String?)? = app.local.recognizer.takeIf { it.available }?.let { r ->
+        { r.listen(AppLocales.voiceLocale(Languages.current)) }
+    }
+
+    private fun online(): Boolean {
+        val cm = app.getSystemService(ConnectivityManager::class.java) ?: return true
+        return cm.getNetworkCapabilities(cm.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
     }
 
     /** The way to the candidate tapped on the map, kept until reached or cleared (F-19, F-20). */

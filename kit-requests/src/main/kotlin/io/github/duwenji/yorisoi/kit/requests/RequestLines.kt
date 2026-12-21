@@ -44,6 +44,16 @@ object RequestLines {
     fun failed(request: Request, language: AppLanguage = Languages.current): String =
         FAILED.of(language).replace("{k}", request.kind.labelWords.of(language))
 
+    /**
+     * The line when the words asked for nothing a map can answer (F-14): what can be asked for, [kinds] being the app's
+     * ([RequestKind.inWords]).「地図で探せるのは、食事、カフェ・甘味、…です。」
+     */
+    fun canDo(kinds: List<RequestKind>, language: AppLanguage = Languages.current): String =
+        CAN_DO.of(language).replace("{k}", kinds.joinToString(SEP_ITEM.of(language)) { it.labelWords.of(language) })
+
+    /** The line when the AI's answer couldn't be read even the second time (F-13): the kinds' buttons are shown instead. */
+    fun misread(language: AppLanguage = Languages.current): String = MISREAD.of(language)
+
     /** One of the eight directions, phrased to go before the distance: 「西へ」. */
     fun compass(bearingDeg: Double): Words = COMPASS[(((bearingDeg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8]
 
@@ -97,6 +107,13 @@ object RequestLines {
     private val FAILED = Words(
         "{k}の候補を探せませんでした。通信か現在地を確かめてください。", "I couldn't look for {k}. Please check the connection and your location.",
         "无法搜索{k}。请检查网络和当前位置。", "{k} 후보를 찾을 수 없었습니다. 통신과 현재 위치를 확인해 주세요.",
+    )
+    private val CAN_DO = Words(
+        "地図で探せるのは、{k}です。", "I can look on the map for {k}.", "可以在地图上查找：{k}。", "지도에서 찾을 수 있는 것은 {k}입니다.",
+    )
+    private val MISREAD = Words(
+        "うまく受け取れませんでした。種類から選んでください。", "I couldn't take that in. Please pick what to look for.",
+        "没能理解您的要求。请从种类中选择。", "요청을 제대로 받지 못했습니다. 종류에서 골라 주세요.",
     )
     private val METERS = Words("{n} メートル", "{n} meters", "{n}米", "{n}미터")
     private val KILOMETERS = Words("{n} キロ", "{n} kilometers", "{n}公里", "{n}킬로미터")

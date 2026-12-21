@@ -3,6 +3,10 @@ package io.github.duwenji.yorisoi.kit.walk.ui
 import androidx.compose.ui.res.stringResource
 import io.github.duwenji.yorisoi.kit.llm.AiRoute
 import io.github.duwenji.yorisoi.kit.geo.map.FacilityItem
+import io.github.duwenji.yorisoi.kit.geo.map.RequestButton
+import io.github.duwenji.yorisoi.kit.geo.map.RequestPill
+import io.github.duwenji.yorisoi.kit.geo.map.RequestSheet
+import io.github.duwenji.yorisoi.kit.geo.RequestState
 import io.github.duwenji.yorisoi.kit.geo.map.MapTiles
 import io.github.duwenji.yorisoi.kit.geo.map.RouteToSpot
 import io.github.duwenji.yorisoi.kit.geo.map.SpotGroup
@@ -374,9 +378,19 @@ fun MainScreen(
         }
     }
 
+    // Words that couldn't be taken in bring the kinds' buttons back (F-13).
+    LaunchedEffect(request) { if (request is RequestState.Misread) askOpen = true }
     if (askOpen) {
+        val words = remember { viewModel.wordsEntry() }
         ModalBottomSheet(onDismissRequest = { askOpen = false }) {
-            RequestKindsSheet(viewModel.requestKinds, onPick = { askOpen = false; viewModel.ask(it) })
+            RequestSheet(
+                viewModel.requestKinds,
+                onPick = { askOpen = false; viewModel.ask(it) },
+                words = words,
+                onWords = { w, entry -> askOpen = false; viewModel.askWords(w, entry) },
+                listen = viewModel.listen,
+                misread = request as? RequestState.Misread,
+            )
         }
     }
 

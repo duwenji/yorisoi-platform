@@ -10,11 +10,13 @@ import android.speech.SpeechRecognizer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
  * A note spoken and written out on the device (REQ-NOTES D-3, F-1, F-2): the voice never leaves
  * it. Needs Android 12's on-device recognition; without it the app doesn't offer to place notes.
+ * The user's requests are said the same way, in the app's language (REQ-REQUESTS D-8, F-15).
  */
 class NoteRecognizer(private val context: Context) {
     /** Whether this device can write out speech on the device itself. */
@@ -22,10 +24,10 @@ class NoteRecognizer(private val context: Context) {
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
     /**
-     * Listens once and returns what was said, in one line, or null when nothing was understood.
+     * Listens once in [locale] and returns what was said, in one line, or null when nothing was understood.
      * Needs the RECORD_AUDIO permission. Runs on the main thread, as SpeechRecognizer asks.
      */
-    suspend fun listen(): String? = withContext(Dispatchers.Main) {
+    suspend fun listen(locale: Locale = Locale.JAPAN): String? = withContext(Dispatchers.Main) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !available) return@withContext null
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         try {
@@ -51,7 +53,7 @@ class NoteRecognizer(private val context: Context) {
                 recognizer.startListening(
                     Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ja-JP")
+                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE, locale.toLanguageTag())
                         .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1),
                 )
