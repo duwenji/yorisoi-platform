@@ -63,6 +63,9 @@ enum class RequestKind(
 
         /** CycleGuide's buttons. */
         val CYCLE: List<RequestKind> = listOf(MEAL, CAFE, CONVENIENCE, TOILETS, DRINK, BIKE_SHOP, PUMP, BIKE_PARKING)
+
+        /** What an app can be asked for in words (段 2, F-14's「できること」): its [buttons], then the kinds asked for only in words. */
+        fun inWords(buttons: List<RequestKind>): List<RequestKind> = (buttons + listOf(GROCERIES, SHOPPING)).distinct()
     }
 }
 

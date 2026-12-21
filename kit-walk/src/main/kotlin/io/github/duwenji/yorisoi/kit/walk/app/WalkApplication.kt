@@ -51,6 +51,7 @@ import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.OverpassClient
 import io.github.duwenji.yorisoi.kit.geo.RequestDesk
 import io.github.duwenji.yorisoi.kit.requests.Mover
+import io.github.duwenji.yorisoi.kit.requests.RequestKind
 import io.github.duwenji.yorisoi.kit.calendar.KoyomiKind
 import java.util.concurrent.atomic.AtomicReference
 import io.github.duwenji.yorisoi.kit.geo.Poi
@@ -368,6 +369,9 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             say = ::sayRequestLine,
             isHoliday = { day -> koyomi.on(day).any { it.kind == KoyomiKind.HOLIDAY && it.date == day } },
             record = diagnostics::event,
+            // The words asked in go to the AI (段 2); [guides] is made below, before any can be asked.
+            read = { words -> guides.gateway.readRequest(words) },
+            inWords = RequestKind.inWords(profile.requestKinds),
         )
         references = References(
             { spots.references(it) },

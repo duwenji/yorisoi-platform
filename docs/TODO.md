@@ -56,7 +56,7 @@
 - [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
   - X-1〜X-3 と X-4 の配布は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands` は開発用と本番の両方、platform 2.115.0。SanpoGuide 1.33.0・CycleGuide 1.33.0・TabiGuide 1.6.0 をクローズドテストまで。CycleGuide は止まっているときだけボタン）
   - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。3 アプリの記録の集計道具（SanpoGuide・TabiGuide の `analyze_walks.py`、CycleGuide の `analyze-rides.py`）で要望を数える
-  - 段 2（音声・文字の自由入力）: X-5 の固定の指示 `common/request/system`（core-prompt、2.116.0）と中継の `kind: request`（console）を作った。中継は開発用に配備し、本番は次のリリースで。次は X-6（3 アプリの入口）
+  - 段 2（音声・文字の自由入力）: X-5 の固定の指示 `common/request/system`（core-prompt、2.116.0）と中継の `kind: request`（console）は済み。中継は開発用に配備し、本番は次のリリースで（X-6 のアプリより先に）。X-6 は platform（kit-llm `readRequest`・kit-requests `RequestReply`・kit-geo `askWords` と共通の画面 `RequestViews`・プライバシーポリシー、2.117.0）と 3 アプリ（版上げ・CycleGuide の画面・データ セーフティの書き方）。次は X-7（エミュレータで自由入力を確かめ、内部テストへ）
 
 ## その場の素材（スタジオ・一言）
 

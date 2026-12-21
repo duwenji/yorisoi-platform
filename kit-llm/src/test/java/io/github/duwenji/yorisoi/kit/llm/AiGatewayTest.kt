@@ -75,6 +75,25 @@ class AiGatewayTest {
     }
 
     @Test
+    fun `the user's words go to the request prompt as they are, counted, and the JSON comes back untouched`() = runBlocking {
+        gateway.language = { AppLanguage.KO }
+        val json = "```json\n{\"kind\": \"meal\", \"conditions\": [], \"within_minutes\": null, \"unsupported\": []}\n```"
+        reply(json)
+        assertEquals(json, gateway.readRequest("배고파"))
+        val call = calls.single()
+        assertEquals("request", call.kind)
+        assertTrue(call.system.contains("JSON だけを出します"))
+        assertFalse(call.system.contains("{{"))
+        assertEquals("배고파", call.user)
+        assertEquals(null, call.violation)
+        // Counted like any call (D-11), and cut at 500 characters.
+        reply(json)
+        gateway.readRequest("あ".repeat(600))
+        assertEquals(500, calls.last().user.length)
+        unavailable { gateway.readRequest("お腹すいた") }
+    }
+
+    @Test
     fun `the reminder keeps the marks only when the system prompt or the request asks for them`() = runBlocking {
         gateway.language = { AppLanguage.EN }
         reply("Here is Sensō-ji.")
