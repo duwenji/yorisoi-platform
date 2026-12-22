@@ -37,13 +37,13 @@
     "text": { "type": "string", "minLength": 1 },
     "url": { "type": "string", "pattern": "^https?://" },
     "date": { "type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$" },
-    "license": { "enum": ["CC-BY-SA-4.0", "CC-BY-4.0", "CC-BY-2.1-JP", "CC-BY", "CC0-1.0", "PDL-1.0"] },
+    "license": { "enum": ["CC-BY-SA-4.0", "CC-BY-4.0", "CC-BY-2.1-JP", "CC-BY", "CC0-1.0", "PDL-1.0", "ODbL-1.0"] },
     "ref": {
       "type": "object",
       "required": ["source", "part", "text", "title", "publisher", "url", "license", "retrieved"],
       "additionalProperties": false,
       "properties": {
-        "source": { "enum": ["wikipedia", "municipal-tourism", "municipal-heritage"] },
+        "source": { "enum": ["wikipedia", "municipal-tourism", "municipal-heritage", "municipal-park", "osm-board"] },
         "part": { "enum": ["summary", "history", "legend"] },
         "text": { "type": "string", "minLength": 30, "maxLength": 600 },
         "title": { "$ref": "#/$defs/text" },
@@ -56,13 +56,14 @@
         { "if": { "properties": { "part": { "const": "summary" } } }, "then": { "properties": { "text": { "maxLength": 400 } } } },
         { "if": { "properties": { "part": { "const": "legend" } } }, "then": { "properties": { "text": { "maxLength": 400 } } } },
         { "if": { "properties": { "source": { "const": "wikipedia" } } }, "then": { "properties": { "license": { "const": "CC-BY-SA-4.0" }, "publisher": { "const": "Wikipedia" } } } },
-        { "if": { "properties": { "source": { "enum": ["municipal-tourism", "municipal-heritage"] } } }, "then": { "properties": { "part": { "const": "summary" }, "text": { "maxLength": 300 } } } }
+        { "if": { "properties": { "source": { "enum": ["municipal-tourism", "municipal-heritage", "municipal-park", "osm-board"] } } }, "then": { "properties": { "part": { "const": "summary" }, "text": { "maxLength": 300 } } } },
+        { "if": { "properties": { "source": { "const": "osm-board" } } }, "then": { "properties": { "license": { "const": "ODbL-1.0" }, "publisher": { "const": "OpenStreetMap" } } } }
       ]
     },
     "refs": {
       "type": "array",
       "minItems": 1,
-      "maxItems": 5,
+      "maxItems": 7,
       "items": { "$ref": "#/$defs/ref" }
     },
     "area": {

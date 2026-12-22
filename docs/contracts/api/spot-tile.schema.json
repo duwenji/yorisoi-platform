@@ -18,7 +18,7 @@
     "signals": { "$ref": "#/$defs/coords" },
     "places": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/place" } },
     "shops": { "type": "array", "items": { "$ref": "#/$defs/shop" } },
-    "errands": { "type": "array", "items": { "$ref": "#/$defs/shop" } },
+    "errands": { "type": "array", "items": { "$ref": "#/$defs/errand" } },
     "eventsFrom": { "$ref": "#/$defs/date" },
     "eventsUntil": { "$ref": "#/$defs/date" },
     "events": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/event" } }
@@ -72,6 +72,9 @@
     },
     "shop": {
       "allOf": [{ "$ref": "#/$defs/element" }, { "not": { "anyOf": [{ "required": ["shape"] }, { "required": ["wikidata"] }] } }]
+    },
+    "errand": {
+      "allOf": [{ "$ref": "#/$defs/element" }, { "not": { "required": ["shape"] } }]
     },
     "text": { "type": "string", "minLength": 1 },
     "texts": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/text" } },
