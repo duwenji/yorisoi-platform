@@ -216,7 +216,7 @@ sequenceDiagram
 
 | 項目 | 型 | 内容 |
 |---|---|---|
-| `errands` | 配列 | 要望で探す店と駅（下の「要素」）。輪郭と `wikidata` は持たず、`tags` は `name`・`name:ja`・`name:en`・`amenity`・`shop`・`railway`・`public_transport`・`brand`・`cuisine`・`opening_hours`・`wheelchair`・`outdoor_seating`・`takeaway`・`smoking` のうちあるものだけ |
+| `errands` | 配列 | 要望で探す店と駅（下の「要素」）。輪郭は持たない。`tags` は `name`・`name:ja`・`name:en`・`amenity`・`shop`・`railway`・`public_transport`・`brand`・`cuisine`・`opening_hours`・`wheelchair`・`outdoor_seating`・`takeaway`・`smoking`・`payment:*`・`toilets`・`toilets:wheelchair`・`website`・`description`・`start_date`・`operator` のうちあるものだけ（`payment:*` は `payment:` で始まるもの全部）。`wikidata` タグのある要素は、スポットと同じ `wikidata` の値を持てる（REQ-WIKIDATA F-31） |
 
 要素（スポット・お店）:
 
@@ -356,7 +356,7 @@ sequenceDiagram
 
 | 項目 | 型 | 内容 |
 |---|---|---|
-| `source` | 文字列 | `wikipedia`・`municipal-tourism`（観光施設一覧）・`municipal-heritage`（文化財一覧） |
+| `source` | 文字列 | `wikipedia`・`municipal-tourism`（観光施設一覧）・`municipal-heritage`（文化財一覧）・`municipal-park`（公園一覧）・`osm-board`（OSM の説明板。REQ-SPOT-REFERENCES F-26〜F-28） |
 | `part` | 文字列 | `summary`（記事の冒頭の要約・自治体の説明）・`history`（歴史・沿革・由緒・由来・縁起・概要・地名の由来の節）・`legend`（伝承・伝説・逸話の節。言い伝えとして話す）。自治体は `summary` だけ |
 | `text` | 文字列 | 文。読み（括弧の中のかな・ローマ字）・脚注の印・URL・メールアドレス・電話番号を除き、文の区切りで切る。`summary` 400 字・`history` 600 字・`legend` 400 字・自治体 300 字まで、30 字以上。文化財一覧は `文化財分類` を頭に添える |
 | `title` | 文字列 | 記事名・データセットの名前 |
