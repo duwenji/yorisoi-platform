@@ -55,6 +55,7 @@
 
 - [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
   - X-1〜X-3 と X-4 の配布は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands` は開発用と本番の両方、platform 2.115.0。SanpoGuide 1.33.0・CycleGuide 1.33.0・TabiGuide 1.6.0 をクローズドテストまで。CycleGuide は止まっているときだけボタン）
+  - 段 3（候補へ向かう間と着いたときの声かけ、向かう先の紹介、向かう間の語りの控え方。D-12〜D-20・F-25〜F-40）は承認済み。X-8 から作る
   - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。3 アプリの記録の集計道具（SanpoGuide・TabiGuide の `analyze_walks.py`、CycleGuide の `analyze-rides.py`）で要望を数える
   - 段 2（音声・文字の自由入力）の配布は済み（X-5〜X-7。core-prompt `common/request/system`、中継の `kind: request` は開発用と本番の両方、platform 2.117.1。SanpoGuide 1.34.0・CycleGuide 1.34.0・TabiGuide 1.7.0 をクローズドテストまで。エミュレータで 3 アプリの英語の文を確かめた）
   - 実機で日本語の文字と声で頼めることを確かめた（AC-8）
