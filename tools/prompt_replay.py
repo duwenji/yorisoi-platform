@@ -4,7 +4,7 @@ Reads a developer export of either app (SanpoGuide walks, CycleGuide rides). Eac
 detailed record keeps the system and user it sent, so the calls can be sent again with the same user
 and the recorded or a new system, and the replies compared.
 
-  # the numbers of the record itself (AC-4)
+  # the numbers of the record itself (AC-4), and how much the spot talks had to go on (TALK-QUALITY S-10)
   python tools/prompt_replay.py metrics export.json --id 1795861194634
 
   # send the spot talks and chats again, 3 times each, to the development relay
@@ -269,6 +269,43 @@ def reviewed(relay, kind, system, user, rounds, month):
     return {"first": first, "drafts": drafts, "issues": issues, "removed": removed, "reply": text}
 
 
+GROUND_TAGS = {"資料": "grounds", "参考の文章": "refs", "言い伝え": "refs", "土地の話": "land"}
+GROUND_BLOCK = re.compile(r"<(資料|参考の文章|言い伝え|土地の話) [^>\n]*>\n?(.*?)</\1>", re.S)
+ISSUE_KIND = re.compile(r"(?:^| / )([a-z]+): ")
+
+
+def grounds(user):
+    """What a spot talk's user gave it to go on (TALK-QUALITY S-10): its tags other than the names, the map data's
+    lines but the reading, 資料, 参考の文章 with 言い伝え, the preparer's hints and 土地の話, each as the characters
+    given. A reading tells nothing of the spot, so it is not counted."""
+    found = {"tags": [], "facts": [], "grounds": [], "refs": [], "hints": [], "land": []}
+    section = None
+    for line in user.split("\n"):
+        if line.startswith("OpenStreetMapのタグ:"):
+            section = "tags"
+        elif line.startswith("地図データの情報:"):
+            section = "facts"
+        elif line.startswith("<<<調べた手がかり"):
+            section = "hints"
+        elif line.startswith(">>>"):
+            section = None
+        elif section and line.startswith("- "):
+            item = line[2:].strip()
+            if section == "tags" and not item.startswith("name") and item != "なし" or \
+                    section == "facts" and not item.startswith("読み:") or section == "hints":
+                found[section].append(item)
+        elif section != "hints":
+            section = None
+    for m in GROUND_BLOCK.finditer(user):
+        found[GROUND_TAGS[m.group(1)]].append(m.group(2).strip())
+    return found
+
+
+def thin(found):
+    """Little to go on (TALK-QUALITY P-15): no 資料, 参考の文章, map data but the reading, or hints, and two tags or fewer."""
+    return not (found["facts"] or found["grounds"] or found["refs"] or found["hints"]) and len(found["tags"]) <= 2
+
+
 def metrics(args):
     key, ev = load(args.export, args.id)
     start, end = ev[0]["t"], ev[-1]["t"]
@@ -284,6 +321,20 @@ def metrics(args):
     print(f"  silence  median {statistics.median(silences):.0f}s  p90 {sorted(silences)[int(.9 * len(silences))]:.0f}s  max {max(silences):.0f}s" if silences else "  silence -")
     print(f"  chars a minute {sum(chars) / minutes:.0f}  chars a line median {statistics.median(chars) if chars else 0:.0f}")
     print(f"  spot talks {len(guides)}  chars median {statistics.median(guides) if guides else 0:.0f}  continuations kept {more}")
+    # S-10: how much the spot talks had to go on, and what the reviewer found
+    given = [grounds(e.get("user") or "") for e in ais if e["kind"] == "guide"]
+    if given:
+        lean = [g for g in given if thin(g)]
+        print(f"  thin spot talks {len(lean)}/{len(given)} {len(lean) / len(given):.0%}  (P-15; given 土地の話 {sum(1 for g in lean if g['land'])})  aim 15% or less")
+        size = {k: [sum(len(x) for x in g[k]) for g in given] for k in ("tags", "facts", "grounds", "refs", "hints")}
+        totals = [sum(v[i] for v in size.values()) for i in range(len(given))]
+        print(f"  grounds chars a talk median {statistics.median(totals):.0f}  ("
+              + "  ".join(f"{k} {statistics.mean(v):.0f}" for k, v in size.items()) + " on average)")
+    kinds = [k for e in ev if e.get("type") == "reviewed" for k in ISSUE_KIND.findall(e.get("issues") or "")]
+    hours = (end - start) / 3_600_000
+    if hours > 0:
+        print(f"  reviewer found  fact {kinds.count('fact') / hours:.1f}  eval {kinds.count('eval') / hours:.1f}  an hour"
+              f"  (all kinds, all rounds: {len(kinds)})")
 
 
 VAR = re.compile(r"\{\{([a-z_]+)\}\}")
