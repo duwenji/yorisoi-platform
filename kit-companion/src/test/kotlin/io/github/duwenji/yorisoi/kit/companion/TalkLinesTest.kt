@@ -43,6 +43,13 @@ class TalkLinesTest {
     }
 
     @Test
+    fun `a narration whose opening the review took out opens with its first more`() {
+        // The review took out the opening as an evaluation (seen on the emulator, 2026-12-23): the more opens it.
+        val g = lines.guide("\n\n続き：このあたりの花川戸は、台東区の町です。\n続き：二つ目。")
+        assertEquals(TalkLines.Guide("このあたりの花川戸は、台東区の町です。", listOf("二つ目。")), g)
+    }
+
+    @Test
     fun `a narration keeps up to three lines after it (S-4)`() {
         val g = lines.guide("法立寺です。\n続き：一つ目。\n続き：二つ目。\n続き：三つ目。\n続き：四つ目。")
         assertEquals("法立寺です。", g.text)
