@@ -2,6 +2,7 @@ package io.github.duwenji.yorisoi.kit.requests
 
 import java.time.DayOfWeek
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /** Whether a place is open now (F-6). */
 enum class OpenState { OPEN, CLOSED, UNKNOWN }
@@ -28,6 +29,21 @@ object OpeningHours {
         val open = today?.spans.orEmpty().any { minute >= it.first && minute < it.last } ||
             yesterday?.spans.orEmpty().any { it.last > DAY && minute + DAY < it.last }
         return if (open) OpenState.OPEN else OpenState.CLOSED
+    }
+
+    /**
+     * When a place with [value], open at [at], closes next: the end of the span [at] is in (段 3, F-32). Null when it isn't
+     * open then, when the hours can't be read, and for `24/7`.
+     */
+    fun closesAt(value: String?, at: LocalDateTime, holiday: Boolean = false, holidayBefore: Boolean = false): LocalTime? {
+        if (value.isNullOrBlank() || value.trim() == "24/7") return null
+        val rules = value.split(';').map { it.trim() }.filter { it.isNotEmpty() }.map { parse(it) ?: return null }
+        val minute = at.hour * 60 + at.minute
+        val end = ruleFor(rules, at.dayOfWeek, holiday)?.spans.orEmpty().firstOrNull { minute >= it.first && minute < it.last }?.last
+            ?: ruleFor(rules, at.dayOfWeek.minus(1), holidayBefore)?.spans.orEmpty().firstOrNull { it.last > DAY && minute + DAY < it.last }?.let { it.last - DAY }
+            ?: return null
+        val m = end % DAY
+        return LocalTime.of(m / 60, m % 60)
     }
 
     /** One rule: the days it names (null for every day), and the spans in minutes from midnight (empty when off). */

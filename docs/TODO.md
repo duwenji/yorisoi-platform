@@ -45,7 +45,7 @@
 
 ## 話の中身
 
-- [ ] 根拠で満ちた話（開発者の方針 2026-12-22、承認済）。段 1: TALK-QUALITY P-1・P-2・P-4・P-13（共通の枠 `core-prompt` の `common/purpose` と事実の扱い）、C-2 ③評価の言い切り（`common/review`）、P-14 解説に渡すタグ、P-15 土地の話、REQ-REQUESTS F-28 の紹介（`common/destination_intro`）と X-9 を同じ版で出す。3 アプリの同じ記録を流し直して比べる（P-12・AC-16）
+- [ ] 根拠で満ちた話（開発者の方針 2026-12-22、承認済）。段 1 の platform の分は 2.120.0（3 アプリの `guide/user` の `land`・CycleGuide のつなぎ・流し直しの比べ（P-12・AC-16）が残り）。段 1: TALK-QUALITY P-1・P-2・P-4・P-13（共通の枠 `core-prompt` の `common/purpose` と事実の扱い）、C-2 ③評価の言い切り（`common/review`）、P-14 解説に渡すタグ、P-15 土地の話、REQ-REQUESTS F-28 の紹介（`common/destination_intro`）と X-9 を同じ版で出す。3 アプリの同じ記録を流し直して比べる（P-12・AC-16）
   - 段 2: タイルのバッチで根拠を増やす（REQ-SPOT-REFERENCES X-9 の F-26〜F-28、REQ-WIKIDATA F-31、REQ-REQUESTS F-4 の用事の層のタグ）。段 1 にすぐ続ける。F-26 の見本は開発者が読む
   - 段 3: 準備役の公式サイト（AGENT A-58・A-59）
   - 段 4: 記録の集計に根拠の物差し（TALK-QUALITY S-10）。根拠の少ない解説がまだ多ければ、検索を考える（P-16）
@@ -59,7 +59,7 @@
 
 - [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
   - X-1〜X-3 と X-4 の配布は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands` は開発用と本番の両方、platform 2.115.0。SanpoGuide 1.33.0・CycleGuide 1.33.0・TabiGuide 1.6.0 をクローズドテストまで。CycleGuide は止まっているときだけボタン）
-  - 段 3（候補へ向かう間と着いたときの声かけ、向かう先の紹介、向かう間の語りの控え方。D-12〜D-20・F-25〜F-40）は承認済み。X-8（道の合図・声かけの定型文・話す順番、platform 2.119.0）は済み。次は X-9（向かう先の情報と紹介、着いたときの情報）
+  - 段 3（候補へ向かう間と着いたときの声かけ、向かう先の紹介、向かう間の語りの控え方。D-12〜D-20・F-25〜F-40）は承認済み。X-8（道の合図・声かけの定型文・話す順番、platform 2.119.0）と X-9（向かう先の紹介と着いたときの情報、platform 2.120.0。紹介は根拠で満ちた話の段 1 と同じ版）は済み。次は X-10（向かう間と着いたあとの語りの控え方・記録）
   - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。3 アプリの記録の集計道具（SanpoGuide・TabiGuide の `analyze_walks.py`、CycleGuide の `analyze-rides.py`）で要望を数える
   - 段 2（音声・文字の自由入力）の配布は済み（X-5〜X-7。core-prompt `common/request/system`、中継の `kind: request` は開発用と本番の両方、platform 2.117.1。SanpoGuide 1.34.0・CycleGuide 1.34.0・TabiGuide 1.7.0 をクローズドテストまで。エミュレータで 3 アプリの英語の文を確かめた）
   - 実機で日本語の文字と声で頼めることを確かめた（AC-8）

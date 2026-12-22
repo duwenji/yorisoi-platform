@@ -96,6 +96,7 @@ import java.time.ZoneOffset
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -203,6 +204,10 @@ class WalkService : LifecycleService() {
             // A channel on trial says so first (API-CHANNEL-LIST 試用チケット).
             app.stations.current.value.takeIf { it.source?.trial == true }?.let { s.pendingGreeting = greetingOf(it) }
             session = s
+            // The place the user heads for is looked up as a spot ahead (platform REQ-REQUESTS F-27).
+            app.researchDestination = { poi ->
+                withContext(Dispatchers.Main) { session?.let { s -> lastLocation?.let { researchSpot(s, it, poi) } } }
+            }
             lastHeading = null
             if (app.settings.settings.value.developerMode) startDiagnostics(s)
             app.feed.startWalk(s)
@@ -236,6 +241,7 @@ class WalkService : LifecycleService() {
         local = null
         app.local.endOuting()
         session = null
+        app.researchDestination = null
         researchJob?.cancel()
         research = null
         app.agent.endOuting()
@@ -1080,16 +1086,17 @@ class WalkService : LifecycleService() {
 
     /**
      * Prepares a spot told of ahead for its narration (platform AGENT A-32 ③・A-41), off the walk's decisions. A
-     * preparation for the walk's threads runs first; a spot's waits for none and is simply not made then.
+     * preparation for the walk's threads runs first; a spot's waits for none and is simply not made then. The job, or
+     * null when none is made; the place the user heads for is looked up the same way (platform REQ-REQUESTS F-27).
      */
-    private fun researchSpot(s: WalkSession, location: Location, poi: Poi) {
-        val r = research ?: return
+    private fun researchSpot(s: WalkSession, location: Location, poi: Poi): Job? {
+        val r = research ?: return null
         val station = app.stations.current.value
         val settings = app.settings.settings.value
-        val policy = ResearchPolicy.of(station, settings.researchTalk, settings.researchWeb)?.takeIf { it.spot } ?: return
-        if (researchJob?.isActive == true || !aiReady() || app.agent.spotHint(poi.id) != null) return
+        val policy = ResearchPolicy.of(station, settings.researchTalk, settings.researchWeb)?.takeIf { it.spot } ?: return null
+        if (researchJob?.isActive == true || !aiReady() || app.agent.spotHint(poi.id) != null) return null
         val now = System.currentTimeMillis()
-        researchJob = lifecycleScope.launch(Dispatchers.Default) {
+        return lifecycleScope.launch(Dispatchers.Default) {
             val municipality = app.agent.municipalityAt(location.latitude, location.longitude) ?: return@launch
             val at = Instant.ofEpochMilli(now)
             val today = at.atOffset(ZoneOffset.ofHours(9)).toLocalDate()
@@ -1113,7 +1120,7 @@ class WalkService : LifecycleService() {
                 Log.w(TAG, "Preparing for a spot failed", e)
                 app.diagnostics.event("prep_failed", "trigger" to "SPOT_AHEAD", "error" to e.toString())
             }
-        }
+        }.also { researchJob = it }
     }
 
     /** A local event's venue ahead within 300m, while walking (platform REQ-LOCAL-EVENTS F-27). */

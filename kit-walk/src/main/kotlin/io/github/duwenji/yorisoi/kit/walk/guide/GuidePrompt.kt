@@ -1,6 +1,7 @@
 package io.github.duwenji.yorisoi.kit.walk.guide
 
 import io.github.duwenji.yorisoi.kit.geo.NearbyHighlight
+import io.github.duwenji.yorisoi.kit.geo.AreaRef
 import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.SpotFacts
 import io.github.duwenji.yorisoi.kit.geo.SpotRef
@@ -20,6 +21,9 @@ object GuidePrompt {
         "historic", "tourism", "amenity", "religion", "denomination", "leisure", "natural",
         "heritage", "start_date", "architect", "description", "inscription", "species",
         "opening_hours", "website", "ele",
+        // More of what a spot can be told by (platform TALK-QUALITY P-14).
+        "cuisine", "subject", "artist_name", "artwork_type", "memorial", "memorial:type", "material", "operator",
+        "old_name", "name:etymology", "opening_date", "bridge:name", "height", "historic:period",
     )
 
     /**
@@ -55,6 +59,7 @@ object GuidePrompt {
         researched: List<Map<String, Any?>>? = null,
         refs: List<SpotRef> = emptyList(),
         bicycle: Boolean = false,
+        land: AreaRef? = null,
     ): Map<String, Any?> = mapOf(
         "name" to poi.name,
         "category" to poi.category,
@@ -81,7 +86,21 @@ object GuidePrompt {
         // The 参考の文章, the legends apart (platform REQ-SPOT-REFERENCES F-16, REQ-RICH-TALK F-27).
         "refs" to refItems(refs.filter { it.part != SpotRef.Part.LEGEND }),
         "legends" to refItems(refs.filter { it.part == SpotRef.Part.LEGEND }),
+        // The town, river or road the spot is in, for a spot with little to go on (platform TALK-QUALITY P-15).
+        "land" to land?.let { a ->
+            a.refs.firstOrNull()?.let { r -> mapOf("name" to fence(a.name), "kind" to LAND_KINDS[a.kind], "text" to fence(r.text), "source" to fence(refSource(r))) }
+        },
     )
+
+    /**
+     * Whether the spot has little to go on (platform TALK-QUALITY P-15): no ground, 参考の文章, map data or researched
+     * hint, and no more than two of its tags (its name aside) that tell of it.
+     */
+    fun thin(poi: Poi, grounds: List<Ground>, researched: List<Map<String, Any?>>?, refs: List<SpotRef>): Boolean =
+        grounds.isEmpty() && researched.isNullOrEmpty() && refs.isEmpty() && facts(poi) == null &&
+            poi.tags.keys.count { it in USEFUL_TAGS } <= 2
+
+    private val LAND_KINDS = mapOf(AreaRef.Kind.TOWN to "町", AreaRef.Kind.RIVER to "川", AreaRef.Kind.ROAD to "街道")
 
     /** 参考の文章 for a prompt, each with its source's name (「Wikipedia」「東京都墨田区 文化財一覧」); null when none. */
     fun refItems(refs: List<SpotRef>): Map<String, Any?>? =

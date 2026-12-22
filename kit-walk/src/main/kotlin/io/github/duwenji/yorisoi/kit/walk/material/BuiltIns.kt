@@ -72,6 +72,8 @@ class AiGuideProducer(
     private val sky: () -> Environment? = { null },
     /** A spot's 参考の文章 for its narration (platform REQ-SPOT-REFERENCES F-16), as the channel allows (F-19). */
     private val references: suspend (Poi, Station) -> List<SpotRef> = { _, _ -> emptyList() },
+    /** The town, river or road a spot is in, for one with little to go on (platform TALK-QUALITY P-15). */
+    private val land: suspend (Poi, Station) -> io.github.duwenji.yorisoi.kit.geo.AreaRef? = { _, _ -> null },
 ) : Producer {
     override val descriptor = BuiltInProducers.AI_GUIDE
 
@@ -92,6 +94,7 @@ class AiGuideProducer(
                     researched(spot.poi.id),
                     references(spot.poi, station),
                     bicycle = bicycle(),
+                    land = land(spot.poi, station),
                 )
             } catch (e: IllegalStateException) {
                 if (guides.limitReached()) return MaterialResult.Unavailable(Reason.LIMIT) else throw e

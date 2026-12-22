@@ -51,9 +51,11 @@ import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.OverpassClient
 import io.github.duwenji.yorisoi.kit.geo.RequestDesk
 import io.github.duwenji.yorisoi.kit.requests.Mover
-import io.github.duwenji.yorisoi.kit.requests.RequestLines
 import io.github.duwenji.yorisoi.kit.geo.map.DestinationEvent
-import io.github.duwenji.yorisoi.kit.geo.map.DestinationRecord
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationSubject
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationTalk
+import io.github.duwenji.yorisoi.kit.requests.DestinationFacts
+import io.github.duwenji.yorisoi.kit.geo.RequestState
 import io.github.duwenji.yorisoi.kit.requests.RequestKind
 import io.github.duwenji.yorisoi.kit.calendar.KoyomiKind
 import io.github.duwenji.yorisoi.kit.geo.Poi
@@ -111,6 +113,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -166,8 +169,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         private set
 
     /**
-     * A request's lines waiting for their turn on a walk (D-10, D-18), oldest first; WalkService says them. A newer line
-     * of the same sort replaces the one waiting: the candidates, or the way to the place picked (段 3).
+     * A request's lines waiting for their turn on a walk (D-10, D-18), oldest first; WalkService says them. A newer
+     * candidates' line replaces the one waiting; the lines on the way to the place picked (段 3) wait in their order.
      */
     private val requestLines = ArrayDeque<Pair<Boolean, String>>()
 
@@ -178,7 +181,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
     private fun sayRequestLine(text: String, onTheWay: Boolean = false) {
         if (WalkService.walking.value) {
             synchronized(requestLines) {
-                requestLines.removeAll { it.first == onTheWay }
+                if (!onTheWay) requestLines.removeAll { !it.first }
                 requestLines.addLast(onTheWay to text)
             }
         } else {
@@ -197,25 +200,64 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
     fun dropRequestLines() = synchronized(requestLines) { requestLines.clear() }
 
     /**
-     * Says how the way to the place the user picked goes (platform REQ-REQUESTS 段 3, F-29〜F-35), and records it
-     * (F-40). The halfway turn is for the place's introduction (F-30), made in X-9; until then only recorded.
+     * Says how the way to the place the user picked goes (platform REQ-REQUESTS 段 3, F-29〜F-35), with the place's
+     * introduction (F-27・F-28・F-30) and what helps there (F-32), and records it (F-40).
      */
     fun onDestination(event: DestinationEvent) {
-        val name = event.target.name
-        val line = when (event) {
-            is DestinationEvent.Started -> RequestLines.destinationStarted(name, event.leftM, event.bearingDeg, Mover.WALK)
-            is DestinationEvent.Near -> RequestLines.destinationNear(name, event.leftM, event.bearingDeg)
-            is DestinationEvent.Arrived -> RequestLines.destinationArrived(name)
-            is DestinationEvent.Rerouted -> RequestLines.destinationRerouted(name, event.distanceM, event.bearingDeg)
-            is DestinationEvent.Left -> RequestLines.destinationLeft(name)
-            is DestinationEvent.Halfway, is DestinationEvent.Ended -> null
-        }
-        diagnostics.event("destination", *DestinationRecord.fields(event))
         if (event is DestinationEvent.Ended) {
             synchronized(requestLines) { requestLines.removeAll { it.first } }
         }
-        line?.let { sayRequestLine(it, onTheWay = true) }
+        destinationTalk.on(event)
     }
+
+    private val destinationTalk by lazy {
+        DestinationTalk(
+            CoroutineScope(appScope.coroutineContext + Dispatchers.Default),
+            Mover.WALK,
+            placeOf = { target ->
+                (requests.state.value as? RequestState.Found)?.candidates?.firstOrNull { it.place.id == target.id }?.place
+            },
+            introByAi = ::introduce,
+            say = { sayRequestLine(it, onTheWay = true) },
+            record = diagnostics::event,
+            holiday = { day -> koyomi.on(day).any { it.kind == KoyomiKind.HOLIDAY && it.date == day } },
+        )
+    }
+
+    /**
+     * Has the walk's preparer look the place up (platform AGENT A-41), as for a spot ahead; null when it doesn't.
+     * WalkService sets it while a walk is on.
+     */
+    @Volatile
+    var researchDestination: (suspend (Poi) -> Job?)? = null
+
+    /**
+     * The AI's introduction of the place being headed for (F-28): the preparer looks it up first when it can (F-27),
+     * then, when there is more to tell than its name and kind, the AI introduces it (`common/destination_intro`). Null
+     * when there isn't or the AI can't be used: the map's line is said instead.
+     */
+    private suspend fun introduce(subject: DestinationSubject): String? {
+        if (!settings.settings.value.isConfigured || guides.limitReached()) return null
+        researchDestination?.invoke(subject.poi)?.let { job -> withTimeoutOrNull(RESEARCH_WAIT_MS) { job.join() } }
+        val station = stations.current.value
+        val poi = subject.poi
+        val refs = if (station.manifest.guideRefs) references.around(LatLon(poi.lat, poi.lon)).forGuide(poi) else emptyList()
+        val hint = agent.spotHint(poi.id)
+        // Nothing beyond the name and the kind: no AI, the map's line instead (TALK-QUALITY P-1, REQ-REQUESTS F-28).
+        if (!DestinationFacts.hasGrounds(poi.tags) && refs.isEmpty() && hint == null) return null
+        return try {
+            guides.introFor(poi, station, refs, hint)
+        } catch (e: IllegalStateException) {
+            null
+        }
+    }
+
+    /** The nearest town, river or road within its reach of a point, with its Wikipedia text (platform TALK-QUALITY P-15). */
+    private suspend fun landAt(lat: Double, lon: Double): io.github.duwenji.yorisoi.kit.geo.AreaRef? =
+        references.around(LatLon(lat, lon)).areas
+            .map { it to it.distanceM(lat, lon) }
+            .filter { (a, d) -> d <= a.reachM }
+            .minByOrNull { (_, d) -> d }?.first
 
     /** The preparer and the operator's files it reads (platform AGENT). */
     lateinit var agent: AgentHub
@@ -552,6 +594,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
                 AiGuideProducer(guides, settings, surroundings, previewed = { it in feed.previewed.value }, riding = { feed.riding.value }, bicycle = { feed.bicycle.value }, researched = { agent.spotHint(it) }, sky = { skies.at(feed.weather.value) },
                     // The spot's 参考の文章 (platform REQ-SPOT-REFERENCES F-16・F-19).
                     references = { poi, station -> if (station.manifest.guideRefs) references.around(LatLon(poi.lat, poi.lon)).forGuide(poi) else emptyList() },
+                    // The town, river or road around a spot with little to go on (platform TALK-QUALITY P-15).
+                    land = { poi, station -> if (station.manifest.guideRefs) landAt(poi.lat, poi.lon) else null },
                 ),
                 AiCompanionProducer(companion, settings),
                 FallbackTextProducer(prompts, companion),
@@ -728,6 +772,9 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
 
         // A chosen channel becomes the current one at once, unless its package is still being read.
         private const val STATION_WAIT_MS = 10_000L
+
+        /** How long the place's introduction waits for the preparer's look-up (F-27): the way is minutes long. */
+        private const val RESEARCH_WAIT_MS = 30_000L
         private const val TAG = "WalkApplication"
 
         /** The extra of the intent a cue's notification opens the main screen with: the cue's detail to show. */

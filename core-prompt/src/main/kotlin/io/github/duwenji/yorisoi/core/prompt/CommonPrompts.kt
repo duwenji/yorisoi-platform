@@ -23,6 +23,9 @@ object CommonPrompts {
     const val STATION_EVENT = "common/station_event"
     const val CHAT_BUNDLE = "common/chat_bundle"
 
+    /** How the place the user picked and heads for is introduced (platform REQ-REQUESTS F-28): the request, under the channel's guide system. */
+    const val DESTINATION_INTRO = "common/destination_intro"
+
     object Review {
         const val SYSTEM = "common/review/system"
         const val USER = "common/review/user"
@@ -46,7 +49,7 @@ object CommonPrompts {
     /** Every file of the frame, for the tests and the validator's samples. */
     val FILES = listOf(
         GUIDE_SYSTEM, COMPANION_SYSTEM, "common/purpose", "common/speech", "common/caution_cycle", "common/facts",
-        "common/guard", "common/narrator_style", ENVIRONMENT, LOCAL_EVENT, STATION_EVENT, CHAT_BUNDLE,
+        "common/guard", "common/narrator_style", ENVIRONMENT, LOCAL_EVENT, STATION_EVENT, CHAT_BUNDLE, DESTINATION_INTRO,
         Review.SYSTEM, Review.USER, Review.REWRITE,
     ) + STYLES.map { "common/styles/$it" }
 

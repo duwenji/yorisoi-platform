@@ -59,7 +59,7 @@ class CommonPromptsTest {
         val g = guide(walk)
         assertTrue(g.contains("利用者はイヤホンで、歩きながら聞いている。"))
         assertTrue(g.contains("散歩の連れとして"))
-        assertTrue(g.contains("解説の本文は200〜300字程度にまとめる"))
+        assertTrue(g.contains("解説の本文は200〜300字程度を目安にまとめる"))
         assertTrue(g.contains("1〜2文・80字以内"))
         val c = companion(cycle)
         assertTrue(c.contains("あなたは自転車の相棒として話す。"))
@@ -69,12 +69,41 @@ class CommonPromptsTest {
     @Test
     fun `every part renders, the purpose first and the guard last`() {
         for (text in listOf(guide(walk), companion(walk), guide(cycle), companion(cycle))) {
-            assertTrue(text.startsWith("# 目的\n- 話の空白をつくらず"))
+            assertTrue(text.startsWith("# 目的\n- 根拠のある話で"))
+            // TALK-QUALITY P-1・P-2 (2026-12-22): no padding with general talk, no reputation or taste.
+            assertTrue(text.contains("一般の話や感想で長さを満たさない"))
+            assertTrue(text.contains("渡していない評判・人気・味・質・おすすめを言うこと"))
+            assertFalse(text.contains("短く切り上げない"))
             assertTrue(text.substringAfterLast("# ").startsWith("守ること"))
             assertFalse(text.contains("{{"))
             assertTrue(text.contains("渡していない由来・年代・宗派・人物・出来事・構造"))
             assertTrue(text.contains("「〜と伝わります」「〜という言い伝えがあります」"))
         }
+    }
+
+    /** TALK-QUALITY C-2 ③: the reviewer looks for reputation and taste too; the rewrite adds no padding (C-3). */
+    @Test
+    fun `the reviewer looks for evaluations and the rewrite drops what has no ground`() {
+        val system = CommonPrompts.read(CommonPrompts.Review.SYSTEM)
+        assertTrue(system.contains("eval（評価の言い切り）"))
+        assertTrue(system.contains("fact・env・eval のどれか"))
+        val rewrite = CommonPrompts.read(CommonPrompts.Review.REWRITE)
+        assertTrue(rewrite.contains("その文を削ってください"))
+        assertFalse(rewrite.contains("同じくらいの長さを保って"))
+    }
+
+    /** REQ-REQUESTS F-28: the introduction asks for 2 or 3 sentences of the facts given. */
+    @Test
+    fun `the destination is introduced from the facts given`() {
+        val text = CommonPrompts.templates { error(it) }.render(
+            CommonPrompts.DESTINATION_INTRO,
+            mapOf("name" to "麺屋さくら", "category" to "飲食店", "tags" to listOf("cuisine=ramen", "start_date=1965"), "facts" to null, "refs" to null, "researched" to null),
+        )
+        assertTrue(text.contains("名称: 麺屋さくら"))
+        assertTrue(text.contains("- start_date=1965"))
+        assertTrue(text.contains("2〜3 文"))
+        assertTrue(text.contains("評判・人気・味・質・おすすめは言わない"))
+        assertFalse(text.contains("{{"))
     }
 
     /** The guide's body and continuations (platform REQ-RICH-TALK F-11〜F-13). */

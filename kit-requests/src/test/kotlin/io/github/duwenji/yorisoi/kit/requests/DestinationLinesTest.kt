@@ -17,7 +17,7 @@ class DestinationLinesTest {
     fun `near, arrived, strayed and left`() {
         assertEquals("麺屋さくらまで、あと 100 メートルです。北の方向です。", RequestLines.destinationNear("麺屋さくら", 98.0, 5.0, AppLanguage.JA))
         assertEquals("离麺屋さくら还有100米，在北方向。", RequestLines.destinationNear("麺屋さくら", 98.0, 5.0, AppLanguage.ZH_HANS))
-        assertEquals("麺屋さくらに着きました。", RequestLines.destinationArrived("麺屋さくら", AppLanguage.JA))
+        assertEquals("麺屋さくらに着きました。", RequestLines.destinationArrived("麺屋さくら", language = AppLanguage.JA))
         assertEquals("麺屋さくらは、東へ 200 メートルです。", RequestLines.destinationRerouted("麺屋さくら", 210.0, 80.0, AppLanguage.JA))
         assertEquals("麺屋さくらへの道を消しました。", RequestLines.destinationLeft("麺屋さくら", AppLanguage.JA))
     }

@@ -130,8 +130,11 @@ class GuideRepository(
         researched: SpotHint? = null,
         refs: List<io.github.duwenji.yorisoi.kit.geo.SpotRef> = emptyList(),
         bicycle: Boolean = false,
+        land: io.github.duwenji.yorisoi.kit.geo.AreaRef? = null,
     ): String {
         val settings = settingsRepo.settings.value
+        // The town, river or road goes only to a spot with little to go on (platform TALK-QUALITY P-15).
+        val landRef = land?.takeIf { GuidePrompt.thin(poi, grounds, researched?.facts, refs) }
         check(settings.isConfigured) { "No AI service is set up" }
         val share = settings.shareLocationWithAi
         val style = channel.manifest.styleFor(settings.narratorStyle)
@@ -156,7 +159,9 @@ class GuideRepository(
             // A narration in a narrator's style is kept apart, by it (platform REQ-NARRATOR-STYLE F-8).
             style.takeIf { it != NarratorStyle.DEFAULT }?.let { "/style:${it.json}" }.orEmpty() +
             // Outside the channel's regions the guard says so (REQ-CHANNEL-CONTROLS D-1).
-            (if (outside) "/outside" else "")
+            (if (outside) "/outside" else "") +
+            // A narration told with the land's story is kept apart, by it (platform TALK-QUALITY P-15).
+            (landRef?.let { "/land:${it.key}" } ?: "")
         val cached = cache[cacheKey]
         onGuide(poi.id, GuidePrompt.skyKey(sky), cached != null, cached == null && GuidePrompt.otherSky(cache.keys, cacheKey, sky))
         // Kept whole, its more with it: a narration from the cache brings its more too (platform REQ-NEARBY-TALK D-23・F-38).
@@ -166,7 +171,7 @@ class GuideRepository(
             // Made ahead, it names no distance: the user will be nearer when it is said.
             val user = prompts.render(
                 WalkPrompts.Guide.USER,
-                GuidePrompt.spotVars(poi, distanceM.takeUnless { madeAhead }, share, grounds, sky, moodTone, nearby, previewed, riding, researched?.facts, refs, bicycle),
+                GuidePrompt.spotVars(poi, distanceM.takeUnless { madeAhead }, share, grounds, sky, moodTone, nearby, previewed, riding, researched?.facts, refs, bicycle, landRef),
             )
             if (madeAhead) {
                 // Made ahead and reviewed (TALK-QUALITY C-5 ③); asked for again meanwhile, it is waited for.
@@ -191,6 +196,29 @@ class GuideRepository(
         cache[cacheKey] = reply
         more[moreKey(poi.id)] = guide.more
         return guide.text
+    }
+
+    /**
+     * The introduction of the place the user picked and heads for (platform REQ-REQUESTS F-28): what [poi]'s tags (those
+     * said on arriving left out), [refs] and [researched] say, in [channel]'s voice, 2 or 3 sentences. Made before
+     * arriving, so it is reviewed and rewritten (TALK-QUALITY C-5). Kept by place and channel; needs an AI set up.
+     */
+    suspend fun introFor(poi: Poi, channel: Station, refs: List<io.github.duwenji.yorisoi.kit.geo.SpotRef> = emptyList(), researched: SpotHint? = null): String {
+        val settings = settingsRepo.settings.value
+        check(settings.isConfigured) { "No AI service is set up" }
+        val outside = outsideRegion(channel)
+        val key = "${Languages.current.tag}/intro/${channel.key}/${poi.id}" + (researched?.let { "/researched:${it.key}" } ?: "") +
+            (refs.takeIf { it.isNotEmpty() }?.let { r -> "/refs:" + r.joinToString("|") { it.text }.hashCode().toString(16) } ?: "")
+        cache[key]?.let { return it }
+        val system = prompts.render(WalkPrompts.Guide.SYSTEM, channel.guideSystemVars(pack, settings.narratorStyle, outside))
+        val user = prompts.render(
+            io.github.duwenji.yorisoi.core.prompt.CommonPrompts.DESTINATION_INTRO,
+            GuidePrompt.spotVars(poi, null, researched = researched?.facts, refs = refs),
+        )
+        val text = lines.guide(review.make(Purpose.GUIDE, system, user).text).text
+        OutputCheck.violation(text, Languages.current)?.let { error("The introduction has $it") }
+        cache[key] = text
+        return text
     }
 
     /**
