@@ -133,8 +133,10 @@ class GuideRepository(
         land: io.github.duwenji.yorisoi.kit.geo.AreaRef? = null,
     ): String {
         val settings = settingsRepo.settings.value
-        // The town, river or road goes only to a spot with little to go on (platform TALK-QUALITY P-15).
-        val landRef = land?.takeIf { GuidePrompt.thin(poi, grounds, researched?.facts, refs) }
+        // The town, river or road goes only to a spot with little to go on (platform TALK-QUALITY P-15),
+        // and such a spot is told without more (P-4): what would follow has nothing to stand on.
+        val thin = GuidePrompt.thin(poi, grounds, researched?.facts, refs)
+        val landRef = land?.takeIf { thin }
         check(settings.isConfigured) { "No AI service is set up" }
         val share = settings.shareLocationWithAi
         val style = channel.manifest.styleFor(settings.narratorStyle)
@@ -194,7 +196,7 @@ class GuideRepository(
         OutputCheck.violation(guide.text, Languages.current)?.let { error("The narration has $it") }
         if (cached == null) onRefs(poi.id, refs, guide.more.size)
         cache[cacheKey] = reply
-        more[moreKey(poi.id)] = guide.more
+        more[moreKey(poi.id)] = if (thin) emptyList() else guide.more
         return guide.text
     }
 
