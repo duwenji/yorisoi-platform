@@ -101,6 +101,27 @@ class RelayClientTest {
     }
 
     @Test
+    fun `asks for a spot's texts with only its tile and id, and hears the limit as an error (REQ-SPOT-REFERENCES F-29)`() = runBlocking {
+        server.enqueue(challenge())
+        server.enqueue(session())
+        server.enqueue(ok("""{"status":"found","refs":[{"source":"wikipedia","text":"浅草公会堂は公会堂である。"}],"asked":true}"""))
+        server.enqueue(ok("""{"status":"off","refs":[]}"""))
+        server.enqueue(problem(429, "refs_limit_reached"))
+        val c = client()
+        assertEquals("浅草公会堂は公会堂である。", c.refs("xn77j", "node/1834911434").getJSONObject(0).getString("text"))
+        server.takeRequest()
+        server.takeRequest()
+        val asked = server.takeRequest()
+        assertEquals("/api/v1/refs", asked.path)
+        assertEquals("Bearer t1", asked.getHeader("Authorization"))
+        val body = JSONObject(asked.body.readUtf8())
+        assertEquals(setOf("tile", "spot"), body.keys().asSequence().toSet())
+        assertEquals(0, c.refs("xn77j", "node/1").length())
+        val e = runCatching { c.refs("xn77j", "node/2") }.exceptionOrNull() as RelayException
+        assertEquals("refs_limit_reached", e.code)
+    }
+
+    @Test
     fun `keeps the session for the next call`() = runBlocking {
         server.enqueue(challenge())
         server.enqueue(session())

@@ -50,6 +50,7 @@ import io.github.duwenji.yorisoi.kit.geo.FrequentWayStore
 import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.OverpassClient
 import io.github.duwenji.yorisoi.kit.geo.RequestDesk
+import io.github.duwenji.yorisoi.kit.geo.SpotReferences
 import io.github.duwenji.yorisoi.kit.requests.Mover
 import io.github.duwenji.yorisoi.kit.geo.map.DestinationEvent
 import io.github.duwenji.yorisoi.kit.geo.map.DestinationSubject
@@ -88,6 +89,7 @@ import io.github.duwenji.yorisoi.kit.walk.companion.WalkCompanion
 import io.github.duwenji.yorisoi.kit.walk.diagnostics.DiagnosticFields
 import io.github.duwenji.yorisoi.kit.walk.diagnostics.TimingInterceptor
 import io.github.duwenji.yorisoi.kit.walk.guide.GuideRepository
+import io.github.duwenji.yorisoi.kit.walk.guide.PrefsAskedToday
 import io.github.duwenji.yorisoi.kit.walk.guide.References
 import io.github.duwenji.yorisoi.kit.walk.history.HistoryStore
 import io.github.duwenji.yorisoi.kit.walk.history.WalkRecord
@@ -243,7 +245,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         researchDestination?.invoke(subject.poi)?.let { job -> withTimeoutOrNull(RESEARCH_WAIT_MS) { job.join() } }
         val station = stations.current.value
         val poi = subject.poi
-        val refs = if (station.manifest.guideRefs) references.around(LatLon(poi.lat, poi.lon)).forGuide(poi) else emptyList()
+        val refs = if (station.manifest.guideRefs) references.forGuide(poi) else emptyList()
         val hint = agent.spotHint(poi.id)
         // Nothing beyond the name and the kind: no AI, the map's line instead (TALK-QUALITY P-1, REQ-REQUESTS F-28).
         val wikidata = poi.wikidata?.let { SpotFacts.of(emptyMap(), it).details.isNotEmpty() } == true
@@ -454,6 +456,13 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             { spots.references(it) },
             onRead = { diagnostics.event("refs", "spots" to it.spots.size, "areas" to it.areas.size) },
             onError = { Log.w("References", "Reference texts fetch failed", it) },
+            // A spot with no Wikipedia text is asked of the relay (platform REQ-SPOT-REFERENCES F-29); [relay] is made below.
+            ask = if (profile.urls.aiRelay.isEmpty()) null else { tile, spot ->
+                val texts = relay?.refs(tile, spot)?.let(SpotReferences::entries).orEmpty()
+                diagnostics.event("refs_ask", "spot" to spot, "texts" to texts.size)
+                texts
+            },
+            asked = PrefsAskedToday(getSharedPreferences("refs_asked", MODE_PRIVATE)),
         )
         prompts = profile.prompts.fromResources()
         val developerMode = settings.settings.map { it.developerMode }.stateIn(appScope, SharingStarted.Eagerly, settings.settings.value.developerMode)
@@ -596,7 +605,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             listOf(
                 AiGuideProducer(guides, settings, surroundings, previewed = { it in feed.previewed.value }, riding = { feed.riding.value }, bicycle = { feed.bicycle.value }, researched = { agent.spotHint(it) }, sky = { skies.at(feed.weather.value) },
                     // The spot's 参考の文章 (platform REQ-SPOT-REFERENCES F-16・F-19).
-                    references = { poi, station -> if (station.manifest.guideRefs) references.around(LatLon(poi.lat, poi.lon)).forGuide(poi) else emptyList() },
+                    references = { poi, station -> if (station.manifest.guideRefs) references.forGuide(poi) else emptyList() },
                     // The town, river or road around a spot with little to go on (platform TALK-QUALITY P-15).
                     land = { poi, station -> if (station.manifest.guideRefs) landAt(poi.lat, poi.lon) else null },
                 ),
