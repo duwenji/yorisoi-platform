@@ -7,9 +7,9 @@
 | `app` | 部品の組み立て（`WalkApplication`）と、アプリごとの違い（`WalkProfile`） |
 | `service` | 散策モードの常駐サービス（`WalkService`）、きっかけの見せ方（`CueShow`）、散策中の計画の保存 |
 | `ui` | 画面（`WalkActivity` の中のメイン・散策の計画・設定・散策の記録・よく通る道・チャンネル）と ViewModel、問題を知らせる入口（`ReportLink`） |
-| `ui` の要望 | 地図の「要望」のボタン・言葉の入口と種類の並び・候補の様子（kit-geo `map.RequestViews`）。言葉は `WalkApplication.requests.askWords` から AI（`AiGateway.readRequest`）へ、声は `LocalHub.recognizer` でアプリの言語のまま文字にする。種類は `WalkProfile.requestKinds`、探すのは `WalkApplication.requests`（kit-geo `RequestDesk`）。候補の話は、散策中は安全の出来事の次に話し（`TalkDecider.requestFirst`）、散策していないときはすぐ話す。選んだ候補・施設への道の声かけ（段 3）は、画面の `RouteKeeper` から `WalkApplication.onDestination` に渡り、候補の話と同じ順番で話す（`requestLines` は候補と道の 2 つの並び。新しいものが同じ並びの古いものに代わる） |
+| `ui` の要望 | 地図の「要望」のボタン・言葉の入口と種類の並び・候補の様子（kit-geo `map.RequestViews`）。言葉は `WalkApplication.requests.askWords` から AI（`AiGateway.readRequest`）へ、声は `LocalHub.recognizer` でアプリの言語のまま文字にする。種類は `WalkProfile.requestKinds`、探すのは `WalkApplication.requests`（kit-geo `RequestDesk`）。候補の話は、散策中は安全の出来事の次に話し（`TalkDecider.requestFirst`）、散策していないときはすぐ話す。選んだ候補・施設への道の声かけ（段 3）は、画面の `RouteKeeper` から `WalkApplication.onDestination`（kit-geo `DestinationTalk`）に渡り、候補の話と同じ順番で話す（`requestLines` の候補の話は新しいものが古いものに代わり、道の声かけは順に並ぶ）。向かう先の紹介は、準備役が調べられるときは調べてから（`researchDestination`、`WalkService` の `researchSpot` と同じ）、名前と種類のほかに根拠があるときだけ `GuideRepository.introFor` で作る（なければ地図のデータの定型文） |
 | `companion` | 話の決め方（`TalkDecider`・`WalkCompanion`・`WalkSession`）、スポットの選び方、施設の案内、天気の急変、周りの見どころ、散策の計画 |
-| `guide` | スポットの解説とキャッシュ（`GuideRepository`）、参考の文章（`References`） |
+| `guide` | スポットの解説とキャッシュ（`GuideRepository`）、参考の文章（`References`）。解説に渡すタグは `GuidePrompt.USEFUL_TAGS`、根拠の少ないスポット（`GuidePrompt.thin`）には町・川・街道の参考の文章を「土地の話」（`land`）として渡す（platform TALK-QUALITY P-14・P-15）。要望の向かう先の紹介は `GuideRepository.introFor`（`core-prompt` の `common/destination_intro`。REQ-REQUESTS F-28） |
 | `material` | 散策の素材の窓口（`Narration`）と、組み込みの素材提供者、見せ方（`CueLayout`） |
 | `history` | 散策の記録（`HistoryStore`） |
 | `settings` | 設定の保存（`SettingsRepository`）、話しかけの頻度、しきい値 |

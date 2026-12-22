@@ -75,8 +75,9 @@ object RequestLines {
         WAY_NEAR.of(language).replace("{p}", name).replace("{d}", distance(leftM, language))
             .replace("{w}", SIDE[side(bearingDeg)].of(language))
 
-    /** The last turn (F-32): 「〇〇に着きました。」 */
-    fun destinationArrived(name: String, language: AppLanguage = Languages.current): String = WAY_ARRIVED.of(language).replace("{p}", name)
+    /** The last turn (F-32): 「〇〇に着きました。」, then [facts], what helps once there (DestinationFacts.arrival). */
+    fun destinationArrived(name: String, facts: List<String> = emptyList(), language: AppLanguage = Languages.current): String =
+        (listOf(WAY_ARRIVED.of(language).replace("{p}", name)) + facts).joinToString(SEP_SENTENCES.of(language))
 
     /** After straying from the way (F-33): 「〇〇は、東へ 200 メートルです。」 */
     fun destinationRerouted(name: String, distanceM: Double, bearingDeg: Double, language: AppLanguage = Languages.current): String =
@@ -169,6 +170,7 @@ object RequestLines {
     private val KILOMETERS = Words("{n} キロ", "{n} kilometers", "{n}公里", "{n}킬로미터")
     private val SEP_SENTENCE = Words("。", ". ", "。", ". ")
     private val SEP_ITEM = Words("、", ", ", "，", ", ")
+    private val SEP_SENTENCES = Words("", " ", "", " ")
     private val SEP_WORDS = Words("・", ", ", "、", ", ")
 
     private val COMPASS = listOf(
