@@ -57,6 +57,8 @@ import io.github.duwenji.yorisoi.kit.geo.LocalEvents
 import io.github.duwenji.yorisoi.kit.geo.NearbyHighlights
 import io.github.duwenji.yorisoi.kit.geo.NearbyLocalEvent
 import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationMode
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationModeRecord
 import io.github.duwenji.yorisoi.kit.geo.relativeDirection
 import io.github.duwenji.yorisoi.kit.geo.weather.Weather
 import io.github.duwenji.yorisoi.kit.geo.weather.WeatherChangeKind
@@ -421,6 +423,22 @@ class WalkService : LifecycleService() {
         }
     }
 
+    /**
+     * How the talk keeps to a place the user picked (platform REQ-REQUESTS D-19・D-20). Its spans go in the record as
+     * quiet ones (`quiet_start`・`quiet_end` with `why`), left out of the silent share like the safety ones (F-39).
+     */
+    private fun destinationMode(s: WalkSession, location: Location, now: Long): DestinationMode {
+        val mode = app.destinationFocus.mode(LatLon(location.latitude, location.longitude))
+        val why = DestinationModeRecord.why(mode)
+        if (why != s.quietWhy) {
+            s.quietSince?.let { since -> app.diagnostics.event("quiet_end", "why" to s.quietWhy, "ms" to now - since) }
+            if (why != null) app.diagnostics.event("quiet_start", "why" to why)
+            s.quietWhy = why
+            s.quietSince = if (why != null) now else null
+        }
+        return mode
+    }
+
     /** Says what [TalkDecider] finds worth saying right now, if anything. */
     private suspend fun maybeTalk() {
         val s = session ?: return
@@ -434,13 +452,15 @@ class WalkService : LifecycleService() {
         if (app.speaker.isSpeaking) return
         val station = app.stations.current.value
 
-        val situation = situation(s, location, station, now)
+        val mode = destinationMode(s, location, now)
+        val situation = situation(s, location, station, now, mode)
         // The nearest spot a little ahead gets its narration made and reviewed before the user comes to it, whether
         // or not it is told of ahead (platform TALK-QUALITY C-5 ③), if the gap between spot talks will have passed
         // by then: else it would be passed unsaid.
-        if (TalkEventKind.SPOT in station.events) {
+        if (TalkEventKind.SPOT in station.events && mode != DestinationMode.Stayed) {
             nearby(s, location, station, now).ahead
                 .filter { it.poi.category !in station.skippedCategories }
+                .filter { mode !is DestinationMode.OnTheWay || mode.along(LatLon(it.poi.lat, it.poi.lon)) }
                 // On a train or a bus, only what would be said from the window (platform RIDING R-13).
                 .filter { !(s.riding && s.plan.transport == Transport.TRANSIT) || TalkDecider.seenFromVehicle(it.poi) }
                 .minByOrNull { it.distanceM }
@@ -591,7 +611,8 @@ class WalkService : LifecycleService() {
                     app.diagnostics.event("chat_unsaid", "topic" to decision.topic.name, "id" to (fact?.id ?: localEvent?.event?.id))
                 }
             }
-            TalkDecision.Nothing -> tickCues(s, station, now)
+            // A channel's tick cue starts a topic: not on the way to a place picked nor at it (platform REQ-REQUESTS F-38・F-39).
+            TalkDecision.Nothing -> if (mode == DestinationMode.Free) tickCues(s, station, now)
         }
     }
 
@@ -851,8 +872,10 @@ class WalkService : LifecycleService() {
         return app.regionalNotices.due(app.regional.value, station.id, LocalDate.now().toString())
     }
 
-    private fun situation(s: WalkSession, location: Location, station: Station, now: Long): TalkSituation {
+    private fun situation(s: WalkSession, location: Location, station: Station, now: Long, mode: DestinationMode = DestinationMode.Free): TalkSituation {
         val nearby = nearby(s, location, station, now)
+        // On the way to a place picked, only the spots along the way (platform REQ-REQUESTS F-38).
+        val along = { poi: Poi -> mode !is DestinationMode.OnTheWay || mode.along(LatLon(poi.lat, poi.lon)) }
         val songBlock = songBlock(s, station, now)
         return TalkSituation(
             now = now,
@@ -865,8 +888,8 @@ class WalkService : LifecycleService() {
             skippedCategories = station.skippedCategories,
             landmarksFirst = app.profile.landmarksFirst,
             landmarkNear = nearby.landmarkNear,
-            spots = nearby.spots,
-            cuedAhead = nearby.cuedAhead,
+            spots = nearby.spots.filter { along(it.poi) },
+            cuedAhead = nearby.cuedAhead && mode !is DestinationMode.OnTheWay,
             facilities = app.spots.facilities.value.map { it to it.distanceFrom(location) },
             pointCue = nearby.pointCue,
             elapsedMs = s.elapsedMs(now),
@@ -888,7 +911,7 @@ class WalkService : LifecycleService() {
             justSwitched = s.justSwitched(now),
             // Told of ahead: only a notable spot (platform REQ-NEARBY-TALK F-10), once.
             ahead = nearby.ahead.filter {
-                TalkEventKind.PREVIEW in station.events && it.poi.notability >= TalkDecider.PREVIEW_NOTABILITY && it.poi.id !in s.previewed
+                TalkEventKind.PREVIEW in station.events && it.poi.notability >= TalkDecider.PREVIEW_NOTABILITY && it.poi.id !in s.previewed && along(it.poi)
             },
             aiReady = aiReady(),
             lastChatAt = s.lastChatAt,
@@ -901,9 +924,10 @@ class WalkService : LifecycleService() {
             calendarKnown = calendarFact(s, station, now) != null,
             localEventKnown = TalkEventKind.CHAT in station.events && nearbyEvent(s, location, station, now) != null,
             researchedKnown = research?.next(now) != null,
-            eventAhead = eventAhead(s, location, station, now),
+            eventAhead = eventAhead(s, location, station, now).takeIf { mode == DestinationMode.Free },
             riding = s.riding,
             transit = s.plan.transport == Transport.TRANSIT,
+            destination = mode,
         )
     }
 

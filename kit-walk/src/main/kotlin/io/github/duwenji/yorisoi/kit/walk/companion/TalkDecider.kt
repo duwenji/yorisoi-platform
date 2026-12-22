@@ -8,6 +8,7 @@ import io.github.duwenji.yorisoi.kit.companion.TalkRule
 import io.github.duwenji.yorisoi.kit.geo.Facility
 import io.github.duwenji.yorisoi.kit.geo.NearbyLocalEvent
 import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationMode
 import io.github.duwenji.yorisoi.kit.geo.weather.Weather
 import io.github.duwenji.yorisoi.kit.channel.material.CueFire
 import io.github.duwenji.yorisoi.kit.walk.settings.TalkLevel
@@ -134,6 +135,12 @@ data class TalkSituation(
      * spot seen from the window ([TalkDecider.seenFromVehicle]) is said, and nothing is told of ahead.
      */
     val transit: Boolean = false,
+    /**
+     * How the talk keeps to a place the user picked (platform REQ-REQUESTS D-19・D-20): on the way, [spots] and [ahead]
+     * hold only those along it (the walk service sees to it) and no new topic starts; at the place reached, only the
+     * safety turns are said.
+     */
+    val destination: DestinationMode = DestinationMode.Free,
 ) : TalkGates<WalkGate> {
     override fun isOpen(gate: WalkGate): Boolean = when (gate) {
         WalkGate.SPOT_GAP -> now - lastSpotTalkAt >= level.spotGapMs
@@ -346,7 +353,20 @@ object TalkDecider {
     /** A spot worth a word from a train or a bus window (platform RIDING R-13): a notable one, as told of ahead. */
     fun seenFromVehicle(poi: Poi): Boolean = poi.notability >= PREVIEW_NOTABILITY
 
-    fun decide(s: TalkSituation): TalkDecision = engine.decide(s)
+    fun decide(s: TalkSituation): TalkDecision = when (s.destination) {
+        DestinationMode.Free -> engine.decide(s)
+        is DestinationMode.OnTheWay -> onTheWay.decide(s)
+        DestinationMode.Stayed -> stayed.decide(s)
+    }
+
+    /** On the way to a place picked: no new topic of small talk (platform REQ-REQUESTS F-38). */
+    private val onTheWay = TalkEngine(rules.filter { it.name != "chat" }, TalkDecision.Nothing)
+
+    /**
+     * At the place reached: the safety turns, a channel's greeting the user asked for by switching, and the walk's
+     * checkpoint for the history (F-39).
+     */
+    private val stayed = TalkEngine(rules.filter { it.name in setOf("weather", "greeting", "sunset", "milestone") }, TalkDecision.Nothing)
 
     /**
      * Whether a request's line (platform REQ-REQUESTS) goes before what was [decided]: after a turn in the weather and

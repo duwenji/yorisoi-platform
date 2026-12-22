@@ -52,7 +52,13 @@ class DestinationTalk(
 
     /** Hears of an event on the way (RouteKeeper's onDestination) and says what goes with it. */
     fun on(event: DestinationEvent) {
-        record("destination", DestinationRecord.fields(event).toList())
+        // Whether the introduction was said in time, as the way ends (F-40).
+        val introSaid = if (event is DestinationEvent.Arrived || event is DestinationEvent.Left || event is DestinationEvent.Ended) {
+            synchronized(this) { current(event)?.introSaid }
+        } else {
+            null
+        }
+        record("destination", DestinationRecord.fields(event).toList() + listOfNotNull(introSaid?.let { "introSaid" to it }))
         val name = event.target.name
         synchronized(this) {
             when (event) {

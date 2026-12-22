@@ -13,6 +13,8 @@ import io.github.duwenji.yorisoi.core.format.Trigger
 import io.github.duwenji.yorisoi.kit.geo.Facility
 import io.github.duwenji.yorisoi.kit.geo.FacilityKind
 import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.geo.LatLon
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationMode
 import io.github.duwenji.yorisoi.kit.geo.weather.ForecastSlot
 import io.github.duwenji.yorisoi.kit.geo.weather.Weather
 import io.github.duwenji.yorisoi.kit.channel.material.CueFire
@@ -672,5 +674,26 @@ class TalkDeciderTest {
         assertTrue(TalkDecider.spotGapOpenOnArrival(now, now - 60_000, gap, 240f, 1.2f))
         // Just now: not by then.
         assertFalse(TalkDecider.spotGapOpenOnArrival(now, now, gap, 120f, 1.2f))
+    }
+
+    // ---- on the way to a place picked, and at it (platform REQ-REQUESTS D-19・D-20, F-38・F-39) ----
+
+    private val onTheWay = DestinationMode.OnTheWay(listOf(LatLon(35.0, 139.0), LatLon(35.01, 139.0)))
+
+    @Test
+    fun `on the way no new topic of small talk starts, but a spot along it is said`() {
+        assertEquals(TalkDecision.Chat(ChatTopic.SEASON_WEATHER), decide(quietStretch))
+        assertEquals(TalkDecision.Nothing, decide(quietStretch.copy(destination = onTheWay)))
+        assertEquals(TalkDecision.Spot(poi("寺"), 40), decide(calm.copy(destination = onTheWay, spots = listOf(spot("寺", 40f)))))
+    }
+
+    @Test
+    fun `at the place reached only the safety turns are said`() {
+        val there = calm.copy(destination = DestinationMode.Stayed)
+        assertEquals(TalkDecision.Nothing, decide(there.copy(spots = listOf(spot("寺", 40f)))))
+        assertEquals(TalkDecision.Nothing, decide(quietStretch.copy(destination = DestinationMode.Stayed)))
+        assertEquals(TalkDecision.Nothing, decide(there.copy(facilities = listOf(toilet), elapsedMs = 90 * minute)))
+        assertEquals(TalkDecision.Sunset(20), decide(there.copy(weather = sunsetIn(20))))
+        assertEquals(TalkDecision.WeatherTurn::class, decide(there.copy(weather = thunderComing))::class)
     }
 }
