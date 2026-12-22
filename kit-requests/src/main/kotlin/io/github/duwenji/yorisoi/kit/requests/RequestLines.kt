@@ -3,6 +3,7 @@ package io.github.duwenji.yorisoi.kit.requests
 import io.github.duwenji.yorisoi.core.text.AppLanguage
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.Words
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 /**
@@ -53,6 +54,39 @@ object RequestLines {
 
     /** The line when the AI's answer couldn't be read even the second time (F-13): the kinds' buttons are shown instead. */
     fun misread(language: AppLanguage = Languages.current): String = MISREAD.of(language)
+
+    /**
+     * The first turn on the way to a place picked (段 3, F-29): 「〇〇へ道を出しました。北西へ 300 メートル、歩いて 4 分ほどです。」
+     * No time under 100 m. [name] goes out as it is (F-36).
+     */
+    fun destinationStarted(name: String, leftM: Double, bearingDeg: Double, mover: Mover, language: AppLanguage = Languages.current): String {
+        val l = language
+        val where = WHERE.of(l).replace("{w}", compass(bearingDeg).of(l)).replace("{d}", distance(leftM, l)).trim()
+        val parts = mutableListOf(where)
+        if (leftM >= 100) {
+            val minutes = ceil(leftM / mover.metersPerMinute).toInt().coerceAtLeast(1)
+            parts += (if (mover == Mover.CYCLE) BY_BIKE else ON_FOOT).of(l).replace("{n}", minutes.toString())
+        }
+        return WAY_STARTED.of(l).replace("{p}", name) + SEP_SENTENCE.of(l) + parts.joinToString(SEP_ITEM.of(l)) + END.of(l)
+    }
+
+    /** The third turn, near the place (F-31): 「〇〇まで、あと 100 メートルです。北の方向です。」 */
+    fun destinationNear(name: String, leftM: Double, bearingDeg: Double, language: AppLanguage = Languages.current): String =
+        WAY_NEAR.of(language).replace("{p}", name).replace("{d}", distance(leftM, language))
+            .replace("{w}", SIDE[side(bearingDeg)].of(language))
+
+    /** The last turn (F-32): 「〇〇に着きました。」 */
+    fun destinationArrived(name: String, language: AppLanguage = Languages.current): String = WAY_ARRIVED.of(language).replace("{p}", name)
+
+    /** After straying from the way (F-33): 「〇〇は、東へ 200 メートルです。」 */
+    fun destinationRerouted(name: String, distanceM: Double, bearingDeg: Double, language: AppLanguage = Languages.current): String =
+        WAY_REROUTED.of(language).replace("{p}", name)
+            .replace("{wd}", WHERE.of(language).replace("{w}", compass(bearingDeg).of(language)).replace("{d}", distance(distanceM, language)).trim())
+
+    /** After going the other way (F-34): 「〇〇への道を消しました。」 */
+    fun destinationLeft(name: String, language: AppLanguage = Languages.current): String = WAY_LEFT.of(language).replace("{p}", name)
+
+    private fun side(bearingDeg: Double): Int = (((bearingDeg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8
 
     /** One of the eight directions, phrased to go before the distance: 「西へ」. */
     fun compass(bearingDeg: Double): Words = COMPASS[(((bearingDeg % 360 + 360) % 360 + 22.5) / 45).toInt() % 8]
@@ -117,6 +151,19 @@ object RequestLines {
     private val MISREAD = Words(
         "うまく受け取れませんでした。種類から選んでください。", "I couldn't take that in. Please pick what to look for.",
         "没能理解您的要求。请从种类中选择。", "요청을 제대로 받지 못했습니다. 종류에서 골라 주세요.",
+    )
+    private val WAY_STARTED = Words("{p}へ道を出しました", "I've drawn the way to {p}", "已显示去{p}的路线", "{p}까지 길을 표시했습니다")
+    private val ON_FOOT = Words("歩いて {n} 分ほど", "about {n} min on foot", "步行约 {n} 分钟", "걸어서 약 {n}분")
+    private val BY_BIKE = Words("自転車で {n} 分ほど", "about {n} min by bike", "骑车约 {n} 分钟", "자전거로 약 {n}분")
+    private val END = Words("です。", ".", "。", "입니다.")
+    private val WAY_NEAR = Words("{p}まで、あと {d}です。{w}の方向です。", "{p} is {d} ahead, to the {w}.", "离{p}还有{d}，在{w}方向。", "{p}까지 {d} 남았습니다. {w} 방향입니다.")
+    private val WAY_ARRIVED = Words("{p}に着きました。", "Here's {p}.", "到了{p}。", "{p}에 도착했습니다.")
+    private val WAY_REROUTED = Words("{p}は、{wd}です。", "{p} is {wd}.", "{p}在{wd}。", "{p}은(는) {wd}입니다.")
+    private val WAY_LEFT = Words("{p}への道を消しました。", "I've taken off the way to {p}.", "已取消去{p}的路线。", "{p}까지의 길 안내를 지웠습니다.")
+    private val SIDE = listOf(
+        Words("北", "north", "北", "북"), Words("北東", "northeast", "东北", "북동"), Words("東", "east", "东", "동"),
+        Words("南東", "southeast", "东南", "남동"), Words("南", "south", "南", "남"), Words("南西", "southwest", "西南", "남서"),
+        Words("西", "west", "西", "서"), Words("北西", "northwest", "西北", "북서"),
     )
     private val METERS = Words("{n} メートル", "{n} meters", "{n}米", "{n}미터")
     private val KILOMETERS = Words("{n} キロ", "{n} kilometers", "{n}公里", "{n}킬로미터")
