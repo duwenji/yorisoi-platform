@@ -157,6 +157,7 @@ val spots = SpotRepository(
 アプリ利用者の要望（[REQ-REQUESTS](../docs/requirements/REQ-REQUESTS.md)、型は [kit-requests](../kit-requests/README.md)）の候補を探します。
 
 - `SpotRepository.placesFor(request, from)` は、範囲にかかるタイルの用事の層（`errands`）と基本の層の施設から、その種類の場所を返します。タイルが取れないときは、その種類と条件だけを Overpass に問い合わせます。どちらも取れないときは `failed` を返します
+- `SpotRepository.wikidataOf(id)` は、`placesFor` で取った用事の層の場所の Wikidata の値を返します（REQ-WIKIDATA F-31）。`DestinationTalk` は、これを向かう先の紹介の `Poi.wikidata` にします
 - `RequestDesk` は、要望を 1 つずつ受けて、探す・候補を選ぶ（`Candidates`）・候補がなければ範囲を 2 倍にして 1 回探し直す・定型文（`RequestLines`）を `say` に渡す、までをします。どこまで進んだかは `state`（探している・候補あり・なし・探せなかった）で見せ、要望ごとに `record` へ `request`、候補を選んだときに `request_chosen` を渡します。新しい要望は進んでいる要望を取り消します
 - 段 2 の言葉の要望は `askWords` で受けます。`read`（kit-llm `AiGateway.readRequest`）で文を AI に渡し、`RequestReply` で読めなければ 1 回だけ聞き直し、要望なら上と同じに探します。種類が空なら「できること」（`inWords`）を話し、読めない・AI を呼べないときは `Misread`（画面は種類のボタンを出し直す）にします。`record` には `request_words`（入口・文字数・聞いた回数・結果。文そのものは入れない）を渡します
 - 画面の部品（`map.RequestViews`）: 地図の「要望」のボタン（`RequestButton`）、言葉の入口と種類の並び（`RequestSheet`。`WordsEntry` で、AI がないときは隠し、使い切ったときはそう書く。声は `listen` で端末の中で文字にする。結果は `Heard` で、聞き取れなかった・端末が言語を用意している・端末がその言語を聞けない（このときはマイクを隠す）を書き分ける）、候補の様子（`RequestPill`）。3 アプリが同じものを使います

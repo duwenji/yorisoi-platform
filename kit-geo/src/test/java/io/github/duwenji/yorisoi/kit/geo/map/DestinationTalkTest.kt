@@ -4,6 +4,7 @@ import io.github.duwenji.yorisoi.core.text.AppLanguage
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.kit.geo.Facility
 import io.github.duwenji.yorisoi.kit.geo.FacilityKind
+import io.github.duwenji.yorisoi.kit.geo.SpotWikidata
 import io.github.duwenji.yorisoi.kit.requests.Mover
 import io.github.duwenji.yorisoi.kit.requests.Place
 import kotlinx.coroutines.CompletableDeferred
@@ -37,6 +38,7 @@ class DestinationTalkTest {
         introByAi = { asked += it; reply.await() },
         say = { said += it },
         now = { LocalDateTime.of(2026, 12, 22, 21, 0) },
+        wikidataOf = { if (it == ramen.id) SpotWikidata("Q1", founders = listOf("佐藤一郎")) else null },
     )
 
     private var language = Languages.current
@@ -74,6 +76,8 @@ class DestinationTalkTest {
         // The AI isn't given what is said on arriving.
         assertEquals(setOf("amenity", "name", "cuisine"), asked.single().poi.tags.keys)
         assertEquals("飲食店", asked.single().poi.category)
+        // The errand layer's Wikidata values go with it (REQ-WIKIDATA F-31).
+        assertEquals(listOf("佐藤一郎"), asked.single().poi.wikidata!!.founders)
     }
 
     // F-28・F-30: on a short way, the map's introduction as soon as it is made.

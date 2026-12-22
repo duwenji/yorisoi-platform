@@ -226,7 +226,7 @@ sequenceDiagram
 | `lat`・`lon` | 数値 | 位置（[タイルの単位と位置](#タイルの単位と位置)） |
 | `tags` | オブジェクト | OSM のタグをすべて（文字列から文字列）。`errands` は上のタグだけ |
 | `shape` | オブジェクト | スポットだけ、輪郭があるとき。`area`（真偽。面か線か）と `lines`（線の配列。各線は `[緯度, 経度, …]`、2 点以上） |
-| `wikidata` | オブジェクト | スポットだけ、使える Wikidata の項目があるとき（[Wikidata の値](#wikidata-の値)） |
+| `wikidata` | オブジェクト | スポットと用事（`errands`）だけ、使える Wikidata の項目があるとき（[Wikidata の値](#wikidata-の値)。用事は REQ-WIKIDATA F-31） |
 
 施設:
 
