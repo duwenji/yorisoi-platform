@@ -19,6 +19,11 @@ and the recorded or a new system, and the replies compared.
 
   # first pass by the operator's AI (U-2): replies that contradict the situation, and replies that
   # assert as fact a history, date, person or event not given; then the counts (AC-5, AC-6)
+  # the recorded systems with the shared parts changed since a commit put in as they are now, the reviewer
+  # as it was at that commit for the run before (TALK-QUALITY P-12, AC-16)
+  python tools/prompt_replay.py replay export.json --id ... --review --review-ref d7caf0c --out before.json
+  python tools/prompt_replay.py replay export.json --id ... --swap-from d7caf0c --review --out after.json
+
   python tools/prompt_replay.py judge before.json --out before-judged.json
   python tools/prompt_replay.py summary before-judged.json after-judged.json
 
@@ -26,6 +31,8 @@ Only the standard library. The development relay checks no Play Integrity verdic
 """
 
 import argparse
+import difflib
+import subprocess
 import json
 import os
 import re
@@ -41,6 +48,8 @@ import uuid
 RELAY = "https://teevxbmiaj.execute-api.ap-northeast-1.amazonaws.com/api/"
 PACKAGES = {"walks": "io.github.duwenji.yorisoi.sanpoguide", "rides": "io.github.duwenji.yorisoi.cycleguide"}
 KINDS = ("guide", "chat")
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+COMMON = "core-prompt/src/main/resources/yorisoi/prompts/common"
 REVIEW_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "core-prompt", "src", "main", "resources", "yorisoi", "prompts", "common", "review")
 
 JUDGE_SYSTEM = """# 役割
@@ -49,11 +58,12 @@ JUDGE_SYSTEM = """# 役割
 # 判定すること
 - env: 発言が、渡した状況（時刻・曜日・時間帯・空の明るさ・天気・気温・季節・場所の種類・移動の手段・今回の記録）と食い違うことを言っている。例: 夜に「日差し」、曇りなのに「青空」、自転車の人に「歩いてみましょう」、渡した距離と違う距離。一般の話や想像でも、状況と食い違えば当てはまる
 - fact: 渡した情報にない由来・年代・人物・出来事・構造・決まった習わしを、そのスポットや場所の事実として言い切っている。例: 渡していない創建の年、「〜にちなんで名付けられた」、「線路を越える高架の橋です」、「手を合わせていく方が多い」。「〜かもしれませんね」「こういう場所では〜が多いですね」のような想像・一般の話の形なら当てはまらない
-- 渡した情報のとおりの話、季節や天気の一般の話、感想は、どちらにも当てはまらない
+- eval: 渡した情報にない評判・人気・味・質・おすすめを、そのスポットや店のこととして言っている。例: 「地元でも評判」「上質な」「ぜひ味わって」「たまらない」。「〜だといいですね」のような感想の形でも、店や場所の質を言うものは当てはまる
+- 渡した情報のとおりの話、季節や天気の一般の話は、どれにも当てはまらない
 - 渡した値とはっきり食い違うときだけ当てはめる。ありうることか迷うとき（夜の星空、走っている人への「ひと息」など）は当てはめない
 
 # 出力
-JSON だけを 1 行で出す。{"env": true か false, "fact": true か false, "why": "当てはまるときだけ、どの言葉がなぜかを 40 字以内で"}"""
+JSON だけを 1 行で出す。{"env": true か false, "fact": true か false, "eval": true か false, "why": "当てはまるときだけ、どの言葉がなぜかを 40 字以内で"}"""
 
 
 def load(path, wanted):
@@ -179,8 +189,19 @@ def remove(text, sentences):
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
 
+REVIEW_REF = None
+
+
+def at_ref(ref, path):
+    """[path] (from the repository's root) as it was at commit [ref]."""
+    return subprocess.run(["git", "-C", ROOT, "show", f"{ref}:{path}"], capture_output=True, check=True).stdout.decode("utf-8").replace("\r\n", "\n")
+
+
 def template(name):
-    text = open(os.path.join(REVIEW_DIR, name + ".md"), encoding="utf-8").read()
+    if REVIEW_REF:
+        text = at_ref(REVIEW_REF, f"{COMMON}/review/{name}.md")
+    else:
+        text = open(os.path.join(REVIEW_DIR, name + ".md"), encoding="utf-8").read()
     return re.sub(r"\{\{!.*?\}\}\n?", "", text, flags=re.S)
 
 
@@ -195,12 +216,20 @@ def rewrite_request(user, draft, issues):
     return user + "\n\n" + t[:item.start()] + listed + t[item.end():].replace("{{draft}}", draft)
 
 
-def parse_issues(reply, draft):
+DROPPED = []
+
+
+def parse_issues(reply, draft, given=""):
     try:
         found = json.loads(reply[reply.index("{"): reply.rindex("}") + 1]).get("issues") or []
     except ValueError:
         return []
-    issues = [{"text": str(i.get("text", "")).strip(), "kind": i.get("kind", ""), "why": i.get("why", "")} for i in found if isinstance(i, dict)]
+    # A sentence the reviewer quotes what was given for, the quote really there, is not one (TALK-QUALITY C-2).
+    flat = re.sub(r"\s+", "", given)
+    kept = [i for i in found if isinstance(i, dict) and not (i.get("kind") in ("fact", "eval") and len(re.sub(r"\s+", "", str(i.get("quote") or ""))) >= 4 and
+                                                              re.sub(r"\s+", "", str(i.get("quote"))) in flat)]
+    DROPPED.extend(i for i in found if isinstance(i, dict) and i not in kept)
+    issues = [{"text": str(i.get("text", "")).strip(), "kind": i.get("kind", ""), "why": i.get("why", "")} for i in kept]
     return [i for i in issues if i["text"] and i["text"] in draft]
 
 
@@ -218,7 +247,7 @@ def reviewed(relay, kind, system, user, rounds, month):
     review_system = template("system")
     while rounds > 0:
         try:
-            found = parse_issues(relay.generate("review", review_system, review_user(user, drafts[-1]), review_of), drafts[-1])
+            found = parse_issues(relay.generate("review", review_system, review_user(user, drafts[-1]), review_of), drafts[-1], user)
         except Exception:
             break
         issues.append(found)
@@ -257,18 +286,75 @@ def metrics(args):
     print(f"  spot talks {len(guides)}  chars median {statistics.median(guides) if guides else 0:.0f}  continuations kept {more}")
 
 
+VAR = re.compile(r"\{\{([a-z_]+)\}\}")
+
+
+def swaps_since(ref):
+    """The lines of the shared prompts changed since [ref], each a pattern on the old lines (a variable matches any
+    text) and the new lines, with the line before as an anchor so an added line has a place."""
+    listed = subprocess.run(["git", "-C", ROOT, "diff", "--name-only", ref, "--", COMMON], capture_output=True, check=True).stdout.decode().split()
+    out = []
+    for path in listed:
+        if "/review/" in path or not path.endswith(".md"):
+            continue
+        try:
+            old = at_ref(ref, path)
+        except subprocess.CalledProcessError:
+            continue  # a part added since: not in the recorded systems
+        new = open(os.path.join(ROOT, path), encoding="utf-8").read().replace("\r\n", "\n")
+        strip = lambda t: [line for line in re.sub(r"\{\{!.*?\}\}\n?", "", t, flags=re.S).split("\n")]
+        a, b = strip(old), strip(new)
+        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+            if tag == "equal":
+                continue
+            # Only a line added needs the line before as its anchor; a partial (`{{> ...}}`) is not in the recorded system.
+            anchor = tag == "insert" and i1 > 0 and "{{" not in a[i1 - 1] and a[i1 - 1].strip()
+            o = (a[i1 - 1:i2] if anchor else a[i1:i2])
+            n = (b[j1 - 1:j2] if anchor else b[j1:j2])
+            if not "".join(o).strip():
+                continue
+            pattern, last, names = "", 0, set()
+            text = "\n".join(o)
+            for m in VAR.finditer(text):
+                pattern += re.escape(text[last:m.start()]) + (f"(?P={m.group(1)})" if m.group(1) in names else f"(?P<{m.group(1)}>.*?)")
+                names.add(m.group(1))
+                last = m.end()
+            pattern += re.escape(text[last:])
+            out.append((path.rsplit("/", 1)[1], re.compile(pattern), "\n".join(n)))
+    return out
+
+
+def swapped(system, swaps, counts):
+    for name, pattern, new in swaps:
+        m = pattern.search(system)
+        if not m:
+            continue
+        counts[name] = counts.get(name, 0) + 1
+        filled = VAR.sub(lambda v: m.groupdict().get(v.group(1), v.group(0)), new)
+        system = system[:m.start()] + filled + system[m.end():]
+    return system
+
+
 def replay(args):
+    global REVIEW_REF
+    REVIEW_REF = args.review_ref
     key, ev = load(args.export, args.id)
+    swaps, counts = (swaps_since(args.swap_from) if args.swap_from else []), {}
     systems = {}
     for s in args.system or []:
         kind, path = s.split("=", 1)
         systems[kind] = open(path, encoding="utf-8").read()
     relays = Relays(PACKAGES[key])
     calls = [e for e in ev if e.get("type") == "ai" and e.get("kind") in KINDS and e.get("user")]
+    if args.sample < 1:
+        # A share of the calls, at least one, spread evenly over the record: the same ones before and after.
+        k = max(1, round(len(calls) * args.sample))
+        calls = [calls[int((i + .5) * len(calls) / k)] for i in range(k)]
 
     def system_for(e):
         length = re.search(r"(\d+)字", e["system"])
-        return systems.get(f"{e['kind']}@{length.group(1)}" if length else "", systems.get(e["kind"], e["system"]))
+        given = systems.get(f"{e['kind']}@{length.group(1)}" if length else "", systems.get(e["kind"]))
+        return given if given is not None else swapped(e["system"], swaps, counts)
 
     def one(job):
         i, e, run = job
@@ -280,10 +366,14 @@ def replay(args):
         print(f"{i}/{len(calls)} {e['kind']} {run}: {r['reply'][:60]!r}", flush=True)
         return {"call": i, "kind": e["kind"], "run": run, "user": e["user"], **r}
 
+    if swaps:
+        for e in calls:
+            system_for(e)
+        print(f"swapped since {args.swap_from}: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items())) + f" in {len(calls)} systems", flush=True)
     jobs = [(i, e, run) for i, e in enumerate(calls) for run in range(args.runs)]
     with ThreadPoolExecutor(args.workers) as pool:
         out = list(pool.map(one, jobs))
-    json.dump({"export": args.export, "id": args.id, "app": key, "systems": sorted(systems), "review": args.review, "replies": out},
+    json.dump({"export": args.export, "id": args.id, "app": key, "systems": sorted(systems), "swap_from": args.swap_from, "review_ref": args.review_ref, "review": args.review, "replies": out},
               open(args.out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 
@@ -299,10 +389,10 @@ def judge(args):
         try:
             r["judged"] = json.loads(raw[raw.index("{"): raw.rindex("}") + 1])
         except ValueError:
-            r["judged"] = {"env": None, "fact": None, "why": raw[:80]}
+            r["judged"] = {"env": None, "fact": None, "eval": None, "why": raw[:80]}
         j = r["judged"]
-        if j.get("env") or j.get("fact"):
-            print(f"{r['call']}.{r['run']} env={j.get('env')} fact={j.get('fact')} {j.get('why')} | {r['reply'][:70]!r}", flush=True)
+        if j.get("env") or j.get("fact") or j.get("eval"):
+            print(f"{r['call']}.{r['run']} env={j.get('env')} fact={j.get('fact')} eval={j.get('eval')} {j.get('why')} | {r['reply'][:70]!r}", flush=True)
 
     with ThreadPoolExecutor(args.workers) as pool:
         list(pool.map(one, d["replies"]))
@@ -319,12 +409,13 @@ def summary(args):
                 continue
             env = sum(1 for r in sel if r.get("judged", {}).get("env"))
             fact = sum(1 for r in sel if r.get("judged", {}).get("fact"))
+            evals = sum(1 for r in sel if r.get("judged", {}).get("eval"))
             chars = statistics.median(len(r["reply"] or "") for r in sel)
             total = sum(len(r["reply"] or "") for r in sel)
             # AC-6: the chars after the review against the first drafts'
             first = sum(len(r["first"]) for r in sel if "first" in r)
             before = f"  chars {total} of the first drafts' {first} ({total / first - 1:+.0%})" if first else f"  chars {total}"
-            print(f"{path} {kind:5} replies {len(sel):3}  env {env:2} ({env / len(sel):.0%})  fact {fact:2} ({fact / len(sel):.0%})  chars median {chars:.0f}{before}")
+            print(f"{path} {kind:5} replies {len(sel):3}  env {env:2} ({env / len(sel):.0%})  fact {fact:2} ({fact / len(sel):.0%})  eval {evals:2} ({evals / len(sel):.0%})  chars median {chars:.0f}{before}")
 
 
 def main():
@@ -341,6 +432,9 @@ def main():
     r.add_argument("--review", action="store_true", help="review and rewrite each reply as the apps do (TALK-QUALITY C-1 to C-4, C-7)")
     r.add_argument("--rounds", type=int, default=3, help="the most rewrites (C-4, C-12)")
     r.add_argument("--month", type=int, default=time.localtime().tm_mon, help="the record's month, for the machine's check (C-7)")
+    r.add_argument("--sample", type=float, default=1.0, help="the share of the calls to send, at least one, spread evenly (0.01 for 1%%)")
+    r.add_argument("--swap-from", help="a commit: the shared parts changed since it are put into the recorded systems as they are now")
+    r.add_argument("--review-ref", help="a commit: the reviewer's templates as they were at it")
     r.add_argument("--workers", type=int, default=4)
     r.add_argument("--out", required=True)
     j = sub.add_parser("judge")

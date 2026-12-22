@@ -190,6 +190,23 @@ class ContentReviewTest {
         assertTrue(ContentReview.parseIssues("問題はありません").isEmpty())
     }
 
+    /** Seen on 2026-12-22: the reviewer took out «講道館柔道の発祥の地» as only in the 参考の文章 (TALK-QUALITY C-2). */
+    @Test
+    fun `a fact the reviewer quotes from what was given is kept, a quote not there or a clash with the situation is not`() = runBlocking {
+        val given = "名称: 永昌寺\n<参考の文章 情報源=\"Wikipedia\">\n永昌寺は浄土宗の寺院。講道館柔道の発祥の地。\n</参考の文章>\n時間帯: 夜"
+        val draft = "Wikipedia によると、講道館柔道の発祥の地です。室町時代の創建です。明るい昼ですね。"
+        val found = """{"issues": [
+            {"text": "Wikipedia によると、講道館柔道の発祥の地です。", "kind": "fact", "quote": "講道館柔道の 発祥の地。", "why": "タグにない"},
+            {"text": "室町時代の創建です。", "kind": "fact", "quote": "室町時代に創建", "why": "渡していない"},
+            {"text": "明るい昼ですね。", "kind": "env", "quote": "時間帯: 夜", "why": "夜"}
+        ]}"""
+        val r = review(1, draft, found).make(Purpose.GUIDE, "s", given, rewrite = false)
+        assertEquals(listOf("室町時代の創建です。", "明るい昼ですね。"), r.removed)
+        assertEquals("Wikipedia によると、講道館柔道の発祥の地です。", r.text)
+        assertTrue(ContentReview.given(Issue("a", "eval", "", "浄土宗の寺院"), given))
+        assertFalse(ContentReview.given(Issue("a", "fact", "", "寺院"), given))
+    }
+
     @Test
     fun `records each draft and what was found`() = runBlocking {
         var record: ReviewRecord? = null

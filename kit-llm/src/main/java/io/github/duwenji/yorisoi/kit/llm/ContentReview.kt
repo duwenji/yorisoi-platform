@@ -9,7 +9,8 @@ import org.json.JSONObject
 import kotlin.coroutines.cancellation.CancellationException
 
 /** A sentence the reviewer found (platform TALK-QUALITY C-2): `fact` or `env`, and why. */
-data class Issue(val text: String, val kind: String, val why: String)
+/** A sentence the reviewer found, and what it quotes from what was given as saying the same (TALK-QUALITY C-2). */
+data class Issue(val text: String, val kind: String, val why: String, val quote: String = "")
 
 /**
  * A narration made and looked at before it is said (TALK-QUALITY C-1〜C-4・C-7).
@@ -144,7 +145,7 @@ class ContentReview(
     private suspend fun review(given: String, draft: String, reviewOf: String?): List<Issue> {
         val user = templates.render(CommonPrompts.Review.USER, mapOf("given" to given, "draft" to draft))
         val reply = narrator.generate(Purpose.REVIEW, templates.render(CommonPrompts.Review.SYSTEM), user, reviewOf).text
-        return parseIssues(reply).filter { it.text.isNotBlank() && it.text.trim() in draft }
+        return parseIssues(reply).filter { it.text.isNotBlank() && it.text.trim() in draft && !given(it, given) }
     }
 
     private fun rewriteRequest(user: String, draft: String, found: List<Issue>): String =
@@ -160,6 +161,19 @@ class ContentReview(
         /** The most rewrites the relay may ask for (C-12). */
         const val MAX_ROUNDS = 5
 
+        /**
+         * A fact or an evaluation the reviewer itself quotes what was given for, the quote really in [given], is no issue
+         * (TALK-QUALITY C-2): what only the 参考の文章 say is kept. A sentence at odds with the situation stays one.
+         */
+        fun given(issue: Issue, given: String): Boolean {
+            if (issue.kind != "fact" && issue.kind != "eval") return false
+            val quote = issue.quote.filterNot(Char::isWhitespace)
+            return quote.length >= MIN_QUOTE && quote in given.filterNot(Char::isWhitespace)
+        }
+
+        /** The shortest quote taken as one: a word or two would be found anywhere. */
+        private const val MIN_QUOTE = 4
+
         /** The reviewer's JSON (C-2), or nothing found when it isn't JSON: the narration then stands as the machine left it. */
         fun parseIssues(reply: String): List<Issue> {
             val start = reply.indexOf('{')
@@ -168,7 +182,7 @@ class ContentReview(
             return try {
                 val list = JSONObject(reply.substring(start, end + 1)).optJSONArray("issues") ?: return emptyList()
                 (0 until list.length()).mapNotNull { i ->
-                    list.optJSONObject(i)?.let { Issue(it.optString("text").trim(), it.optString("kind"), it.optString("why")) }
+                    list.optJSONObject(i)?.let { Issue(it.optString("text").trim(), it.optString("kind"), it.optString("why"), it.optString("quote").trim()) }
                 }
             } catch (e: JSONException) {
                 emptyList()
