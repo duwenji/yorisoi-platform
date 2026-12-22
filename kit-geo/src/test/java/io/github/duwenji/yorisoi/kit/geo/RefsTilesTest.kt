@@ -166,6 +166,22 @@ class ForGuideTest {
     private val poi = Poi("node/1", "寺", 35.0, 139.0, "寺", mapOf("name" to "寺"), fromTile = true)
 
     @Test
+    fun `the relay's texts join a spot's once, and its entries are read as the layer's (REQ-SPOT-REFERENCES F-29)`() {
+        val board = ref(SpotRef.Source.OSM_BOARD, SpotRef.Part.SUMMARY, "説明板の文。")
+        val wiki = ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.SUMMARY, "記事の文。")
+        val layer = SpotReferences(mapOf("node/1" to listOf(board)), emptyList())
+        assertEquals(false, layer.hasWikipedia(poi))
+        val joined = layer.plus(mapOf("node/1" to listOf(wiki))).plus(mapOf("node/1" to listOf(wiki)))
+        assertEquals(listOf(board, wiki), joined.of(poi))
+        assertTrue(joined.hasWikipedia(poi))
+        val entries = SpotReferences.entries(org.json.JSONArray("""[
+            {"source":"wikipedia","part":"summary","text":"記事の文。","title":"寺","publisher":"Wikipedia","url":"https://ja.wikipedia.org/wiki/寺","license":"CC-BY-SA-4.0","retrieved":"2026-12-22"},
+            {"source":"future","part":"summary","text":"x","url":"https://x"}
+        ]"""))
+        assertEquals(listOf("記事の文。"), entries.map { it.text })
+    }
+
+    @Test
     fun `municipalities first, each part cut at a sentence to its share, all within 1300`() {
         val sentence = "これは参考文章の一文で、ちょうど三十字になるように書いた文。" // 30
         assertEquals(30, sentence.length)

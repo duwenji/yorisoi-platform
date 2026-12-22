@@ -1096,6 +1096,8 @@ class WalkService : LifecycleService() {
         val policy = ResearchPolicy.of(station, settings.researchTalk, settings.researchWeb)?.takeIf { it.spot } ?: return null
         if (researchJob?.isActive == true || !aiReady() || app.agent.spotHint(poi.id) != null) return null
         val now = System.currentTimeMillis()
+        // Its Wikipedia text, when the tiles have none, is asked of the relay meanwhile (platform REQ-SPOT-REFERENCES F-29).
+        if (station.manifest.guideRefs) app.references.lookUp(poi)
         return lifecycleScope.launch(Dispatchers.Default) {
             val municipality = app.agent.municipalityAt(location.latitude, location.longitude) ?: return@launch
             val at = Instant.ofEpochMilli(now)

@@ -160,6 +160,16 @@ class RelayClient(
     }
 
     /** Asks for today's calls without using one; also serves as the connection test. */
+    /**
+     * The texts the relay found for a spot that has no Wikipedia text in the refs layer (POST /v1/refs; platform
+     * REQ-SPOT-REFERENCES F-29): the layer's entries (API-SPOT-TILES F-12) as the relay wrote them; none when it
+     * found no article or doesn't look (`off`). Not counted among the day's calls (F-35).
+     */
+    suspend fun refs(tile: String, spot: String): org.json.JSONArray = withContext(Dispatchers.IO) {
+        authorized { token -> call("POST", "/v1/refs", JSONObject().put("tile", tile).put("spot", spot), token) }
+            .optJSONArray("refs") ?: org.json.JSONArray()
+    }
+
     suspend fun refreshQuota(): RelayQuota = withContext(Dispatchers.IO) {
         val out = authorized { token -> call("GET", "/v1/quota", null, token) }
         onReview(out)

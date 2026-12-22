@@ -144,6 +144,20 @@ data class SpotReferences(val spots: Map<String, List<SpotRef>>, val areas: List
 
     val isEmpty: Boolean get() = spots.isEmpty() && areas.isEmpty()
 
+    /** Whether the layer has a Wikipedia text of [poi]; without one the relay may be asked for it (REQ-SPOT-REFERENCES F-29). */
+    fun hasWikipedia(poi: Poi): Boolean = of(poi).any { it.isWikipedia }
+
+    /**
+     * These with the texts the relay found (REQ-SPOT-REFERENCES F-29・F-32) added to their spots, each text once: the
+     * kept tiles may be older than the relay's writing.
+     */
+    fun plus(found: Map<String, List<SpotRef>>): SpotReferences {
+        if (found.isEmpty()) return this
+        val all = LinkedHashMap(spots)
+        for ((id, refs) in found) all[id] = (all[id].orEmpty() + refs).distinctBy { it.source to it.text }
+        return copy(spots = all)
+    }
+
     /**
      * These with only the areas near the point, nearest first (REQ-RICH-TALK F-15, API-SPOT-TILES AP-16): a tile is
      * some 5 km across, so a town in the same tiles may be far from where one is.
@@ -153,6 +167,9 @@ data class SpotReferences(val spots: Map<String, List<SpotRef>>, val areas: List
 
     companion object {
         val NONE = SpotReferences(emptyMap(), emptyList())
+
+        /** One spot's entries as the relay gives them (API-AI-RELAY `POST /v1/refs`), leaving out those this version can't read (AP-16). */
+        fun entries(a: JSONArray?): List<SpotRef> = SpotRef.list(a)
 
         /**
          * [areas] (nearest first) with those of one kind and name taken as one (REQ-AREA-MATERIALS D-6): the nearest one's
