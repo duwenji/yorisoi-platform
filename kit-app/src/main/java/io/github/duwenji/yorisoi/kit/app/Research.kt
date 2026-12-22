@@ -126,8 +126,9 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
         val k = PrepKey(facts.station.id, facts.station.manifest.version, null, facts.today, spot = poi.id, outside = facts.outsideRegion)
         val exclusion = hub.exclusion()?.plus(p.skip)
         val sources = p.sources(facts.station, if (p.ledger) hub.ledgers(facts.municipality.prefecture) else emptyList(), facts.municipality.code, scenes, channel = !facts.outsideRegion)
-        // The place headed for gives its own `website` first (A-59: a shop's site is its OSM tag).
-        val spots = around.map { h -> h.forPrep().let { if (destination && h.poi.id == poi.id) it.copy(site = shopSite(h.poi) ?: it.site) else it } }
+        // The place headed for gives its own `website` first (A-59: a shop's site is its OSM tag), the chosen place's tags
+        // before those of the same spot around.
+        val spots = around.map { h -> h.forPrep().let { if (destination && h.poi.id == poi.id) it.copy(site = shopSite(poi) ?: shopSite(h.poi) ?: it.site) else it } }
         val input = PrepInput(
             facts.today, facts.municipality.prefecture, spots = spots, areas = facts.areas(), materials = facts.materials(around),
             sources = sources, forSpot = true, destination = poi.id.takeIf { destination },
@@ -142,14 +143,16 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
             hub.gateway.generate(Purpose.HINTS, system, user)
         }, place = facts.municipality.name)
         val book = ResultBook()
+        // The spot and its official site's hints are taken first: left to the preparer, the site went unread (A-55).
+        val ahead = tools.prefetchSpot(poi.id, book)
         val text = PrepInputText.build(
             facts.today, facts.timeOfDay, facts.municipality.name,
             (if (destination) "利用者が「${poi.name}」（${poi.category}）へ向かい始めた。この場所の紹介に使える事実を、読める出どころのページから調べる。"
             else "前方に「${poi.name}」（${poi.category}）が見えてきた。このスポットの解説に使える事実を、読める出どころのページから調べる。") +
                 "読める出どころがあれば 1 回目から read_page で読む。" +
-                (if (site != null) "このスポットの公式サイトは、nearby_spots に出る W の番号を read_page で読む。" else "") +
+                (if (site != null) "このスポットの公式サイトは先に読んだ（「このスポットの公式サイト」）。使える手がかりの R の番号を提出の spot の refs に入れる。" else "") +
                 "なければすぐ提出する。提出の spot には S1 と書く",
-            facts.talked, facts.station.name, facts.channelTopics, scenes, emptyList(), p.topics, tools.sourceList(), tools.prefetch(book),
+            facts.talked, facts.station.name, facts.channelTopics, scenes, emptyList(), p.topics, tools.sourceList(), tools.prefetch(book) + ahead,
         )
         val outcome = hub.preparer.prepare(Trigger.SPOT_AHEAD, k, prompt, text, book, scenes, tools)
         val bundle = (outcome as? PrepOutcome.Ready)?.kept?.spot
@@ -201,7 +204,7 @@ private fun Weather.forPrep(sunset: Long?) = PrepWeather(description, temperatur
 private fun NearbyLocalEvent.forPrep() = PrepEvent(event.name, event.venue, event.startDate, event.endDate, event.source.publisher)
 /** A shop's official site from its OSM tags (AGENT A-59), when it is a web address. */
 private fun shopSite(poi: io.github.duwenji.yorisoi.kit.geo.Poi): String? =
-    (poi.tags["website"] ?: poi.tags["contact:website"])?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    StandardTools.shopSiteOf(poi.tags["website"]) ?: StandardTools.shopSiteOf(poi.tags["contact:website"])
 
 private fun NearbyHighlight.forPrep() = PrepSpot(poi.id, poi.name, poi.category, distanceM, compass, side, oneLine, poi.wikidata?.website)
 

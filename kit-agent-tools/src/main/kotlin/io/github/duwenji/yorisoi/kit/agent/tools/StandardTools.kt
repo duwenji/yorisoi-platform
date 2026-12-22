@@ -105,6 +105,22 @@ class StandardTools(
         }
     }
 
+    /**
+     * In a spot's preparation, the spot's own line and, when its official site may be read, that site's hints, taken
+     * before the preparation (A-55・A-58・A-59), so they serve without the preparer naming the site. Empty when the spot
+     * isn't among [PrepInput.spots]. The spot is numbered first: S1.
+     */
+    suspend fun prefetchSpot(spotId: String, book: ResultBook): String {
+        val s = input.spots.firstOrNull { it.id == spotId } ?: return ""
+        val sid = spotNumbers.getOrPut(s.id) { "S${spotNumbers.size + 1}" }
+        val site = siteOf(s)
+        val line = book.add("nearby_spots", listOf("$sid ${s.name}（${s.category}）${site?.let { "、公式サイト $it" }.orEmpty()}"), Origin("地図データ", "national"))
+        return buildString {
+            append("## このスポット\n").append(book.render(line)).append('\n')
+            if (site != null) append("## このスポットの公式サイト\n").append(readPages(listOf(site), book).text).append('\n')
+        }
+    }
+
     override suspend fun run(name: String, input: JSONObject, book: ResultBook): ToolOutcome = when (name) {
         "read_page" -> readPages(input.getJSONArray("ids").let { a -> (0 until a.length()).map(a::getString) }, book)
         "nearby_spots" -> nearby(input.optBoolean("ahead", false), book)
@@ -316,6 +332,23 @@ class StandardTools(
         /** Whether [s]'s official site may be read in [input]'s preparation (A-55・A-58・A-59). */
         fun readsSite(s: PrepSpot, input: PrepInput, web: Boolean): Boolean =
             s.site != null && input.forSpot && web && (s.category in SITE_CATEGORIES || s.id == input.destination)
+
+        /**
+         * The sites that list and rate shops (グルメサイト・予約サイト・地図・SNS): a shop's OSM `website` on one of them isn't
+         * its own site (A-59).
+         */
+        val LISTING_SITES = setOf(
+            "tabelog.com", "gnavi.co.jp", "hotpepper.jp", "retty.me", "hitosara.com", "ikyu.com", "ozmall.co.jp", "opentable.jp",
+            "tripadvisor.jp", "tripadvisor.com", "google.com", "goo.gl", "instagram.com", "facebook.com", "x.com", "twitter.com",
+            "tiktok.com", "line.me", "ameblo.jp", "linktr.ee",
+        )
+
+        /** A shop's own site from its OSM `website` (A-59): an http(s) URL not on a [LISTING_SITES] one, or null. */
+        fun shopSiteOf(url: String?): String? {
+            val u = url?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return null
+            val host = runCatching { java.net.URI(u).host?.lowercase() }.getOrNull() ?: return null
+            return u.takeIf { LISTING_SITES.none { host == it || host.endsWith(".$it") } }
+        }
 
         /** The origin kinds of a 参考の文章, a legend's, and a spot's official site (A-30・A-55・A-57): said as 「〜と紹介されていました」. */
         const val REFERENCE_KIND = "reference"

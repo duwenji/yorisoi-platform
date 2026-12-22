@@ -24,6 +24,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -224,5 +225,45 @@ class StandardToolsTest {
         assertTrue(StandardTools.readsSite(input.spots[2], input, web = true))
         assertFalse(StandardTools.readsSite(input.spots[2], input, web = false))
         assertFalse(StandardTools.readsSite(input.spots[3], input, web = true))
+    }
+
+    @Test
+    fun `the spot's own line and its official site's hints are taken before the preparation (A-55・A-59)`() = runBlocking {
+        val input = PrepInput(
+            today, "18", forSpot = true, destination = "node/3",
+            spots = listOf(
+                PrepSpot("node/1", "九十九橋", "橋", 300, "北"),
+                PrepSpot("node/3", "羽二重餅の店", "お店", 100, "南", site = server.url("/news/1.html").toString()),
+            ),
+        )
+        val t = tools(AgentPolicy(setOf("spot")), input)
+        val book = ResultBook()
+        val text = t.prefetchSpot("node/3", book)
+        assertTrue(text, text.contains("S1 羽二重餅の店（お店）、公式サイト W1"))
+        assertTrue(text, text.contains("11月下旬から越前水仙の出荷が始まる"))
+        val hint = book["R2"]!!
+        assertEquals("read_page", hint.tool)
+        assertEquals(StandardTools.SHOP_SITE_KIND, hint.origin?.kind)
+        // The spots around go on from S2; the site isn't read again.
+        val near = t.run("nearby_spots", JSONObject("{}"), book).text
+        assertTrue(near, near.contains("S2 九十九橋（橋）"))
+        assertEquals(1, hintCalls)
+        // No site, or pages not to be read: the line alone. A spot not around: nothing.
+        assertFalse(t.prefetchSpot("node/1", ResultBook()).contains("公式サイト"))
+        val off = tools(AgentPolicy(setOf("spot"), web = false), input).prefetchSpot("node/3", ResultBook())
+        assertTrue(off, off.contains("S1 羽二重餅の店（お店）") && !off.contains("公式サイト"))
+        assertEquals("", t.prefetchSpot("node/9", ResultBook()))
+    }
+
+    @Test
+    fun `a shop's website on a listing or review site isn't its own (A-59)`() {
+        assertEquals("https://kiyomura.co.jp/", StandardTools.shopSiteOf(" https://kiyomura.co.jp/ "))
+        assertNull(StandardTools.shopSiteOf("https://tabelog.com/tokyo/A1311/A131102/13000000/"))
+        assertNull(StandardTools.shopSiteOf("https://r.gnavi.co.jp/abc123/"))
+        assertNull(StandardTools.shopSiteOf("https://www.hotpepper.jp/strJ000000000/"))
+        assertNull(StandardTools.shopSiteOf("https://www.instagram.com/shop/"))
+        assertNull(StandardTools.shopSiteOf("javascript:alert(1)"))
+        assertNull(StandardTools.shopSiteOf(null))
+        assertEquals("https://mytabelog.com/", StandardTools.shopSiteOf("https://mytabelog.com/"))
     }
 }
