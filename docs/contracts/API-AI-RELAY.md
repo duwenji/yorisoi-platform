@@ -201,6 +201,7 @@ sequenceDiagram
 | POST | `/v1/generate` | トークン | AI の出力を受け取る（話し手・手がかり作り） |
 | POST | `/v1/agent` | トークン | 準備役の 1 回の呼び出し（道具の呼び出しを受け取る） |
 | POST | `/v1/plan` | トークン | たっぷりプランの購入を確かめ、上限をプランに合わせる（R-15） |
+| POST | `/v1/refs` | トークン | 参考の文章のないスポットの Wikipedia の記事を位置で探し、文を受け取る（REQ-SPOT-REFERENCES F-26・F-29〜F-37） |
 
 トークンは `Authorization: Bearer {token}` で送る。本文はすべて `application/json`（UTF-8）。
 
@@ -322,6 +323,33 @@ nonce は 5 分有効で、一度だけ使える。
 - Google Play Developer API が失敗したときは `502 upstream_error`。前に確かめた購入が期限内なら、たっぷりプランのまま続ける
 - 回数は使わない
 
+### POST /v1/refs
+
+参考の文章の層に Wikipedia の文がないスポットについて、中継が位置で記事を探す（[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md) F-26・F-29〜F-37）。
+
+```json
+{ "tile": "xn77h", "spot": "way/123456" }
+```
+
+- `tile` はスポットのタイルの geohash 5 桁、`spot` はそのタイルの `spots` の `id`。名前・位置は送らない（中継が配信中の基本のタイルから読む。F-30）
+
+```json
+{
+  "refs": [
+    { "source": "wikipedia", "part": "summary", "text": "…", "title": "上野恩賜公園", "publisher": "Wikipedia",
+      "url": "https://ja.wikipedia.org/wiki/…", "license": "CC-BY-SA-4.0", "retrieved": "2026-12-22" }
+  ],
+  "status": "found"
+}
+```
+
+- `refs` は参考の文章の層の 1 件と同じ形（API-SPOT-TILES「参考の文章の層」）。見つけた文は層にも足してある（F-32）
+- `status` は `found`（見つけた。前に見つけたものを含む）・`none`（結び付く記事がない。90 日は同じ答え）・`off`（運営が止めている。F-36）。`none` と `off` の `refs` は空
+- 前に調べたスポットは、Wikipedia に聞かずに残した結果を返す（F-33）
+- 解説の回数（R-2）には数えない。中継の 1 日の上限（全体）か 1 人の 1 日の上限（F-35）に達したときは `429 refs_limit_reached`。アプリはその日そのスポットを呼ばない
+- タイルにないスポット・名前のないスポットは `400 invalid_request`
+- Wikipedia・Wikidata が答えないときは `502 upstream_error`。アプリは文なしで続け、翌日以降にまた呼ぶ
+
 ## エラー表
 
 エラーは RFC 9457（`application/problem+json`）で返し、`code` で種類を区別する。上限に達したときは `quota` も付ける。
@@ -342,6 +370,7 @@ nonce は 5 分有効で、一度だけ使える。
 | 422 | `model_refused` | AI が応答を断った | はい | 定型文 |
 | 422 | `incomplete_output` | 出力が `max_tokens` で切れた | はい | 定型文 |
 | 429 | `daily_limit_reached` | 今日の回数を使い切った | いいえ | `resetsAt` まで AI を呼ばず、定型文で続ける |
+| 429 | `refs_limit_reached` | `refs` の 1 日の上限（全体・1 人。REQ-SPOT-REFERENCES F-35） | いいえ | その日そのスポットの `refs` を呼ばない。解説はそのまま続ける |
 | 429 | `too_many_requests` | 送信元ごとの回数の制限、セッションの作りすぎ | いいえ | しばらく呼ばず、定型文 |
 | 502 | `upstream_error` | Bedrock が失敗した | いいえ | 定型文 |
 | 503 | `relay_paused` | 予算を超えて中継を止めている | いいえ | 定型文。自分のキーを使えることを示す |

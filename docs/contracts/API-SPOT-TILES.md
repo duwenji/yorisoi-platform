@@ -123,7 +123,7 @@ flowchart LR
 | ST-12 | 催しのライセンス | `events` のタイルも、データベースとしては ODbL 1.0 で配る（催しの位置に OSM のスポットの位置を使うことがあるため）。各催しの中身（名前・概要など）は、出どころの自治体のライセンス（CC BY 4.0・PDL1.0 など）のままとし、催しごとの `source` に自治体名・データセットの頁・ライセンスを入れる。`LICENSE.txt` に、使ったデータセットの一覧と、運営が選び、位置を求め、形を変えたこと、位置を求めるのに使った国土交通省の位置参照情報の出典（整備年・ファイル名を添える）を書く（REQ-LOCAL-EVENTS F-19） |
 | ST-13 | 町名の読み | `base` に、町名とその読みを任意の項目 `places` として入れる（[町名の読み](#町名の読み)）。町名と位置は国土交通省の位置参照情報（大字・町丁目レベル）から、読みは日本郵便の郵便番号データから取る |
 | ST-14 | 町名の読みの出典 | `LICENSE.txt` に、位置参照情報（整備年・ファイル名を添える）と郵便番号データ（取得した日を添える）の出典を書く |
-| ST-15 | 参考の文章の層 | `refs` に、スポットと町・川・街道の参考の文章（Wikipedia の記事の要約・歴史・言い伝えの節、自治体の観光施設一覧・文化財一覧の説明）を入れる（[参考の文章の層](#参考の文章の層)、[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md)・[REQ-RICH-TALK](../requirements/REQ-RICH-TALK.md)）。スポットのタイルと同じ geohash・同じ週 1 回のバッチで作り、参考の文章のないタイルは置かない（404） |
+| ST-15 | 参考の文章の層 | `refs` に、スポットと町・川・街道の参考の文章（Wikipedia の記事の要約・歴史・言い伝えの節、自治体の観光施設一覧・文化財一覧の説明）を入れる（[参考の文章の層](#参考の文章の層)、[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md)・[REQ-RICH-TALK](../requirements/REQ-RICH-TALK.md)）。スポットのタイルと同じ geohash・同じ週 1 回のバッチで作り、参考の文章のないタイルは置かない（404）。週のあいだにも、運営の中継が位置で探した Wikipedia の文を足す（形は同じ。REQ-SPOT-REFERENCES F-32）ので、`ETag` はバッチの回のあいだにも変わる |
 | ST-16 | 参考の文章のライセンス | `refs` は OSM のタイルと別のファイルにし、CC BY-SA 4.0 で配る（Wikipedia の文の継承。自治体の CC BY の文も、出典を付けて同じファイルに入れる）。1 件ごとに `license`・`publisher`・`title`・`url` を持ち、アプリが出典を出す。`LICENSE.txt` に、`refs` がスポットのタイルと別のライセンスであることと、ライセンスごとの表示の文を書く |
 | ST-9 | 形式の置き場所 | タイルを読むのはアプリだけなので、読み込みは `kit-geo` に置き、core-format には置かない。機械可読な形は JSON Schema [`api/spot-tile.schema.json`](api/spot-tile.schema.json) とし、バッチは書き出したタイルをこれで確かめる |
 
