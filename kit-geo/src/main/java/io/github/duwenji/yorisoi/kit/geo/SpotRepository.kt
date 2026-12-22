@@ -267,6 +267,8 @@ class SpotRepository(
             cache?.takeIf { useCache() }?.tiles, freshMs().coerceIn(0L, SpotCache.MAX_AGE_MS),
         )
         if (found != null) {
+            if (errandWikidata.size > ERRAND_WIKIDATA_MAX) errandWikidata.clear()
+            found.errands.forEach { e -> e.wikidata?.let { errandWikidata[e.id] = it } }
             return RequestPlaces(RequestSearch.fromTiles(found, request, from), if (found.asked) SpotSource.TILES else SpotSource.KEPT_TILES)
         }
         return try {
@@ -278,6 +280,12 @@ class SpotRepository(
             RequestPlaces(emptyList(), null, failed = true)
         }
     }
+
+    /** The Wikidata values the errand layer gave a place found for a request (REQ-WIKIDATA F-31), by its id. */
+    private val errandWikidata = java.util.concurrent.ConcurrentHashMap<String, SpotWikidata>()
+
+    /** What the tiles' errand layer said of [id]'s Wikidata item, for the place the user heads for (REQ-REQUESTS F-28). */
+    fun wikidataOf(id: String): SpotWikidata? = errandWikidata[id]
 
     private fun showFallback(cache: SpotCache, lat: Double, lon: Double, shops: Set<SpotKind>) {
         cache.find(lat, lon, shops, FALLBACK_DISTANCE_M, SpotCache.MAX_AGE_MS, signals, facilityKinds)?.let { show(it, SpotSource.FALLBACK) }
@@ -306,6 +314,9 @@ class SpotRepository(
     }
 
     companion object {
+        /** Past this many places, the errand layer's Wikidata values kept are dropped and gathered again. */
+        private const val ERRAND_WIKIDATA_MAX = 500
+
         /** Spots are searched 1km around; a search every 500m keeps 500m ahead covered (REQ-NEARBY-TALK F-3). */
         private const val REFETCH_DISTANCE_M = 500.0
 

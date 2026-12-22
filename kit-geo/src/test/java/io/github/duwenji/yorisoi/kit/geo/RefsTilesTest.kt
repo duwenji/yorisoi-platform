@@ -51,6 +51,8 @@ class RefsTilesTest {
                     ${ref("wikipedia", "legend", "境内の銀杏には言い伝えがある。")},
                     ${ref("someday", "summary", "知らない情報源の文。")}],
           "node/2":[${ref("municipal-tourism", "summary", "区内でいちばん古い寺として知られ、山門は江戸時代のもの。参道には古い石灯籠が並ぶ。", "CC-BY-4.0")}],
+          "node/4":[${ref("municipal-park", "summary", "開設 1931年。面積 12000 平方メートル。川沿いの桜並木で知られる公園。", "CC-BY-4.0")},
+                    ${ref("osm-board", "summary", "この橋は関東大震災の復興事業として昭和五年に架けられたもので、当時の姿を今に伝えています。", "ODbL-1.0")}],
           "node/3":[${ref("wikipedia", "summary", "とても長い最初の文で、六十字を超えるので一言には使えず、ほかにも使える文がひとつもないので、このスポットには一言がないことになるような、とても長い文である。")}]
         },
         "areas":[
@@ -83,6 +85,14 @@ class RefsTilesTest {
         assertTrue(requests.all { it.startsWith("/v1/refs/") })
     }
 
+    /** REQ-SPOT-REFERENCES F-27・F-28. */
+    @Test
+    fun `a park list's and an information board's texts come too, the board's under ODbL`() = runBlocking {
+        val refs = repository().references(point).of(poi("node/4"))
+        assertEquals(listOf(SpotRef.Source.MUNICIPAL_PARK, SpotRef.Source.OSM_BOARD), refs.map { it.source })
+        assertEquals("ODbL 1.0", refs.last().licenseLabel)
+    }
+
     @Test
     fun `a spot from Overpass has no texts, and its facts carry the tile's`() = runBlocking {
         val refs = repository().references(point)
@@ -106,7 +116,7 @@ class RefsTilesTest {
         val spots = repository()
         spots.references(point)
         val asked = requests.size
-        assertEquals(3, spots.references(point).spots.size)
+        assertEquals(4, spots.references(point).spots.size)
         assertEquals(asked, requests.size)
         down = true
         clock += SpotCache.MAX_AGE_MS + 1

@@ -38,6 +38,8 @@ class DestinationTalk(
     private val record: (String, List<Pair<String, Any?>>) -> Unit = { _, _ -> },
     private val now: () -> LocalDateTime = LocalDateTime::now,
     private val holiday: (LocalDate) -> Boolean = { false },
+    /** The errand layer's Wikidata values of a place (REQ-WIKIDATA F-31): the introduction's 地図データの情報. */
+    private val wikidataOf: (String) -> io.github.duwenji.yorisoi.kit.geo.SpotWikidata? = { null },
 ) {
     private class Way(val target: RouteTarget, val place: Place?, val short: Boolean) {
         var job: Job? = null
@@ -92,7 +94,7 @@ class DestinationTalk(
     }
 
     private fun makeIntro(w: Way, place: Place, leftM: Double): Job = scope.launch {
-        val poi = Poi(place.id, w.target.name, place.lat, place.lon, OverpassClient.categoryOf(place.tags), DestinationFacts.forIntro(place.tags))
+        val poi = Poi(place.id, w.target.name, place.lat, place.lon, OverpassClient.categoryOf(place.tags), DestinationFacts.forIntro(place.tags), wikidata = wikidataOf(place.id))
         val started = System.currentTimeMillis()
         val byAi = try {
             introByAi(DestinationSubject(w.target, poi, leftM))?.takeIf { it.isNotBlank() }

@@ -62,6 +62,7 @@ import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.RouteClient
 import io.github.duwenji.yorisoi.kit.geo.RouteGeometry
 import io.github.duwenji.yorisoi.kit.geo.SpotCache
+import io.github.duwenji.yorisoi.kit.geo.SpotFacts
 import io.github.duwenji.yorisoi.kit.geo.SpotPhotos
 import io.github.duwenji.yorisoi.kit.geo.SpotRepository
 import io.github.duwenji.yorisoi.kit.geo.SpotTiles
@@ -220,6 +221,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             introByAi = ::introduce,
             say = { sayRequestLine(it, onTheWay = true) },
             record = diagnostics::event,
+            wikidataOf = { spots.wikidataOf(it) },
             holiday = { day -> koyomi.on(day).any { it.kind == KoyomiKind.HOLIDAY && it.date == day } },
         )
     }
@@ -244,7 +246,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         val refs = if (station.manifest.guideRefs) references.around(LatLon(poi.lat, poi.lon)).forGuide(poi) else emptyList()
         val hint = agent.spotHint(poi.id)
         // Nothing beyond the name and the kind: no AI, the map's line instead (TALK-QUALITY P-1, REQ-REQUESTS F-28).
-        if (!DestinationFacts.hasGrounds(poi.tags) && refs.isEmpty() && hint == null) return null
+        val wikidata = poi.wikidata?.let { SpotFacts.of(emptyMap(), it).details.isNotEmpty() } == true
+        if (!DestinationFacts.hasGrounds(poi.tags) && !wikidata && refs.isEmpty() && hint == null) return null
         return try {
             guides.introFor(poi, station, refs, hint)
         } catch (e: IllegalStateException) {

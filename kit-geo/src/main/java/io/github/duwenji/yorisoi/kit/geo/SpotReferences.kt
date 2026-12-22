@@ -5,7 +5,8 @@ import org.json.JSONObject
 
 /**
  * One text of the `refs` layer (API-SPOT-TILES「参考の文章の層」): a part of a Japanese Wikipedia
- * article, or a municipality's 観光施設一覧・文化財一覧 description, cut and tidied by the operator.
+ * article, a municipality's 観光施設一覧・文化財一覧・公園一覧 description, or an OSM information board's
+ * text (REQ-SPOT-REFERENCES F-27・F-28), cut and tidied by the operator.
  * Given to the AI as 参考の文章 (AI-ROLES H-5), never as material; [publisher], [title], [url] and
  * [license] are for the credit shown beside what was said (REQ-SPOT-REFERENCES F-21).
  */
@@ -23,6 +24,8 @@ data class SpotRef(
         WIKIPEDIA("wikipedia"),
         MUNICIPAL_TOURISM("municipal-tourism"),
         MUNICIPAL_HERITAGE("municipal-heritage"),
+        MUNICIPAL_PARK("municipal-park"),
+        OSM_BOARD("osm-board"),
     }
 
     /** `summary` (the article's lead, a municipality's description), `history`, and `legend` (to be told as a legend). */
@@ -41,6 +44,7 @@ data class SpotRef(
             "CC-BY" to "CC BY",
             "CC0-1.0" to "CC0 1.0",
             "PDL-1.0" to "公共データ利用規約 第1.0版",
+            "ODbL-1.0" to "ODbL 1.0",
         )
 
         /** An entry, or null when it has a source or part this version doesn't know (API-SPOT-TILES AP-16). */

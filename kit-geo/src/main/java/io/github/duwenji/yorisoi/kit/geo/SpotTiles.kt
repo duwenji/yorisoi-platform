@@ -259,8 +259,8 @@ class SpotTiles(
         val errands: List<Errand> = emptyList(),
     )
 
-    /** A place of the errands layer: where it is and the tags a request reads. */
-    internal data class Errand(val id: String, val lat: Double, val lon: Double, val tags: Map<String, String>)
+    /** A place of the errands layer: where it is, the tags a request reads, and its Wikidata values (REQ-WIKIDATA F-31). */
+    internal data class Errand(val id: String, val lat: Double, val lon: Double, val tags: Map<String, String>, val wikidata: SpotWikidata? = null)
 
     /** The tile, or null when it isn't one this version reads (API-SPOT-TILES AP-8). */
     private fun read(layer: String, hash: String, body: String, etag: String?, fetchedAt: Long): Tile? = try {
@@ -303,7 +303,8 @@ class SpotTiles(
             if (layer == ERRANDS) {
                 val errands = o.getJSONArray("errands").objects().map { e ->
                     val t = e.getJSONObject("tags")
-                    Errand(e.getString("id"), e.getDouble("lat"), e.getDouble("lon"), t.keys().asSequence().associateWith { t.getString(it) })
+                    Errand(e.getString("id"), e.getDouble("lat"), e.getDouble("lon"), t.keys().asSequence().associateWith { t.getString(it) },
+                        SpotWikidata.fromJson(e.optJSONObject("wikidata")))
                 }
                 return Tile(layer, hash, null, 0L, emptyList(), emptyList(), emptyList(), DoubleArray(0), errands = errands)
             }

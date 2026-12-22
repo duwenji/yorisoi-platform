@@ -72,7 +72,7 @@ class RequestPlacesTest {
         } else {
             val errands = if (!mine) "" else listOf(
                 """{"id":"node/20","lat":35.002,"lon":139.0,"tags":{"name":"喫茶","amenity":"cafe","opening_hours":"24/7"}}""",
-                """{"id":"node/21","lat":35.001,"lon":139.0,"tags":{"name":"牛丼チェーン","amenity":"fast_food","brand":"牛丼"}}""",
+                """{"id":"node/21","lat":35.001,"lon":139.0,"tags":{"name":"牛丼チェーン","amenity":"fast_food","brand":"牛丼"},"wikidata":{"id":"Q1","inception":"1899","founders":["松田栄吉"]}}""",
                 """{"id":"node/22","lat":35.0,"lon":139.001,"tags":{"name":"駅","railway":"station"}}""",
                 // About 1.1km north: out of a walker's 800m.
                 """{"id":"node/23","lat":35.010,"lon":139.0,"tags":{"name":"遠くの食堂","amenity":"restaurant"}}""",
@@ -102,6 +102,16 @@ class RequestPlacesTest {
         assertEquals("牛丼チェーン", chain.name)
         assertEquals(0.0, chain.bearingDeg!!, 1.0)
         assertEquals(111.0, chain.distanceM, 2.0)
+    }
+
+    /** REQ-WIKIDATA F-31: the errand layer's Wikidata values, for the introduction of the place the user heads for. */
+    @Test
+    fun `a place found keeps the errand layer's Wikidata values by its id`() = runBlocking {
+        val spots = repository()
+        assertNull(spots.wikidataOf("node/21"))
+        spots.placesFor(Request.of(RequestKind.MEAL, Mover.WALK), from)
+        assertEquals(listOf("松田栄吉"), spots.wikidataOf("node/21")!!.founders)
+        assertNull(spots.wikidataOf("node/20"))
     }
 
     @Test
