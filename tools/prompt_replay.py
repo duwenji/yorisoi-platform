@@ -312,12 +312,25 @@ def metrics(args):
     minutes = (end - start) / 60000
     said = [e for e in ev if e.get("type") == "said"]
     silences = [e["silenceMs"] / 1000 for e in said if e.get("silenceMs") is not None]
+    # Not silence nor time (S-1): the quiet spans, for safety or keeping to a place picked (REQ-REQUESTS F-39)
+    quiet, since = [], None
+    for e in ev:
+        if e.get("type") == "quiet_start" and since is None:
+            since = e["t"]
+        elif e.get("type") == "quiet_end" and since is not None:
+            quiet.append((since, e["t"]))
+            since = None
+    if since is not None:
+        quiet.append((since, end))
+    left_out = sum(b - a for a, b in quiet)
+    silent = sum(e["silenceMs"] - sum(max(0, min(e["t"], b) - max(e["t"] - e["silenceMs"], a)) for a, b in quiet)
+                 for e in said if e.get("silenceMs") is not None)
     chars = [e.get("chars") or len(e.get("text", "")) for e in said]
     ais = [e for e in ev if e.get("type") == "ai" and e.get("kind") in KINDS]
     guides = [len(e.get("reply") or "") for e in ais if e["kind"] == "guide"]
     more = sum(1 for e in ev if e.get("type") == "kept" and e.get("kind") == "more")
     print(f"{key} {args.id} app {ev[0].get('app')} {minutes:.1f} min, lines said {len(said)}")
-    print(f"  silent share {sum(silences) / ((end - start) / 1000):.0%}  (sum of said.silenceMs over the time)")
+    print(f"  silent share {silent / max(1, end - start - left_out):.0%}  (sum of said.silenceMs over the time, the quiet spans left out: {left_out / 60000:.1f} min)")
     print(f"  silence  median {statistics.median(silences):.0f}s  p90 {sorted(silences)[int(.9 * len(silences))]:.0f}s  max {max(silences):.0f}s" if silences else "  silence -")
     print(f"  chars a minute {sum(chars) / minutes:.0f}  chars a line median {statistics.median(chars) if chars else 0:.0f}")
     print(f"  spot talks {len(guides)}  chars median {statistics.median(guides) if guides else 0:.0f}  continuations kept {more}")

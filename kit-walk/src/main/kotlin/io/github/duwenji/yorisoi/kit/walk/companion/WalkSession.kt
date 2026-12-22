@@ -247,6 +247,10 @@ class WalkSession(
         return keptMore.removeFirst()
     }
     var lastSpotTalkAt = 0L
+
+    /** The quiet span the record is in (platform REQ-REQUESTS F-39), its `why` and since when; null when none. */
+    var quietWhy: String? = null
+    var quietSince: Long? = null
     var lastMilestoneAt = startedAt
     var lastMilestoneDistanceM = 0.0
 

@@ -53,6 +53,8 @@ import io.github.duwenji.yorisoi.kit.geo.RequestDesk
 import io.github.duwenji.yorisoi.kit.geo.SpotReferences
 import io.github.duwenji.yorisoi.kit.requests.Mover
 import io.github.duwenji.yorisoi.kit.geo.map.DestinationEvent
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationFocus
+import io.github.duwenji.yorisoi.kit.geo.map.RouteToSpot
 import io.github.duwenji.yorisoi.kit.geo.map.DestinationSubject
 import io.github.duwenji.yorisoi.kit.geo.map.DestinationTalk
 import io.github.duwenji.yorisoi.kit.requests.DestinationFacts
@@ -210,8 +212,16 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         if (event is DestinationEvent.Ended) {
             synchronized(requestLines) { requestLines.removeAll { it.first } }
         }
+        destinationFocus.on(event)
         destinationTalk.on(event)
     }
+
+    /** The way on the map now, set by the screen that keeps it (MainViewModel); null while there is none. */
+    @Volatile
+    var destinationRoute: (() -> RouteToSpot?)? = null
+
+    /** What the walk's talk keeps to on the way to a place picked and after reaching it (platform REQ-REQUESTS D-19・D-20). */
+    val destinationFocus = DestinationFocus { destinationRoute?.invoke() }
 
     private val destinationTalk by lazy {
         DestinationTalk(
@@ -249,6 +259,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         val hint = agent.spotHint(poi.id)
         // Nothing beyond the name and the kind: no AI, the map's line instead (TALK-QUALITY P-1, REQ-REQUESTS F-28).
         val wikidata = poi.wikidata?.let { SpotFacts.of(emptyMap(), it).details.isNotEmpty() } == true
+        // Where the introduction's facts came from, and how many (F-40).
+        diagnostics.event("destination_grounds", "tags" to DestinationFacts.hasGrounds(poi.tags), "wikidata" to wikidata, "refs" to refs.size, "hint" to (hint != null))
         if (!DestinationFacts.hasGrounds(poi.tags) && !wikidata && refs.isEmpty() && hint == null) return null
         return try {
             guides.introFor(poi, station, refs, hint)

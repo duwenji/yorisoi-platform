@@ -164,3 +164,76 @@ object DestinationRecord {
         return (listOf("step" to step, "kind" to kind) + detail).toTypedArray()
     }
 }
+
+/** How the talk keeps to a place the user picked (platform REQ-REQUESTS D-19・D-20). */
+sealed interface DestinationMode {
+    /** No place picked, or the user has left the one reached: the talk goes as it always does. */
+    data object Free : DestinationMode
+
+    /**
+     * On the way to the place along [points] (the way found, or a straight line): only spots along it are talked of,
+     * and no new topic is started (F-38).
+     */
+    data class OnTheWay(val points: List<LatLon>) : DestinationMode {
+        fun along(p: LatLon): Boolean = RouteGeometry.distanceToLineM(p, points) <= DestinationFocus.ALONG_M
+    }
+
+    /** At the place reached, until [DestinationFocus.LEAVE_M] from it: no new topic, the safety turns aside (F-39). */
+    data object Stayed : DestinationMode
+}
+
+/**
+ * What the talk keeps to on the way to a place the user picked and after reaching it (platform REQ-REQUESTS D-19・D-20,
+ * F-38・F-39), from [DestinationTracker]'s events ([on]). [route] is the way on the map now (RouteKeeper.route), for
+ * the spots along it; while it isn't there, the straight line to the place.
+ */
+class DestinationFocus(private val route: () -> RouteToSpot? = { null }) {
+    private var heading: RouteTarget? = null
+    private var stayedAt: LatLon? = null
+
+    @Synchronized
+    fun on(event: DestinationEvent) {
+        when (event) {
+            is DestinationEvent.Started -> {
+                heading = event.target
+                stayedAt = null
+            }
+            is DestinationEvent.Arrived -> {
+                heading = null
+                stayedAt = event.target.at
+            }
+            is DestinationEvent.Left, is DestinationEvent.Ended -> if (heading == event.target) heading = null
+            else -> {}
+        }
+    }
+
+    /** The mode at [here]: leaving the place reached by [LEAVE_M] makes the talk free again. */
+    @Synchronized
+    fun mode(here: LatLon): DestinationMode {
+        stayedAt?.let { at ->
+            if (RouteGeometry.distanceM(here, at) <= LEAVE_M) return DestinationMode.Stayed
+            stayedAt = null
+        }
+        val target = heading ?: return DestinationMode.Free
+        val points = route()?.takeIf { it.target == target }?.route?.points?.takeIf { it.size >= 2 }
+        return DestinationMode.OnTheWay(points ?: listOf(here, target.at))
+    }
+
+    companion object {
+        /** How far from the way a spot may be to be talked of on the way (F-38). */
+        const val ALONG_M = 50.0
+
+        /** How far from the place reached the user goes before the talk is as always again (D-20). */
+        const val LEAVE_M = 50.0
+    }
+}
+
+/** What the developer's record keeps of the talk keeping to the way (F-39): its start and end, as the quiet spans. */
+object DestinationModeRecord {
+    /** The `why` of a `quiet_start` for [mode]; null when the talk is free. */
+    fun why(mode: DestinationMode): String? = when (mode) {
+        DestinationMode.Free -> null
+        is DestinationMode.OnTheWay -> "on_the_way"
+        DestinationMode.Stayed -> "stayed"
+    }
+}

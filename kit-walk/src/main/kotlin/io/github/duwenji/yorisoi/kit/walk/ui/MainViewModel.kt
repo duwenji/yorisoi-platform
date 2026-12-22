@@ -320,7 +320,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val route: StateFlow<RouteToSpot?> = routes.route
 
+    /** The way on the map, for the walk's talk to keep to (platform REQ-REQUESTS F-38). */
+    private val routeNow: () -> RouteToSpot? = { routes.route.value }
+
+    override fun onCleared() {
+        if (app.destinationRoute === routeNow) app.destinationRoute = null
+        super.onCleared()
+    }
+
     init {
+        app.destinationRoute = routeNow
         viewModelScope.launch {
             app.feed.guiding.filterNotNull().distinctUntilChanged().collect { routes.suggest(RouteTarget.of(it)) }
         }
