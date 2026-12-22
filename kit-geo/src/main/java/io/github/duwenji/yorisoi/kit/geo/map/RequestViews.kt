@@ -64,6 +64,19 @@ enum class WordsEntry {
     USED_UP,
 }
 
+/** What came of listening once (D-8, F-15): the words, nothing understood, or the app's language not heard on this device. */
+sealed interface Heard {
+    data class Said(val words: String) : Heard
+
+    data object Unheard : Heard
+
+    /** The device is fetching what it needs to hear the language; asking again later may work. */
+    data object Preparing : Heard
+
+    /** The device can't hear the language on the device itself (D-8): words are typed instead. */
+    data object NoLanguage : Heard
+}
+
 /** The button that opens the kinds of request (F-2). */
 @Composable
 fun RequestButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -90,7 +103,7 @@ fun RequestSheet(
     onPick: (RequestKind) -> Unit,
     words: WordsEntry = WordsEntry.HIDDEN,
     onWords: (String, String) -> Unit = { _, _ -> },
-    listen: (suspend () -> String?)? = null,
+    listen: (suspend () -> Heard)? = null,
     misread: RequestState.Misread? = null,
 ) {
     Text(
@@ -130,23 +143,23 @@ fun RequestSheet(
 }
 
 @Composable
-private fun WordsField(onWords: (String, String) -> Unit, listen: (suspend () -> String?)?) {
+private fun WordsField(onWords: (String, String) -> Unit, listen: (suspend () -> Heard)?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
     var listening by remember { mutableStateOf(false) }
-    var unheard by remember { mutableStateOf(false) }
+    var heard by remember { mutableStateOf<Heard?>(null) }
     fun hear() {
         val l = listen ?: return
         listening = true
-        unheard = false
+        heard = null
         scope.launch {
-            val heard = try {
+            val h = try {
                 l()
             } finally {
                 listening = false
             }
-            if (heard.isNullOrBlank()) unheard = true else onWords(heard, RequestDesk.ENTRY_VOICE)
+            if (h is Heard.Said) onWords(h.words, RequestDesk.ENTRY_VOICE) else heard = h
         }
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) hear() }
@@ -176,7 +189,8 @@ private fun WordsField(onWords: (String, String) -> Unit, listen: (suspend () ->
         IconButton(onClick = ::send, enabled = !listening && text.isNotBlank()) {
             Icon(Icons.AutoMirrored.Filled.Send, contentDescription = localized("送る", "Send", "发送", "보내기"))
         }
-        if (listen != null) {
+        // Once the device says it can't hear the language, the mic goes (F-12): typing still works.
+        if (listen != null && heard != Heard.NoLanguage) {
             IconButton(
                 onClick = {
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
@@ -195,9 +209,25 @@ private fun WordsField(onWords: (String, String) -> Unit, listen: (suspend () ->
             }
         }
     }
-    if (unheard) {
+    val note = when (heard) {
+        Heard.Unheard -> localized("聞き取れませんでした。", "I didn't catch that.", "没有听清。", "잘 듣지 못했습니다.")
+        Heard.Preparing -> localized(
+            "この言語の聞き取りを端末に用意しています。少し待ってから、もう一度押してください。",
+            "The phone is getting ready to hear this language. Please try again in a little while.",
+            "手机正在准备识别这种语言。请稍后再试。",
+            "휴대폰이 이 언어를 알아들을 준비를 하고 있습니다. 잠시 후 다시 눌러 주세요.",
+        )
+        Heard.NoLanguage -> localized(
+            "この端末では、この言語の声を聞き取れません。文字で書いてください。",
+            "This phone can't hear this language. Please type instead.",
+            "这部手机无法识别这种语言的语音。请改用文字输入。",
+            "이 휴대폰에서는 이 언어의 음성을 알아들을 수 없습니다. 글자로 입력해 주세요.",
+        )
+        else -> null
+    }
+    if (note != null) {
         Text(
-            localized("聞き取れませんでした。", "I didn't catch that.", "没有听清。", "잘 듣지 못했습니다."),
+            note,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
             modifier = Modifier.padding(horizontal = 16.dp),

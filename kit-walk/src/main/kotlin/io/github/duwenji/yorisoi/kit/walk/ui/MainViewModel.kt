@@ -12,6 +12,7 @@ import io.github.duwenji.yorisoi.kit.geo.map.RouteTarget
 import io.github.duwenji.yorisoi.kit.geo.map.CandidateMark
 import io.github.duwenji.yorisoi.kit.geo.RequestState
 import io.github.duwenji.yorisoi.kit.geo.map.WordsEntry
+import io.github.duwenji.yorisoi.kit.geo.map.Heard
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.kit.ui.AppLocales
 import android.net.ConnectivityManager
@@ -367,8 +368,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** What the user says, written out on the device in the app's language (D-8, F-15); null where the device can't. */
-    val listen: (suspend () -> String?)? = app.local.recognizer.takeIf { it.available }?.let { r ->
-        { r.listen(AppLocales.voiceLocale(Languages.current)) }
+    val listen: (suspend () -> Heard)? = app.local.recognizer.takeIf { it.available }?.let { r ->
+        { r.hear(AppLocales.voiceLocale(Languages.current)) }
     }
 
     private fun online(): Boolean {

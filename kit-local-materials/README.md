@@ -11,7 +11,7 @@
 | `StudioProducer`・`NoteProducer` | `builtin:studio`・`builtin:note`（kit-channel の `Producer`）。きっかけの場所（`idle` なら端末の位置）で `LocalFeed` から 1 つ選び、前置きと出どころの紹介を付けて返す。素材の中身は `LocalReading`（読み上げる文と、もとのスタジオ・一言） |
 | `LocalMemory` | 端末に残すもの（読み上げた一言・今日読み上げたスタジオ・送れていない反応・ブロックしたときの一言の文）。ファイル 1 つ、バックアップしない |
 | `ClipPlayer` | スタジオの音声（M4A）を、読み上げが終わってから流す。音声は一覧を取ったときに先に取っておく（REQ-STUDIO D-22） |
-| `NoteRecognizer` | 一言を声で話して、端末の中で文字にする（Android 12 以上の端末内の音声認識。REQ-NOTES F-2・U-4） |
+| `NoteRecognizer` | 一言を声で話して、端末の中で文字にする（Android 12 以上の端末内の音声認識。REQ-NOTES F-2・U-4）。要望の声（`hear`）は、アプリの言語を端末の音声認識の呼び名で頼む（`VoiceTags`。Google は中国語を `cmn-Hans-CN` で持つ）。端末にない言語は、取り寄せられれば取り寄せ（Android 13 以上）、取り寄せられなければそう返す（REQ-REQUESTS F-12・F-15） |
 | `LocalSettings` | 一言を聞く・スタジオを聞くの設定（種類ごと）、初めての説明を済ませたか、同意した一言の利用規約の版 |
 
 ## 散歩・走行の間の流れ
