@@ -105,12 +105,15 @@ class RouteKeeper(
         }
         // The user may have picked another target meanwhile.
         if (_target.value != target) return
-        _route.value = RouteToSpot(target, found, here)
+        // The way is told as started before it is shown, so clearing it as soon as it shows ends it.
         if (current == null) {
             destination.found(target, found, here).forEach(onDestination)
+            _route.value = RouteToSpot(target, found, here)
             return
         }
-        destination.rerouted(target, found, here)?.let { event ->
+        val event = destination.rerouted(target, found, here)
+        _route.value = RouteToSpot(target, found, here)
+        if (event != null) {
             // Going the other way takes the way off (F-34).
             if (event is DestinationEvent.Left) _target.compareAndSet(target, null)
             onDestination(event)
