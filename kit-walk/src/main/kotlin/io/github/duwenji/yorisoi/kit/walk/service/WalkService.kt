@@ -206,7 +206,7 @@ class WalkService : LifecycleService() {
             session = s
             // The place the user heads for is looked up as a spot ahead (platform REQ-REQUESTS F-27).
             app.researchDestination = { poi ->
-                withContext(Dispatchers.Main) { session?.let { s -> lastLocation?.let { researchSpot(s, it, poi) } } }
+                withContext(Dispatchers.Main) { session?.let { s -> lastLocation?.let { researchSpot(s, it, poi, destination = true) } } }
             }
             lastHeading = null
             if (app.settings.settings.value.developerMode) startDiagnostics(s)
@@ -1087,9 +1087,10 @@ class WalkService : LifecycleService() {
     /**
      * Prepares a spot told of ahead for its narration (platform AGENT A-32 ③・A-41), off the walk's decisions. A
      * preparation for the walk's threads runs first; a spot's waits for none and is simply not made then. The job, or
-     * null when none is made; the place the user heads for is looked up the same way (platform REQ-REQUESTS F-27).
+     * null when none is made; the place the user heads for is looked up the same way, its official site read whatever its
+     * kind (platform REQ-REQUESTS F-27, AGENT A-59).
      */
-    private fun researchSpot(s: WalkSession, location: Location, poi: Poi): Job? {
+    private fun researchSpot(s: WalkSession, location: Location, poi: Poi, destination: Boolean = false): Job? {
         val r = research ?: return null
         val station = app.stations.current.value
         val settings = app.settings.settings.value
@@ -1114,7 +1115,7 @@ class WalkService : LifecycleService() {
                 .let { list -> if (list.any { it.poi.id == poi.id }) list else list + NearbyHighlights.pick(listOf(poi), here, heading(location), radiusM = Double.MAX_VALUE) }
                 .map { if (it.poi.id == poi.id) it.copy(side = "ahead") else it }
             try {
-                val outcome = r.prepareSpot(facts, poi, around)
+                val outcome = r.prepareSpot(facts, poi, around, destination)
                 app.diagnostics.event("prep_spot", "spot" to poi.name, "outcome" to (outcome?.toString()?.take(400) ?: "no sources"), "hint" to (app.agent.spotHint(poi.id) != null))
             } catch (e: CancellationException) {
                 throw e

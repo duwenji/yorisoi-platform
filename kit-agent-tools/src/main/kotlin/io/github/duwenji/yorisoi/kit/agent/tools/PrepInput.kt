@@ -63,6 +63,8 @@ data class PrepInput(
     val sources: List<Source> = emptyList(),
     /** A spot's preparation (A-3): pages without a date, or older than 30 days, may serve it (A-18). */
     val forSpot: Boolean = false,
+    /** The id of the place the user heads for (REQ-REQUESTS D-12): its official site may be read whatever its kind (A-59). */
+    val destination: String? = null,
 )
 
 /** The weather now, as the talk has it (kit-geo `Weather` in the apps). */
@@ -74,7 +76,8 @@ data class PrepEvent(val name: String, val venue: String, val startDate: LocalDa
 /**
  * A spot around (kit-geo `NearbyHighlight` in the apps): its distance and compass point from here, never a
  * coordinate (A-14). [side] is "ahead" for one ahead on the way. [oneLine] is its 一言 (REQ-RICH-TALK F-14);
- * [site] its official site (the tile's `wikidata.website`), given out only for the kinds in A-55.
+ * [site] its official site (the tile's `wikidata.website`; for the place headed for, its `website` tag first), given out
+ * only for the kinds in A-55・A-58 and the place headed for (A-59).
  */
 data class PrepSpot(
     val id: String,

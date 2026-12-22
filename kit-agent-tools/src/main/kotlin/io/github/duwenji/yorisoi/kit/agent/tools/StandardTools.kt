@@ -60,6 +60,9 @@ class StandardTools(
     /** The pages read of each spot's official site (A-55: at most [SITE_PAGES]). */
     private val siteReads = HashMap<String, Int>()
 
+    /** The spots whose official site is a shop's (A-59): its pages' hints keep only facts, and are told as the shop's site's. */
+    private val shopSites = HashSet<String>()
+
     /** The sources as the input lists them: 「P1 福井市 お知らせ（市区町村）」 (A-4), at most 20. */
     fun sourceList(): String {
         if (!policy.web) return "なし"
@@ -171,13 +174,14 @@ class StandardTools(
             val made = HashMap<Reachable, List<String>>()
             for ((r, p) in usable) hints.get(r.url, p.text, r.depth == 0)?.let { made[r] = it } ?: fresh.add(r to p)
             if (fresh.isNotEmpty()) {
-                val hp = fresh.map { (_, p) -> HintPage(p.title, p.text) }
+                val hp = fresh.map { (r, p) -> HintPage(p.title, p.text, shop = r.site in shopSites) }
                 val answer = runCatching { hintModel(HintMaker.system, HintMaker.request(hp, place, input.date.toString())) }.getOrNull()
                 if (answer != null) HintMaker.read(answer, hp).forEachIndexed { i, h -> made[fresh[i].first] = h; hints.put(fresh[i].first.url, fresh[i].second.text, h) }
             }
             for ((r, p) in usable) {
                 val h = made[r].orEmpty()
-                val origin = Origin(r.source.name, if (r.site != null) SITE_KIND else r.source.kind.id, p.title.ifEmpty { r.title }, r.url, p.published?.toString())
+                val kind = when (r.site) { null -> r.source.kind.id; in shopSites -> SHOP_SITE_KIND; else -> SITE_KIND }
+                val origin = Origin(r.source.name, kind, p.title.ifEmpty { r.title }, r.url, p.published?.toString())
                 if (h.isEmpty()) {
                     added += book.add("read_page", listOf("${r.title}: 手がかりなし"), origin, ResultRole.EMPTY_PAGE)
                     out.append("${r.title}: 手がかりなし\n")
@@ -216,10 +220,14 @@ class StandardTools(
         return ToolOutcome(book.render(rs), rs)
     }
 
-    /** The number of [s]'s official site, given out in a spot's preparation for the kinds of A-55 when pages may be read. */
+    /**
+     * The number of [s]'s official site, given out in a spot's preparation for the kinds of A-55・A-58 and for the place
+     * headed for (A-59) when pages may be read.
+     */
     private fun siteOf(s: PrepSpot): String? {
         val url = s.site ?: return null
-        if (!input.forSpot || !policy.web || s.category !in SITE_CATEGORIES) return null
+        if (!readsSite(s, input, policy.web)) return null
+        if (s.category !in SITE_CATEGORIES) shopSites += s.id
         return siteNumbers.getOrPut(s.id) {
             val id = "W${siteNumbers.size + 1}"
             val source = Source("site:${s.id}", "${s.name}の公式サイト", SourceKind.CHANNEL, null, listOf(SourceRead(url, feed = false)), setOf("spot"))
@@ -299,17 +307,28 @@ class StandardTools(
         /** Pages of one spot's official site a preparation reads (A-55). */
         const val SITE_PAGES = 2
 
-        /** The kinds of spot whose official site may be read (A-55): shrines and temples, historic sites, museums, parks, culture. */
-        val SITE_CATEGORIES = setOf("神社", "寺院", "教会", "礼拝所", "史跡", "博物館", "ギャラリー", "公園", "庭園", "劇場", "図書館")
+        /**
+         * The kinds of spot whose official site may be read (A-55・A-58): shrines and temples, historic sites, museums, parks,
+         * culture, bridges, libraries and stations. Shops and companies aren't, but the place the user heads for is (A-59).
+         */
+        val SITE_CATEGORIES = setOf("神社", "寺院", "教会", "礼拝所", "史跡", "博物館", "ギャラリー", "公園", "庭園", "劇場", "図書館", "橋", "駅")
+
+        /** Whether [s]'s official site may be read in [input]'s preparation (A-55・A-58・A-59). */
+        fun readsSite(s: PrepSpot, input: PrepInput, web: Boolean): Boolean =
+            s.site != null && input.forSpot && web && (s.category in SITE_CATEGORIES || s.id == input.destination)
 
         /** The origin kinds of a 参考の文章, a legend's, and a spot's official site (A-30・A-55・A-57): said as 「〜と紹介されていました」. */
         const val REFERENCE_KIND = "reference"
         const val LEGEND_KIND = "legend"
         const val SITE_KIND = "spot-site"
+
+        /** A shop's official site, the place the user heads for (A-59): said as 「お店の公式サイトで〜と紹介されていました」. */
+        const val SHOP_SITE_KIND = "shop-site"
         private val KIND_LABEL = mapOf(
             "national" to "国の機関", "prefecture" to "都道府県", "municipality" to "市区町村",
             "tourism" to "観光協会", "association" to "団体", "channel" to "チャンネル",
             SITE_KIND to "スポットの公式サイト",
+            SHOP_SITE_KIND to "お店の公式サイト",
         )
     }
 }

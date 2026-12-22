@@ -38,6 +38,7 @@ class StandardToolsTest {
     private lateinit var server: MockWebServer
     private val today = LocalDate.of(2026, 11, 22)
     private var hintCalls = 0
+    private var hintUser = ""
 
     @Before
     fun setUp() {
@@ -63,6 +64,7 @@ class StandardToolsTest {
         val fetcher = PageFetcher(http, FileStore(tmp.newFolder(), 20_000_000), retryPause = Duration.ZERO)
         return StandardTools(input, policy, ReadPolicy(exclusion), fetcher, HintCache(FileStore(tmp.newFolder(), 1_000_000)), { _, user ->
             hintCalls++
+            hintUser = user
             assertTrue("the page text goes to the hint maker", user.contains("越前水仙の出荷が始まります"))
             "- [1] 11月下旬から越前水仙の出荷が始まる"
         }, place = "福井市")
@@ -196,5 +198,31 @@ class StandardToolsTest {
         val hint = t.run("read_page", JSONObject("""{"ids":["L1"]}"""), book).results.single { it.role == ResultRole.FACT }
         assertEquals(StandardTools.SITE_KIND, hint.origin?.kind)
         assertTrue(t.run("read_page", JSONObject("""{"ids":["L1"]}"""), book).text.contains("2 ページ読みました"))
+    }
+
+    @Test
+    fun `bridges and stations give their sites too, and the shop headed for gives its own, read for facts only (A-58・A-59)`() = runBlocking {
+        val site = server.url("/news/").toString()
+        val input = PrepInput(
+            today, "18", forSpot = true, destination = "node/3",
+            spots = listOf(
+                PrepSpot("node/1", "九十九橋", "橋", 300, "北", site = site), PrepSpot("node/2", "福井駅", "駅", 400, "西", site = site),
+                PrepSpot("node/3", "羽二重餅の店", "お店", 100, "南", site = site), PrepSpot("node/4", "菓子店", "お店", 120, "東", site = site),
+            ),
+        )
+        val t = tools(AgentPolicy(setOf("spot")), input)
+        val book = ResultBook()
+        val near = t.run("nearby_spots", JSONObject("{}"), book).text
+        assertTrue(near.contains("九十九橋（橋）、北に約 300 m 公式サイト W1"))
+        assertTrue(near.contains("福井駅（駅）、西に約 400 m 公式サイト W2"))
+        assertTrue(near.contains("羽二重餅の店（お店）、南に約 100 m 公式サイト W3"))
+        assertFalse("only the shop headed for", near.contains("W4"))
+        t.run("read_page", JSONObject("""{"ids":["W3"]}"""), book)
+        val hint = t.run("read_page", JSONObject("""{"ids":["L1"]}"""), book).results.single { it.role == ResultRole.FACT }
+        assertEquals(StandardTools.SHOP_SITE_KIND, hint.origin?.kind)
+        assertTrue("the hint maker is told it is a shop's site", hintUser.contains("（お店の公式サイト）"))
+        assertTrue(StandardTools.readsSite(input.spots[2], input, web = true))
+        assertFalse(StandardTools.readsSite(input.spots[2], input, web = false))
+        assertFalse(StandardTools.readsSite(input.spots[3], input, web = true))
     }
 }
