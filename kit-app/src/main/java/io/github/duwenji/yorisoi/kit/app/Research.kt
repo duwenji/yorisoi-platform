@@ -115,20 +115,27 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
     /**
      * Prepares for a spot ahead (A-32 ③・A-41): what the ledger's and the channel's pages say of it, kept by spot for 7
      * days and handed to its narration ([AgentHub.spotHint]). Only the pages' and materials' facts go: the map's own
-     * data is in the narration already. Null, without asking the AI, when no page can be read for spots.
+     * data is in the narration already. Null, without asking the AI, when no page can be read for spots: no source, and
+     * no official site of the spot (A-55・A-58) or of the place headed for ([destination], A-59).
      */
-    suspend fun prepareSpot(facts: Facts, poi: io.github.duwenji.yorisoi.kit.geo.Poi, around: List<io.github.duwenji.yorisoi.kit.geo.NearbyHighlight>): PrepOutcome? {
+    suspend fun prepareSpot(
+        facts: Facts, poi: io.github.duwenji.yorisoi.kit.geo.Poi, around: List<io.github.duwenji.yorisoi.kit.geo.NearbyHighlight>, destination: Boolean = false,
+    ): PrepOutcome? {
         val p = facts.policy
         val scenes = setOf("spot")
         val k = PrepKey(facts.station.id, facts.station.manifest.version, null, facts.today, spot = poi.id, outside = facts.outsideRegion)
         val exclusion = hub.exclusion()?.plus(p.skip)
         val sources = p.sources(facts.station, if (p.ledger) hub.ledgers(facts.municipality.prefecture) else emptyList(), facts.municipality.code, scenes, channel = !facts.outsideRegion)
-        // With no page to read, a spot's preparation can't give a hint, so it doesn't use the walk's preparations (A-33).
-        if (sources.isEmpty()) return null
+        // The place headed for gives its own `website` first (A-59: a shop's site is its OSM tag).
+        val spots = around.map { h -> h.forPrep().let { if (destination && h.poi.id == poi.id) it.copy(site = shopSite(h.poi) ?: it.site) else it } }
         val input = PrepInput(
-            facts.today, facts.municipality.prefecture, spots = around.map { it.forPrep() }, areas = facts.areas(), materials = facts.materials(around),
-            sources = sources, forSpot = true,
+            facts.today, facts.municipality.prefecture, spots = spots, areas = facts.areas(), materials = facts.materials(around),
+            sources = sources, forSpot = true, destination = poi.id.takeIf { destination },
         )
+        // With no page to read, a spot's preparation can't give a hint, so it doesn't use the walk's preparations (A-33). Its
+        // official site is one even where no ledger reaches (A-58).
+        val site = spots.firstOrNull { it.id == poi.id }?.takeIf { StandardTools.readsSite(it, input, p.policy.web) }
+        if (sources.isEmpty() && site == null) return null
         val policy = p.policy.copy(scenes = scenes)
         val tools = StandardTools(input, policy, ReadPolicy(exclusion), hub.fetcher, hub.hints, { system, user ->
             if (!hub.preparer.takeHintCall()) throw IllegalStateException("The hint maker's calls are used up")
@@ -137,8 +144,11 @@ class Research(private val hub: AgentHub, private val prompt: String, private va
         val book = ResultBook()
         val text = PrepInputText.build(
             facts.today, facts.timeOfDay, facts.municipality.name,
-            "前方に「${poi.name}」（${poi.category}）が見えてきた。このスポットの解説に使える事実を、読める出どころのページから調べる。" +
-                "読める出どころがあれば 1 回目から read_page で読む。なければすぐ提出する。提出の spot には S1 と書く",
+            (if (destination) "利用者が「${poi.name}」（${poi.category}）へ向かい始めた。この場所の紹介に使える事実を、読める出どころのページから調べる。"
+            else "前方に「${poi.name}」（${poi.category}）が見えてきた。このスポットの解説に使える事実を、読める出どころのページから調べる。") +
+                "読める出どころがあれば 1 回目から read_page で読む。" +
+                (if (site != null) "このスポットの公式サイトは、nearby_spots に出る W の番号を read_page で読む。" else "") +
+                "なければすぐ提出する。提出の spot には S1 と書く",
             facts.talked, facts.station.name, facts.channelTopics, scenes, emptyList(), p.topics, tools.sourceList(), tools.prefetch(book),
         )
         val outcome = hub.preparer.prepare(Trigger.SPOT_AHEAD, k, prompt, text, book, scenes, tools)
@@ -189,6 +199,10 @@ data class SpotHint(val key: String, val facts: List<Map<String, Any?>>, val ori
 /** The talk's kit-geo values as the standard tools take them (kit-agent-tools is plain JVM, platform AGENT A-54). */
 private fun Weather.forPrep(sunset: Long?) = PrepWeather(description, temperatureC, sunset ?: sunsetAt)
 private fun NearbyLocalEvent.forPrep() = PrepEvent(event.name, event.venue, event.startDate, event.endDate, event.source.publisher)
+/** A shop's official site from its OSM tags (AGENT A-59), when it is a web address. */
+private fun shopSite(poi: io.github.duwenji.yorisoi.kit.geo.Poi): String? =
+    (poi.tags["website"] ?: poi.tags["contact:website"])?.trim()?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+
 private fun NearbyHighlight.forPrep() = PrepSpot(poi.id, poi.name, poi.category, distanceM, compass, side, oneLine, poi.wikidata?.website)
 
 /**
