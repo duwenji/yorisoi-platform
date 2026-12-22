@@ -46,7 +46,7 @@
 ## 話の中身
 
 - [ ] 根拠で満ちた話（開発者の方針 2026-12-22、承認済）。段 1（platform 2.120.0・2.120.1、3 アプリに入った。確かめる AI は参考の文章にある事実を引用で残す C-2）は済み。流し直しの比べ（P-12・AC-16）は開発者の指示で 1% の見本だけ
-  - 段 2: タイルのバッチで根拠を増やす（REQ-SPOT-REFERENCES X-9 の F-26〜F-28、REQ-WIKIDATA F-31、REQ-REQUESTS F-4 の用事の層のタグ）。アプリの読み（kit-geo の情報源 `municipal-park`・`osm-board`、用事の層の Wikidata の値を向かう先の紹介へ）は platform 2.121.0。残りは yorisoi-console のバッチと、開発用で取り込んだ F-26 の見本を開発者が読むこと
+  - 段 2: タイルのバッチで根拠を増やす（REQ-SPOT-REFERENCES X-9 の F-26〜F-28、REQ-WIKIDATA F-31、REQ-REQUESTS F-4 の用事の層のタグ）。アプリの読み（kit-geo の情報源 `municipal-park`・`osm-board`、用事の層の Wikidata の値を向かう先の紹介へ）は platform 2.121.0。バッチの説明板・公園一覧は yorisoi-console に入った。位置で探す Wikipedia の記事（F-26）は、中継がアプリの要求をきっかけに調べる形にした（F-29〜F-37）。残りは REQ-SPOT-REFERENCES X-10〜X-12（中継の `POST /v1/refs`・バッチの位置検索を外す・アプリの呼び出し・開発者が結び付けを読む）。バッチの位置検索（console #210）を外すまで、本番のタイルのスタックは配備しない
   - 段 3: 準備役の公式サイト（AGENT A-58・A-59）
   - 段 4: 記録の集計に根拠の物差し（TALK-QUALITY S-10）。根拠の少ない解説がまだ多ければ、検索を考える（P-16）
 - [ ] 散策の見つけ方の値（300 m）を散歩の記録で確かめる（REQ-FREQUENT-WAYS U-1）
