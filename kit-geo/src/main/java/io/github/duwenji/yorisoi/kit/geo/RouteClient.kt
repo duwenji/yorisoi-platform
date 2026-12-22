@@ -110,6 +110,36 @@ object RouteGeometry {
         }
     }
 
+    /**
+     * How far is left from [p] to the end of the line through [points], along it: from the nearest point of the line
+     * onwards, plus the way from [p] onto the line.
+     */
+    fun remainingM(p: LatLon, points: List<LatLon>): Double {
+        if (points.isEmpty()) return 0.0
+        if (points.size == 1) return distanceM(p, points[0])
+        val (px, py) = project(p, p.lat)
+        var best = Double.MAX_VALUE
+        var bestIndex = 0
+        var bestT = 0.0
+        points.zipWithNext().forEachIndexed { i, (a, b) ->
+            val (ax, ay) = project(a, p.lat)
+            val (bx, by) = project(b, p.lat)
+            val dx = bx - ax
+            val dy = by - ay
+            val len2 = dx * dx + dy * dy
+            val t = if (len2 == 0.0) 0.0 else (((px - ax) * dx + (py - ay) * dy) / len2).coerceIn(0.0, 1.0)
+            val d = hypot(px - (ax + t * dx), py - (ay + t * dy))
+            if (d < best) {
+                best = d
+                bestIndex = i
+                bestT = t
+            }
+        }
+        val segment = distanceM(points[bestIndex], points[bestIndex + 1])
+        val rest = (bestIndex + 1 until points.lastIndex).sumOf { distanceM(points[it], points[it + 1]) }
+        return best + segment * (1 - bestT) + rest
+    }
+
     /** At most [maxPoints] (≥ 2) evenly spread points of [points], keeping the first and the last. */
     fun thin(points: List<LatLon>, maxPoints: Int): List<LatLon> {
         if (points.size <= maxPoints) return points.toList()

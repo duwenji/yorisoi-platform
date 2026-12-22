@@ -19,13 +19,16 @@ import kotlinx.coroutines.launch
  * asked on every step. While it loads, and if it can't be found, a straight line shows the direction.
  *
  * A facility or a candidate the user picked stays until they [clear] it or reach it; a spot the app [suggest]s
- * doesn't replace it, since someone looking for a toilet shouldn't be led elsewhere.
+ * doesn't replace it, since someone looking for a toilet shouldn't be led elsewhere. On the way to one picked,
+ * [onDestination] is told how it goes ([DestinationTracker], platform REQ-REQUESTS 段 3); going the other way takes it off.
  */
 class RouteKeeper(
     scope: CoroutineScope,
     location: Flow<LatLon?>,
     private val lookup: suspend (from: LatLon, to: LatLon) -> WalkRoute,
     private val onLookupFailed: (Exception) -> Unit = {},
+    private val destination: DestinationTracker = DestinationTracker(),
+    private val onDestination: (DestinationEvent) -> Unit = {},
 ) {
     private val _target = MutableStateFlow<RouteTarget?>(null)
     val target: StateFlow<RouteTarget?> = _target.asStateFlow()
@@ -43,6 +46,7 @@ class RouteKeeper(
 
     /** The user picked [target]: shown in place of any other. */
     fun show(target: RouteTarget) {
+        if (destination.target != null && destination.target != target) destination.ended(DestinationEvent.EndReason.OTHER)?.let(onDestination)
         _target.value = target
     }
 
@@ -52,6 +56,7 @@ class RouteKeeper(
     }
 
     fun clear() {
+        destination.ended(DestinationEvent.EndReason.CLEARED)?.let(onDestination)
         _target.value = null
     }
 
@@ -68,7 +73,7 @@ class RouteKeeper(
             if (target.picked && RouteGeometry.distanceM(here, to) < ARRIVED_M &&
                 RouteGeometry.distanceM(current.askedFrom, to) >= ARRIVED_M
             ) {
-                _target.compareAndSet(target, null)
+                if (_target.compareAndSet(target, null)) destination.arrived(target)?.let(onDestination)
                 return
             }
             val stillValid = if (current.route.onPaths) {
@@ -79,6 +84,11 @@ class RouteKeeper(
             if (stillValid) {
                 // A straight line follows the user; a found route stays as found.
                 if (!current.route.onPaths) _route.value = current.copy(route = WalkRoute.straight(here, to))
+                for (event in destination.moved(current.route, here)) {
+                    // Going the other way takes the way off (F-34).
+                    if (event is DestinationEvent.Left) _target.compareAndSet(target, null)
+                    onDestination(event)
+                }
                 return
             }
         } else {
@@ -94,7 +104,17 @@ class RouteKeeper(
             WalkRoute.straight(here, to)
         }
         // The user may have picked another target meanwhile.
-        if (_target.value == target) _route.value = RouteToSpot(target, found, here)
+        if (_target.value != target) return
+        _route.value = RouteToSpot(target, found, here)
+        if (current == null) {
+            destination.found(target, found, here).forEach(onDestination)
+            return
+        }
+        destination.rerouted(target, found, here)?.let { event ->
+            // Going the other way takes the way off (F-34).
+            if (event is DestinationEvent.Left) _target.compareAndSet(target, null)
+            onDestination(event)
+        }
     }
 
     companion object {

@@ -26,12 +26,13 @@ class RouteKeeperTest {
     private val scope = CoroutineScope(Dispatchers.Default + job)
     private val here = MutableStateFlow<LatLon?>(LatLon(35.0, 139.0))
     private val asked = mutableListOf<Pair<LatLon, LatLon>>()
+    private val told = java.util.Collections.synchronizedList(mutableListOf<DestinationEvent>())
     private var fail = false
     private val keeper = RouteKeeper(scope, here, lookup = { from, to ->
         synchronized(asked) { asked += from to to }
         if (fail) throw IOException("down")
         WalkRoute(listOf(from, RouteGeometry.destination(from, 0.0, 10.0), to), RouteGeometry.distanceM(from, to), onPaths = true)
-    })
+    }, onDestination = { told += it })
 
     // About 200 m north of the start.
     private val toilet = RouteTarget.of(Facility("node/1", FacilityKind.TOILETS, 35.0018, 139.0, null))
@@ -86,6 +87,19 @@ class RouteKeeperTest {
         here.value = LatLon(35.0017, 139.0) // about 11 m short
         waitFor { it == null }
         assertNull(keeper.target.value)
+        // The way there is told as it goes (platform REQ-REQUESTS 段 3).
+        assertEquals(listOf("Started", "Arrived"), synchronized(told) { told.map { it::class.simpleName } })
+    }
+
+    @Test
+    fun `clearing a way to a facility ends it, and a spot the app points to is never told`() {
+        keeper.suggest(spot)
+        waitFor { it?.target == spot && !it.loading }
+        keeper.show(toilet)
+        waitFor { it?.target == toilet && !it.loading }
+        keeper.clear()
+        waitFor { it == null }
+        assertEquals(listOf("Started", "Ended"), synchronized(told) { told.map { it::class.simpleName } })
     }
 
     @Test

@@ -10,7 +10,7 @@
 | `RequestCondition`・`CuisineKind` | OSM のタグに写せる条件（料理の種類・車いす・外の席・持ち帰り・禁煙）と、料理の種類の一覧 |
 | `OpeningHours` | `opening_hours` から、ある時刻に開いているか（`OPEN`・`CLOSED`・`UNKNOWN`）。読めない書き方は `UNKNOWN`（F-6） |
 | `Candidates` | 範囲・条件に合い、閉まっていない場所を、開いているもの→分からないものの順、それぞれ近い順に、チェーンは 1 つにして最大 10 件、番号を付けて返す（F-7・F-8）。施設と駅は営業時間を言わないので `open` が null（`RequestKind.hasHours`） |
-| `RequestLines` | 候補を話す定型文（最初の 3 件）と、見つからなかったときの定型文。4 言語（F-17・F-18） |
+| `RequestLines` | 候補を話す定型文（最初の 3 件）と、見つからなかったときの定型文。選んだ候補・施設へ向かう間の定型文（`destinationStarted`・`destinationNear`・`destinationArrived`・`destinationRerouted`・`destinationLeft`。段 3 の F-29〜F-34）。4 言語（F-17・F-18） |
 
 段 2 の自由入力では、文を運営の AI の中継に `kind: request` で送り、要望の型の JSON に直してもらう（F-13）。固定の指示は core-prompt の `common/request/system`（`CommonPrompts.Request.SYSTEM`）で、種類・条件・料理の綴りはこのモジュールの一覧と同じ（`RequestPromptTest` で確かめる）。答えは `RequestReply.read` で読む。最初の `{` から最後の `}` までを JSON として読み（モデルがコードの囲みを付けることがある）、要望（`Read`）・地図では答えられない頼み（`NotAKind`、種類が空）・読めない答え（`Unreadable`、知らない種類も）に分ける。中身は `Request.parse` に渡す。種類が空のときに話す「できること」は `RequestLines.canDo`（種類は `RequestKind.inWords`: ボタンの種類と、言葉でだけ頼める食料品・日用品と買い物）。org.json は compileOnly（Android の中にある）。
 

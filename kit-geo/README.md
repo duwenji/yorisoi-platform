@@ -161,6 +161,7 @@ val spots = SpotRepository(
 - 段 2 の言葉の要望は `askWords` で受けます。`read`（kit-llm `AiGateway.readRequest`）で文を AI に渡し、`RequestReply` で読めなければ 1 回だけ聞き直し、要望なら上と同じに探します。種類が空なら「できること」（`inWords`）を話し、読めない・AI を呼べないときは `Misread`（画面は種類のボタンを出し直す）にします。`record` には `request_words`（入口・文字数・聞いた回数・結果。文そのものは入れない）を渡します
 - 画面の部品（`map.RequestViews`）: 地図の「要望」のボタン（`RequestButton`）、言葉の入口と種類の並び（`RequestSheet`。`WordsEntry` で、AI がないときは隠し、使い切ったときはそう書く。声は `listen` で端末の中で文字にする。結果は `Heard` で、聞き取れなかった・端末が言語を用意している・端末がその言語を聞けない（このときはマイクを隠す）を書き分ける）、候補の様子（`RequestPill`）。3 アプリが同じものを使います
 - `SpotMap` の `candidates`（`CandidateMark`）は番号付きの緑の丸で描き、出たときに候補と現在地が収まる縮尺にします。地図の上に重なるカード（話のカード・施設の帯・要望の様子）の高さを `coveredTop` に渡すと、その下に収めます。押すと `onCandidateClick` を呼びます。候補への道は `RouteTarget(picked = true)` で描き、着くか消すまで残ります
+- 向かう先（段 3）: 選んだ候補・施設（`picked`）への道では、`RouteKeeper` が `onDestination` に道の様子（`DestinationEvent`: 向かい始め・半分・残りわずか・着いた・道を探し直した・離れた・終わった）を渡します。数えるのは `DestinationTracker`（残りは道に沿って `RouteGeometry.remainingM`、道がなければ直線。4 回の節目は 1 回ずつ、探し直しは 2 分に 1 回、向かい始めより 300 m 遠ざかったら道を消す）。残りわずかの距離は `nearM`（歩き 100 m・自転車 200 m・走行中 500 m）。記録の項目は `DestinationRecord`
 
 ## よく通る道
 

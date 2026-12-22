@@ -51,9 +51,11 @@ import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.OverpassClient
 import io.github.duwenji.yorisoi.kit.geo.RequestDesk
 import io.github.duwenji.yorisoi.kit.requests.Mover
+import io.github.duwenji.yorisoi.kit.requests.RequestLines
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationEvent
+import io.github.duwenji.yorisoi.kit.geo.map.DestinationRecord
 import io.github.duwenji.yorisoi.kit.requests.RequestKind
 import io.github.duwenji.yorisoi.kit.calendar.KoyomiKind
-import java.util.concurrent.atomic.AtomicReference
 import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.RouteClient
 import io.github.duwenji.yorisoi.kit.geo.RouteGeometry
@@ -163,16 +165,22 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
     lateinit var requests: RequestDesk
         private set
 
-    /** A request's line waiting for its turn on a walk (D-10); WalkService says it. */
-    private val requestLine = AtomicReference<String?>(null)
+    /**
+     * A request's lines waiting for their turn on a walk (D-10, D-18), oldest first; WalkService says them. A newer line
+     * of the same sort replaces the one waiting: the candidates, or the way to the place picked (段 3).
+     */
+    private val requestLines = ArrayDeque<Pair<Boolean, String>>()
 
     /**
      * Says a request's line: on a walk, in its turn after the safety lines (WalkService [takeRequestLine]); otherwise
-     * at once, shown with the lines.
+     * at once, shown with the lines. [onTheWay] for the lines on the way to the place picked (段 3).
      */
-    private fun sayRequestLine(text: String) {
+    private fun sayRequestLine(text: String, onTheWay: Boolean = false) {
         if (WalkService.walking.value) {
-            requestLine.set(text)
+            synchronized(requestLines) {
+                requestLines.removeAll { it.first == onTheWay }
+                requestLines.addLast(onTheWay to text)
+            }
         } else {
             feed.add(Utterance(System.currentTimeMillis(), text))
             speaker.speak(text)
@@ -180,10 +188,34 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
     }
 
     /** Whether a request's line waits for its turn on the walk. */
-    fun hasRequestLine(): Boolean = requestLine.get() != null
+    fun hasRequestLine(): Boolean = synchronized(requestLines) { requestLines.isNotEmpty() }
 
-    /** The request's line waiting, taken to be said. */
-    fun takeRequestLine(): String? = requestLine.getAndSet(null)
+    /** The request's line waiting longest, taken to be said. */
+    fun takeRequestLine(): String? = synchronized(requestLines) { requestLines.removeFirstOrNull()?.second }
+
+    /** Drops the request's lines not said yet: the candidates are gone, or the walk is over. */
+    fun dropRequestLines() = synchronized(requestLines) { requestLines.clear() }
+
+    /**
+     * Says how the way to the place the user picked goes (platform REQ-REQUESTS 段 3, F-29〜F-35), and records it
+     * (F-40). The halfway turn is for the place's introduction (F-30), made in X-9; until then only recorded.
+     */
+    fun onDestination(event: DestinationEvent) {
+        val name = event.target.name
+        val line = when (event) {
+            is DestinationEvent.Started -> RequestLines.destinationStarted(name, event.leftM, event.bearingDeg, Mover.WALK)
+            is DestinationEvent.Near -> RequestLines.destinationNear(name, event.leftM, event.bearingDeg)
+            is DestinationEvent.Arrived -> RequestLines.destinationArrived(name)
+            is DestinationEvent.Rerouted -> RequestLines.destinationRerouted(name, event.distanceM, event.bearingDeg)
+            is DestinationEvent.Left -> RequestLines.destinationLeft(name)
+            is DestinationEvent.Halfway, is DestinationEvent.Ended -> null
+        }
+        diagnostics.event("destination", *DestinationRecord.fields(event))
+        if (event is DestinationEvent.Ended) {
+            synchronized(requestLines) { requestLines.removeAll { it.first } }
+        }
+        line?.let { sayRequestLine(it, onTheWay = true) }
+    }
 
     /** The preparer and the operator's files it reads (platform AGENT). */
     lateinit var agent: AgentHub

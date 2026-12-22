@@ -7,7 +7,7 @@
 | `app` | 部品の組み立て（`WalkApplication`）と、アプリごとの違い（`WalkProfile`） |
 | `service` | 散策モードの常駐サービス（`WalkService`）、きっかけの見せ方（`CueShow`）、散策中の計画の保存 |
 | `ui` | 画面（`WalkActivity` の中のメイン・散策の計画・設定・散策の記録・よく通る道・チャンネル）と ViewModel、問題を知らせる入口（`ReportLink`） |
-| `ui` の要望 | 地図の「要望」のボタン・言葉の入口と種類の並び・候補の様子（kit-geo `map.RequestViews`）。言葉は `WalkApplication.requests.askWords` から AI（`AiGateway.readRequest`）へ、声は `LocalHub.recognizer` でアプリの言語のまま文字にする。種類は `WalkProfile.requestKinds`、探すのは `WalkApplication.requests`（kit-geo `RequestDesk`）。候補の話は、散策中は安全の出来事の次に話し（`TalkDecider.requestFirst`）、散策していないときはすぐ話す |
+| `ui` の要望 | 地図の「要望」のボタン・言葉の入口と種類の並び・候補の様子（kit-geo `map.RequestViews`）。言葉は `WalkApplication.requests.askWords` から AI（`AiGateway.readRequest`）へ、声は `LocalHub.recognizer` でアプリの言語のまま文字にする。種類は `WalkProfile.requestKinds`、探すのは `WalkApplication.requests`（kit-geo `RequestDesk`）。候補の話は、散策中は安全の出来事の次に話し（`TalkDecider.requestFirst`）、散策していないときはすぐ話す。選んだ候補・施設への道の声かけ（段 3）は、画面の `RouteKeeper` から `WalkApplication.onDestination` に渡り、候補の話と同じ順番で話す（`requestLines` は候補と道の 2 つの並び。新しいものが同じ並びの古いものに代わる） |
 | `companion` | 話の決め方（`TalkDecider`・`WalkCompanion`・`WalkSession`）、スポットの選び方、施設の案内、天気の急変、周りの見どころ、散策の計画 |
 | `guide` | スポットの解説とキャッシュ（`GuideRepository`）、参考の文章（`References`） |
 | `material` | 散策の素材の窓口（`Narration`）と、組み込みの素材提供者、見せ方（`CueLayout`） |

@@ -315,6 +315,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         app.spots.location.map { loc -> loc?.let { LatLon(it.latitude, it.longitude) } },
         lookup = app.routes::walk,
         onLookupFailed = { Log.w(TAG, "Route lookup failed; drawing a straight line", it) },
+        // The way to a place picked is said as it goes (platform REQ-REQUESTS 段 3, D-13).
+        onDestination = app::onDestination,
     )
     val route: StateFlow<RouteToSpot?> = routes.route
 
@@ -391,8 +393,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val shown = (app.requests.state.value as? RequestState.Found)?.candidates.orEmpty()
         if (led != null && led.picked && led.facility == null && shown.any { it.place.id == led.id }) routes.clear()
         app.requests.clear()
-        // Its line, not said yet on the walk, isn't said after the candidates are gone.
-        app.takeRequestLine()
+        // Its lines, not said yet on the walk, aren't said after the candidates are gone.
+        app.dropRequestLines()
     }
 
     private val _loading = MutableStateFlow(false)

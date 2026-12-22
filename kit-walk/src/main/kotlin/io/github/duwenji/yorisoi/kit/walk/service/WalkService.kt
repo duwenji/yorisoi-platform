@@ -239,8 +239,8 @@ class WalkService : LifecycleService() {
         researchJob?.cancel()
         research = null
         app.agent.endOuting()
-        // A request's line not said in the walk isn't said after it; the candidates stay on the map.
-        app.takeRequestLine()
+        // A request's lines not said in the walk aren't said after it; the candidates stay on the map.
+        app.dropRequestLines()
         _walking.value = false
         super.onDestroy()
     }
