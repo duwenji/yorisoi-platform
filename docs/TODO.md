@@ -57,7 +57,7 @@
   - X-1〜X-3 と X-4 の配布は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands` は開発用と本番の両方、platform 2.115.0。SanpoGuide 1.33.0・CycleGuide 1.33.0・TabiGuide 1.6.0 をクローズドテストまで。CycleGuide は止まっているときだけボタン）
   - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。3 アプリの記録の集計道具（SanpoGuide・TabiGuide の `analyze_walks.py`、CycleGuide の `analyze-rides.py`）で要望を数える
   - 段 2（音声・文字の自由入力）の配布は済み（X-5〜X-7。core-prompt `common/request/system`、中継の `kind: request` は開発用と本番の両方、platform 2.117.1。SanpoGuide 1.34.0・CycleGuide 1.34.0・TabiGuide 1.7.0 をクローズドテストまで。エミュレータで 3 アプリの英語の文を確かめた）
-  - 段 2 の残り: 実機で日本語の文字と声で頼み、候補が開いていて道のとおりに着けるかを確かめる（AC-8、開発者）
+  - 実機で日本語の文字と声で頼めることを確かめた（AC-8）
   - 要望の様子の幅は地図のボタンの列の手前まで（platform 2.117.2）。3 アプリの取り込みと配布は次のリリース
 
 ## その場の素材（スタジオ・一言）
