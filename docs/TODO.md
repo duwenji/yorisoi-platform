@@ -45,6 +45,10 @@
 
 ## 話の中身
 
+- [ ] 根拠で満ちた話（開発者の方針 2026-12-22、承認済）。段 1: TALK-QUALITY P-1・P-2・P-4・P-13（共通の枠 `core-prompt` の `common/purpose` と事実の扱い）、C-2 ③評価の言い切り（`common/review`）、P-14 解説に渡すタグ、P-15 土地の話、REQ-REQUESTS F-28 の紹介（`common/destination_intro`）と X-9 を同じ版で出す。3 アプリの同じ記録を流し直して比べる（P-12・AC-16）
+  - 段 2: タイルのバッチで根拠を増やす（REQ-SPOT-REFERENCES X-9 の F-26〜F-28、REQ-WIKIDATA F-31、REQ-REQUESTS F-4 の用事の層のタグ）。段 1 にすぐ続ける。F-26 の見本は開発者が読む
+  - 段 3: 準備役の公式サイト（AGENT A-58・A-59）
+  - 段 4: 記録の集計に根拠の物差し（TALK-QUALITY S-10）。根拠の少ない解説がまだ多ければ、検索を考える（P-16）
 - [ ] 散策の見つけ方の値（300 m）を散歩の記録で確かめる（REQ-FREQUENT-WAYS U-1）
 
 決めること:
