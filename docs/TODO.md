@@ -45,9 +45,9 @@
 ## 話の中身
 
 - [ ] 根拠で満ちた話（開発者の方針 2026-12-22、承認済）。段 1（platform 2.120.0・2.120.1、3 アプリに入った。確かめる AI は参考の文章にある事実を引用で残す C-2）は済み。流し直しの比べ（P-12・AC-16）は開発者の指示で 1% の見本だけ
-  - 段 2: タイルのバッチで根拠を増やす（REQ-SPOT-REFERENCES X-9 の F-26〜F-28、REQ-WIKIDATA F-31、REQ-REQUESTS F-4 の用事の層のタグ）。アプリの読み（kit-geo の情報源 `municipal-park`・`osm-board`、用事の層の Wikidata の値を向かう先の紹介へ）は platform 2.121.0。バッチの説明板・公園一覧は yorisoi-console に入った。位置で探す Wikipedia の記事（F-26）は、中継がアプリの要求をきっかけに調べる形にした（F-29〜F-37）。中継の `POST /v1/refs`・関数・管理システムの一覧（X-10）は yorisoi-console に入り、開発用に配備して切り替えを入れた。アプリの呼び出し（X-11）は platform 2.122.0 で、3 アプリの main に入った。X-12 は開発者が開発用の結び付けを読み、本番で切り替えを入れることを承認した（2026-12-22）。次のまとめたリリースで、本番の配備（タイルのスタック → 中継 → 管理システム）のあとに、Parameter Store `/yorisoi-ai-relay/prod/refs-on-request` の `on` を `true` にし、3 アプリを配る
+  - 段 2: タイルのバッチで根拠を増やす（REQ-SPOT-REFERENCES X-9 の F-26〜F-28、REQ-WIKIDATA F-31、REQ-REQUESTS F-4 の用事の層のタグ）。アプリの読み（kit-geo の情報源 `municipal-park`・`osm-board`、用事の層の Wikidata の値を向かう先の紹介へ）は platform 2.121.0。バッチの説明板・公園一覧は yorisoi-console に入った。位置で探す Wikipedia の記事（F-26）は、中継がアプリの要求をきっかけに調べる形にした（F-29〜F-37）。中継の `POST /v1/refs`・関数・管理システムの一覧（X-10）は yorisoi-console に入り、開発用に配備して切り替えを入れた。アプリの呼び出し（X-11）は platform 2.122.0 で、3 アプリの main に入った。X-12 の本番の切り替え（Parameter Store `/yorisoi-ai-relay/prod/refs-on-request` の `on`）は入れた。本番のタイルに説明板・公園一覧が入った。3 アプリは SanpoGuide 1.35.0・CycleGuide 1.35.0・TabiGuide 1.8.0 をクローズドテストまで出した
   - 段 3: 準備役の公式サイト（AGENT A-58・A-59）は platform 2.123.1 で、3 アプリの main に入った（橋・駅の公式サイト、向かう先の店の公式サイトから事実だけ、台帳のない町でも公式サイトがあれば調べる。公式サイトはアプリが準備の前に読む）。CycleGuide は向かう先の調べものを RideService から渡す
-  - 段 4: 根拠の物差し（TALK-QUALITY S-10）は `tools/prompt_replay.py metrics` に入った。段 1〜3 を変える前の 2026-12 の記録では、根拠の少ない解説が 25〜62%。次のまとめたリリースのあとの記録で測り、15% より多ければ検索を考える（P-16）
+  - 段 4: 根拠の物差し（TALK-QUALITY S-10）は `tools/prompt_replay.py metrics` に入った。段 1〜3 を変える前の 2026-12 の記録では、根拠の少ない解説が 25〜62%。SanpoGuide 1.35.0・CycleGuide 1.35.0・TabiGuide 1.8.0 の記録で測り、15% より多ければ検索を考える（P-16）
 - [ ] 散策の見つけ方の値（300 m）を散歩の記録で確かめる（REQ-FREQUENT-WAYS U-1）
 
 決めること:
@@ -58,11 +58,11 @@
 
 - [ ] [REQ-REQUESTS](requirements/REQ-REQUESTS.md)（承認済。食事・コンビニ・トイレなどの要望を型に直し、地図のデータから候補を探して話し、道を描く。段 1 はボタンだけ、段 2 で音声・文字の自由入力）を作る。順番は REQ の「作る順番」
   - X-1〜X-3 と X-4 の配布は済み（kit-requests・kit-geo `placesFor`、タイルの用事の層 `errands` は開発用と本番の両方、platform 2.115.0。SanpoGuide 1.33.0・CycleGuide 1.33.0・TabiGuide 1.6.0 をクローズドテストまで。CycleGuide は止まっているときだけボタン）
-  - 段 3（候補へ向かう間と着いたときの声かけ、向かう先の紹介、向かう間の語りの控え方。D-12〜D-20・F-25〜F-40）は承認済み。X-8（道の合図・声かけの定型文・話す順番、platform 2.119.0）と X-9（向かう先の紹介と着いたときの情報、platform 2.120.0。紹介は根拠で満ちた話の段 1 と同じ版）は済み。X-10（向かう間は道から 50 m 以内のスポットだけ・新しい雑談なし、着いたあとは安全の知らせだけ、その間は記録の `quiet_start`・`quiet_end`（`why`）で黙っていた時間の割合から除く、紹介の根拠と間に合ったかの記録）は platform 2.124.0（kit-geo `DestinationFocus`・kit-walk）で、3 アプリの main に入った（CycleGuide の走行、集計道具の向かう先の数）。X-11 のエミュレータの確認（AC-12）は 3 アプリで済み。残りは実機での確認（AC-13、開発者）と、次のまとめたリリースでの配布
+  - 段 3（候補へ向かう間と着いたときの声かけ、向かう先の紹介、向かう間の語りの控え方。D-12〜D-20・F-25〜F-40）は承認済み。X-8（道の合図・声かけの定型文・話す順番、platform 2.119.0）と X-9（向かう先の紹介と着いたときの情報、platform 2.120.0。紹介は根拠で満ちた話の段 1 と同じ版）は済み。X-10（向かう間は道から 50 m 以内のスポットだけ・新しい雑談なし、着いたあとは安全の知らせだけ、その間は記録の `quiet_start`・`quiet_end`（`why`）で黙っていた時間の割合から除く、紹介の根拠と間に合ったかの記録）は platform 2.124.0（kit-geo `DestinationFocus`・kit-walk）で、3 アプリの main に入った（CycleGuide の走行、集計道具の向かう先の数）。X-11 のエミュレータの確認（AC-12）は 3 アプリで済み。SanpoGuide 1.35.0・CycleGuide 1.35.0・TabiGuide 1.8.0 をクローズドテストまで出した。残りは実機での確認（AC-13、開発者）
   - X-4 の残り: 利用者の記録がたまったら、種類の表を見直す（U-6）。3 アプリの記録の集計道具（SanpoGuide・TabiGuide の `analyze_walks.py`、CycleGuide の `analyze-rides.py`）で要望を数える
   - 段 2（音声・文字の自由入力）の配布は済み（X-5〜X-7。core-prompt `common/request/system`、中継の `kind: request` は開発用と本番の両方、platform 2.117.1。SanpoGuide 1.34.0・CycleGuide 1.34.0・TabiGuide 1.7.0 をクローズドテストまで。エミュレータで 3 アプリの英語の文を確かめた）
   - 実機で日本語の文字と声で頼めることを確かめた（AC-8）
-  - 要望の様子の幅は地図のボタンの列の手前まで（platform 2.117.2）。声を英語・中国語でも聞く（端末の音声認識の呼び名で頼み、ない言語は取り寄せる。2.118.0）。3 アプリの取り込みと配布は次のリリース
+  - 要望の様子の幅は地図のボタンの列の手前まで（platform 2.117.2）。声を英語・中国語でも聞く（端末の音声認識の呼び名で頼み、ない言語は取り寄せる。2.118.0）。SanpoGuide 1.35.0・CycleGuide 1.35.0・TabiGuide 1.8.0 で配った
 
 ## その場の素材（スタジオ・一言）
 
