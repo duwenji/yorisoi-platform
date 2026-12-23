@@ -1,5 +1,8 @@
 package io.github.duwenji.yorisoi.kit.geo
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -27,6 +30,7 @@ class EventTilesTest {
     private val here = Geohash.encode(35.0, 139.0, 5)
 
     private var down = false
+    private var slow = false
     private var until = "2026-12-18"
     private val etag get() = "\"$until\""
     private val requests = mutableListOf<String>()
@@ -40,7 +44,8 @@ class EventTilesTest {
             return@addInterceptor builder.code(500).message("Error").body("".toResponseBody(null)).build()
         }
         val path = request.url.encodedPath
-        requests += path
+        synchronized(requests) { requests += path }
+        if (slow) Thread.sleep(300)
         val hash = path.substringAfterLast('/').removeSuffix(".json")
         when {
             down -> builder.code(500).message("Error").body("".toResponseBody(null)).build()
@@ -71,6 +76,16 @@ class EventTilesTest {
     )
 
     private val point = LatLon(35.0, 139.0)
+
+    @Test
+    fun `a tile wanted by several at once is asked for once`() = runBlocking {
+        slow = true
+        val spots = repository()
+        val all = (1..4).map { async(Dispatchers.IO) { spots.localEvents(point) } }.awaitAll()
+        assertTrue(all.all { got -> got.map { it.id } == listOf("131083:1", "131083:2") })
+        assertEquals(1, requests.count { it == "/v1/events/$here.json" })
+        assertEquals(requests.size, requests.toSet().size)
+    }
 
     @Test
     fun `the events come from the tiles around, a tile with none is no error, and Overpass is not asked`() = runBlocking {
