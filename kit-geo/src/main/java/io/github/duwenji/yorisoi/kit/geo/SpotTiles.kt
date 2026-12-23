@@ -26,7 +26,12 @@ import java.util.concurrent.TimeUnit
 class SpotTiles(
     baseUrl: String,
     private val userAgent: String,
-    private val http: OkHttpClient = OkHttpClient.Builder().callTimeout(10, TimeUnit.SECONDS).build(),
+    // The whole call's limit covers the body too: a 200 KB tile over a weak mobile link (17 KB/s) takes
+    // about 12 seconds, and a 10-second limit cut every try short, so the tile was never had.
+    private val http: OkHttpClient = OkHttpClient.Builder()
+        .callTimeout(40, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .build(),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val base = baseUrl.trimEnd('/')
