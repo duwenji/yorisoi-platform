@@ -7,6 +7,7 @@ import io.github.duwenji.yorisoi.core.agent.ToolDef
 import io.github.duwenji.yorisoi.core.agent.Turn
 import io.github.duwenji.yorisoi.core.prompt.CommonPrompts
 import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.JapaneseHan
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
 import kotlin.coroutines.cancellation.CancellationException
@@ -187,7 +188,9 @@ class AiGateway(
             throw changed
         }
         report(text, null)
-        return Generated(if (data) text else OutputCheck.spoken(text), generated.reviewId)
+        // A simplified character now and then slips into Japanese (「博物馆」): put back to the Japanese form.
+        val spoken = OutputCheck.spoken(text).let { if (spokenIn == AppLanguage.JA) JapaneseHan.fromSimplified(it) else it }
+        return Generated(if (data) text else spoken, generated.reviewId)
     }
 
     /**

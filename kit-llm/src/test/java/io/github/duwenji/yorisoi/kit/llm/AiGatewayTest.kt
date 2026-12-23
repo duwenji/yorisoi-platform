@@ -52,6 +52,16 @@ class AiGatewayTest {
     }
 
     @Test
+    fun `a simplified character in a Japanese reply is put to its Japanese form, a Chinese reply keeps it`() = runBlocking {
+        reply("ちょっと不思議な博物馆が近づいてきますよ。")
+        assertEquals("ちょっと不思議な博物館が近づいてきますよ。", gateway.generate(Purpose.CHAT, "system", "user"))
+        assertEquals("ちょっと不思議な博物馆が近づいてきますよ。", calls.single().reply)
+        gateway.language = { AppLanguage.ZH_HANS }
+        reply("前面就是博物馆。")
+        assertEquals("前面就是博物馆。", gateway.generate(Purpose.CHAT, "system", "user"))
+    }
+
+    @Test
     fun `a reply with contact details is recorded as such, the caller decides`() = runBlocking {
         reply("詳しくは https://example.com で")
         gateway.generate(Purpose.GUIDE, "system", "user")

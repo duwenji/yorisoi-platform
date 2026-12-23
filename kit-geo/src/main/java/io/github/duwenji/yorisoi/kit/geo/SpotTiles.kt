@@ -3,6 +3,8 @@ package io.github.duwenji.yorisoi.kit.geo
 import android.util.Log
 import io.github.duwenji.yorisoi.core.format.SpotKind
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -26,12 +28,7 @@ import java.util.concurrent.TimeUnit
 class SpotTiles(
     baseUrl: String,
     private val userAgent: String,
-    // The whole call's limit covers the body too: a 200 KB tile over a weak mobile link (17 KB/s) takes
-    // about 12 seconds, and a 10-second limit cut every try short, so the tile was never had.
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(40, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = spotTilesHttp().build(),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val base = baseUrl.trimEnd('/')
@@ -175,13 +172,30 @@ class SpotTiles(
     /** A tile read, or null; [asked] when the server answered just now, [failed] when it couldn't be asked. */
     private class Got(val tile: Tile?, val asked: Boolean, val failed: Boolean = false)
 
+    /**
+     * One tile is asked for once at a time: the talk, the map and a request often want the same tile at the same
+     * moment, and each asking the server for it (four times at once for an events tile) only wastes the link.
+     * The ones that waited read what the first got.
+     */
+    private val asking = mutableMapOf<String, Mutex>()
+
     private suspend fun tile(layer: String, hash: String, store: SpotTileStore?, freshMs: Long, forceRefresh: Boolean): Got {
         val key = "$layer/$hash"
+        val since = now()
+        val lock = synchronized(asking) { asking.getOrPut(key) { Mutex() } }
+        return lock.withLock { tileNow(key, layer, hash, store, freshMs, forceRefresh, since) }
+    }
+
+    /** [tile], once no one else is asking for it; a tile got after [since] counts as refreshed. */
+    private suspend fun tileNow(
+        key: String, layer: String, hash: String, store: SpotTileStore?, freshMs: Long, forceRefresh: Boolean, since: Long,
+    ): Got {
         if (synchronized(memory) { key in outOfRange }) return Got(null, asked = false)
         val kept = synchronized(memory) { memory[key] } ?: store?.read(layer, hash)?.let { k ->
             read(layer, hash, k.body, k.etag, k.fetchedAt).also { if (it == null) store.delete(layer, hash) }
         }?.also(::remember)
-        if (kept != null && !forceRefresh && now() - kept.fetchedAt <= freshMs) return Got(kept, asked = false)
+        val refreshed = forceRefresh && kept != null && kept.fetchedAt > since
+        if (kept != null && (!forceRefresh || refreshed) && now() - kept.fetchedAt <= freshMs) return Got(kept, asked = false)
         val usable = kept?.takeIf { now() - it.fetchedAt <= SpotCache.MAX_AGE_MS }
         val answer = try {
             fetch(layer, hash, kept?.etag)
@@ -366,6 +380,15 @@ class SpotTiles(
  * Spot tiles kept on the device, in [SpotCache]'s folder so that clearing it clears them too:
  * each layer of each tile as it came, beside when it was fetched and its ETag.
  */
+/**
+ * The operator's tiles' time limits, for [SpotTiles] and for an app that adds its record of each tile. The whole
+ * call's limit covers the body too: a 200 KB tile over a weak mobile link (17 KB/s) takes about 12 seconds, and a
+ * 10-second limit cut every try short, so the tile was never had.
+ */
+fun spotTilesHttp(): OkHttpClient.Builder = OkHttpClient.Builder()
+    .callTimeout(40, TimeUnit.SECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+
 internal class SpotTileStore(
     private val dir: File,
     private val now: () -> Long,
