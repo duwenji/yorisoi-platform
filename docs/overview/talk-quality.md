@@ -41,7 +41,7 @@ AI の役割の分け方と実演の枠は [AI-ROLES](ai-roles.md) H-6、話す�
 | P-12 | 共通の枠を変えたときは、両アプリで同じ記録を流し直し（エミュレータと送り直し）、受入条件の数を比べてから版を出す | 片方の記録から直した内容が、もう片方の話も変える |
 | P-13 | 根拠がなく、移る先の話題（P-1）もないときは黙る。根拠のない一般の話で空白を埋めない | 開発者の決定（2026-12-22）。根拠のない話より、次の根拠のある話を待つ |
 | P-14 | 解説に渡す OSM のタグを広げる。今の `historic`・`tourism`・`amenity`・`religion`・`denomination`・`leisure`・`natural`・`heritage`・`start_date`・`architect`・`description`・`inscription`・`species`・`opening_hours`・`website`・`ele` と名前に、`cuisine`・`subject`・`artist_name`・`artwork_type`・`memorial`・`memorial:type`・`material`・`operator`・`old_name`・`name:etymology`・`opening_date`・`bridge:name`・`height`・`historic:period` を足す（kit-walk `GuidePrompt`） | 句碑の碑文、像の作者、橋の旧名、料理の種類は、タグにあっても届いていなかった |
-| P-15 | 根拠の少ないスポット（名前と種類とタグ 2 つ以下で、参考の文章・資料・地図データの情報・調べた手がかりがない）の解説には、その場所を含む町・川・街道の参考の文章（`AreaRef`）を 1 つ、「土地の話」として渡す。スポットの事実としては話さず、土地の話として話す | 公園・橋・記念碑の多くは、町の成り立ちや川の歴史で語れる。根拠のある話題へ移る先になる（P-1） |
+| P-15 | 根拠の少ないスポット（名前と種類とタグ 2 つ以下で、参考の文章・資料・地図データの情報・調べた手がかりがない。地図データの情報が読みだけなら、ないものとする）の解説には、その場所を含む町・川・街道の参考の文章（`AreaRef`）を 1 つ、「土地の話」として渡す。スポットの事実としては話さず、土地の話として話す | 公園・橋・記念碑の多くは、町の成り立ちや川の歴史で語れる。根拠のある話題へ移る先になる（P-1） |
 | P-16 | 話に渡す根拠は、運営のタイル（[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md)・[REQ-WIKIDATA](../requirements/REQ-WIKIDATA.md)）と準備役（[AGENT](agent.md)）でも増やす。検索サービスは使わず、根拠の少ない解説の割合（S-10）がまだ多ければ、公の出どころだけを返す検索を別に考える | 持っているものを使い切るのが先。検索は費用・規約・注入の危険が大きい |
 
 ### 共通の枠の組み立て

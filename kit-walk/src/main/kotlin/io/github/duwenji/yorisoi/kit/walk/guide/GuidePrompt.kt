@@ -94,10 +94,11 @@ object GuidePrompt {
 
     /**
      * Whether the spot has little to go on (platform TALK-QUALITY P-15): no ground, 参考の文章, map data or researched
-     * hint, and no more than two of its tags (its name aside) that tell of it.
+     * hint, and no more than two of its tags (its name aside) that tell of it. The map data's reading alone tells
+     * nothing of the spot, so a spot whose only map data is its reading is thin too.
      */
     fun thin(poi: Poi, grounds: List<Ground>, researched: List<Map<String, Any?>>?, refs: List<SpotRef>): Boolean =
-        grounds.isEmpty() && researched.isNullOrEmpty() && refs.isEmpty() && facts(poi) == null &&
+        grounds.isEmpty() && researched.isNullOrEmpty() && refs.isEmpty() && SpotFacts.of(poi).details.isEmpty() &&
             poi.tags.keys.count { it in USEFUL_TAGS } <= 2
 
     private val LAND_KINDS = mapOf(AreaRef.Kind.TOWN to "町", AreaRef.Kind.RIVER to "川", AreaRef.Kind.ROAD to "街道")

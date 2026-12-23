@@ -41,6 +41,14 @@ class GroundedVarsTest {
     }
 
     @Test
+    fun `a spot whose only map data is its reading is thin`() {
+        val bridge = Poi("way/4", "新大橋", 35.69, 139.79, "橋", mapOf("bridge" to "yes", "name" to "新大橋", "name:ja-Hira" to "しんおおはし"))
+        assertTrue(GuidePrompt.thin(bridge, emptyList(), null, emptyList()))
+        val dated = bridge.copy(tags = bridge.tags + ("start_date" to "1912"))
+        assertFalse(GuidePrompt.thin(dated, emptyList(), null, emptyList()))
+    }
+
+    @Test
     fun `the land's story goes in as its own part`() {
         @Suppress("UNCHECKED_CAST")
         val land = GuidePrompt.spotVars(park, null, land = town)["land"] as Map<String, Any?>
