@@ -16,12 +16,12 @@
 
 - [x] core-format に `Activity.TRAVEL`・`AppIds.TABIGUIDE`（マイナー版）
 - [x] GitHub に `yorisoi-tabiguide` を作り、要件（REQ-TABIGUIDE）を書く。最初の版は SanpoGuide と同じ機能に、名所を先に話す・よく通る道はオフ・施設に観光案内所とコインロッカー・内蔵の「標準」（旅行者向け）を加える
-- [ ] SanpoGuide のアプリ側のコードのうち TabiGuide に要るものを platform に移す（yorisoi-tabiguide docs/design/architecture.md）。段 1（3 つのアプリで共通）は済み。段 2a（`core-walk-prompts`・`kit-walk` の散策の部品・常駐サービス・アプリの組み立て `WalkApplication`・`WalkProfile`）と段 2b（画面・`WalkActivity`）は済み。段 3 の 1 つ目（`WalkProfile` の `facilities`・`frequentWays`・`landmarksFirst`、kit-geo の観光案内所・コインロッカー）は済み。次は TabiGuide の骨組み
-- [ ] console: スポットのタイルに観光案内所（`TOURIST_INFO`）とコインロッカー（`LUGGAGE_LOCKER`）を入れる（API-SPOT-TILES。`build.sh` の `tags-filter` と `make_tiles.py` の `FACILITIES`）
-- [ ] console: SanpoGuide のプロンプト・パックを `core-walk-prompts` を使う版に上げるとき、validator の `Prompts.Agent.SYSTEM` を `WalkPrompts.Agent.SYSTEM` に直す
+- [x] SanpoGuide のアプリ側のコードのうち TabiGuide に要るものを platform に移す（yorisoi-tabiguide docs/design/architecture.md）。段 1（3 つのアプリで共通）は済み。段 2a（`core-walk-prompts`・`kit-walk` の散策の部品・常駐サービス・アプリの組み立て `WalkApplication`・`WalkProfile`）と段 2b（画面・`WalkActivity`）は済み。段 3 の 1 つ目（`WalkProfile` の `facilities`・`frequentWays`・`landmarksFirst`、kit-geo の観光案内所・コインロッカー）と TabiGuide の骨組みは済み
+- [x] console: スポットのタイルに観光案内所（`TOURIST_INFO`）とコインロッカー（`LUGGAGE_LOCKER`）を入れる（API-SPOT-TILES。`build.sh` の `tags-filter` と `make_tiles.py` の `FACILITIES`）
+- [x] console: validator の準備役の見本は `WalkPrompts.Agent.SYSTEM` を使う（SanpoGuide・TabiGuide）
 - [x] console: validator にプロンプト・パックと `travel` の見本、中継の `packages`、`appStageVersions`
-- [ ] yorisoi-channels: 浅草界隈ガイドの `activities` に `travel` を足した版を申請する
-- [ ] Google Play: アプリの作成、内部テスト→クローズドテスト、商品 `plus`、プライバシーポリシー（`site/`）
+- [x] yorisoi-channels: 浅草界隈ガイドの `activities` に `travel` を足した版（本番は版 7）
+- [x] Google Play: アプリの作成、内部テスト→クローズドテスト、商品 `plus`、プライバシーポリシー（`site/`）
 - [ ] 最初の版のあと、行く前の計画（回る場所を並べる）と地域のデータを先に落とす機能を要件にする。SanpoGuide でも役に立つなら両方に入れる
 
 ## 運営の AI（中継）
@@ -83,7 +83,7 @@
   - 2MB を超える素材集を宣言したチャンネルと、素材集を 6 個宣言したチャンネルが、古い版のアプリで「アプリの更新が必要」と出る
   - 開発用の管理システムで、上限を書いていないアカウントが 51 個目で `limit_reached` になる。20MB の素材集を申請して機械審査を通る
 - [ ] [REQ-CHANNEL-CONTROLS](requirements/REQ-CHANNEL-CONTROLS.md)（承認済。チャンネル提供者の回り込みのうち 5 点: 地域の外・ID で外す・きっかけの優先・地点の題材・地点の AI の解説と過ごし方ごとのきっかけ）を作る。順番は REQ の「作る順番」
-  - 段 1〜5 と、段 6 の AC-2〜AC-6 は済み（エミュレータ）。浅草 版 6・東京 版 3 は開発用に載り、本番の申請は SanpoGuide 1.29.1 (36)・CycleGuide 1.29.0 (35)・TabiGuide 1.2.1 (4) の公開のあと
+  - 段 1〜5 と、段 6 の AC-2〜AC-6 は済み（エミュレータ）。浅草界隈ガイド（版 7）・東京めぐりガイド（版 4）は本番に載っている
   - AC-1 が通らない。東京めぐりガイドで鎌倉の 6 場面を DeepSeek V3.2 と Haiku 4.5 で 6 回ずつ流すと、東京・江戸の話が 72 回中 8 回（地域の外の行がないと 13 回）。ほとんどが自転車の案内（名前だけの夷堂橋）で、「江戸城の外堀の橋」のように東京にいると思い込む。スポットの案内の依頼文に、いまいる場所が入っていないため。案内の依頼文に「いまいるあたりの町: 神奈川県鎌倉市雪ノ下」を足すと 72 回中 2 回で、残りは年代の作り話（「江戸時代から続く石橋」）だった。地域の外のとき、案内の依頼文にいまいるあたりの町と市区町村を入れるか決める（町の名前はタイルの `areas`・`places` から。市区町村をどこから取るかも決める）
 - [ ] [REQ-AREA-MATERIALS](requirements/REQ-AREA-MATERIALS.md)（承認済。町・川・街道を題材にした素材、素材集 30 個・`regions` 64 個、開発者のアカウントの上限 100・100）を作る。順番は REQ の「作る順番」。1〜4 と 5 の管理システムは済み（yorisoi 2.108.0、管理システムは開発用・本番に配備、3 アプリのプロンプトは SanpoGuide 6.2.0・CycleGuide 0.24.0・TabiGuide 0.4.0）。審査基準（F-17）も済み。残りは運営の上限（F-15）・6・7。使うのは yorisoi-channels の東京の水と治水（WATER-DESIGN）で、川・施設の素材集とエリアの素材集への追記はできている。申請は F-15 のあと
 - [ ] OSM で今戸神社（`way/1297460706`）の `name` が「Кошкин храм 今戸神社」になっている。アプリの地図と AI にこの名前で渡る。OSM を直すか決める（yorisoi-channels の `tools/checker` の `osm` で見つけた）
