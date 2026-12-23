@@ -106,10 +106,12 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
         for (line in lines.drop(first).map { it.trim() }.filter { it.isNotEmpty() }) {
             if (isMore(line)) more += StringBuilder(MORE.replace(line, "")) else more.lastOrNull()?.append(line)
         }
-        return Guide(
-            unnumbered(lines.take(first).joinToString("\n")),
-            more.map { unnumbered(it.toString()) }.filter { it.isNotEmpty() && usable(it) }.take(MAX_MORE),
-        )
+        val text = unnumbered(lines.take(first).joinToString("\n"))
+        val parts = more.map { unnumbered(it.toString()) }.filter { it.isNotEmpty() && usable(it) }
+        // The opening taken out by the review (TALK-QUALITY C-4) leaves the first more to open the narration: a
+        // narration never goes on air empty, with its more kept for later.
+        if (text.isBlank() && parts.isNotEmpty()) return Guide(parts.first(), parts.drop(1).take(MAX_MORE))
+        return Guide(text, parts.take(MAX_MORE))
     }
 
     /**
