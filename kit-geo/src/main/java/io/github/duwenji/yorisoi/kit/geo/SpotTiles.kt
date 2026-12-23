@@ -28,12 +28,7 @@ import java.util.concurrent.TimeUnit
 class SpotTiles(
     baseUrl: String,
     private val userAgent: String,
-    // The whole call's limit covers the body too: a 200 KB tile over a weak mobile link (17 KB/s) takes
-    // about 12 seconds, and a 10-second limit cut every try short, so the tile was never had.
-    private val http: OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(40, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .build(),
+    private val http: OkHttpClient = spotTilesHttp().build(),
     private val now: () -> Long = System::currentTimeMillis,
 ) {
     private val base = baseUrl.trimEnd('/')
@@ -385,6 +380,15 @@ class SpotTiles(
  * Spot tiles kept on the device, in [SpotCache]'s folder so that clearing it clears them too:
  * each layer of each tile as it came, beside when it was fetched and its ETag.
  */
+/**
+ * The operator's tiles' time limits, for [SpotTiles] and for an app that adds its record of each tile. The whole
+ * call's limit covers the body too: a 200 KB tile over a weak mobile link (17 KB/s) takes about 12 seconds, and a
+ * 10-second limit cut every try short, so the tile was never had.
+ */
+fun spotTilesHttp(): OkHttpClient.Builder = OkHttpClient.Builder()
+    .callTimeout(40, TimeUnit.SECONDS)
+    .readTimeout(30, TimeUnit.SECONDS)
+
 internal class SpotTileStore(
     private val dir: File,
     private val now: () -> Long,

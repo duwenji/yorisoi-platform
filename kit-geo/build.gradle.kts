@@ -57,6 +57,7 @@ dependencies {
     implementation(libs.okhttp)
 
     testImplementation(libs.junit)
+    testImplementation(libs.okhttp.mockwebserver)
     // The real org.json; Android's is a stub in local unit tests.
     testImplementation(libs.json)
 }
