@@ -706,7 +706,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
 
     /** The operator's tiles' settings (kit-geo `SpotTiles` defaults) plus a record of each tile asked for. */
     private fun tilesHttp(): OkHttpClient = OkHttpClient.Builder()
-        .callTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(40, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .addInterceptor(
             TimingInterceptor({ request, status, error, ms, body ->
                 diagnostics.event(
