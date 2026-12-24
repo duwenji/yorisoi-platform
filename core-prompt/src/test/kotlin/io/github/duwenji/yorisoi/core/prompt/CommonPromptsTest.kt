@@ -90,6 +90,8 @@ class CommonPromptsTest {
         val rewrite = CommonPrompts.read(CommonPrompts.Review.REWRITE)
         assertTrue(rewrite.contains("その文を削ってください"))
         assertFalse(rewrite.contains("同じくらいの長さを保って"))
+        // A line with every sentence taken out keeps its mark only (seen on 2026-12-24: «続き：二百番目の番号で作り直します。»).
+        assertTrue(rewrite.contains("その行には目印だけを残し、目印のあとには何も書かないでください"))
     }
 
     /** REQ-REQUESTS F-28: the introduction asks for 2 or 3 sentences of the facts given. */
