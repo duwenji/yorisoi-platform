@@ -55,11 +55,15 @@ object GroundingCheck {
         return remove(text, drop) to drop
     }
 
-    /** [text] without each of [sentences] where it is found, with the spaces it leaves tidied. */
+    /**
+     * [text] without each of [sentences] where it is found, with the spaces it leaves tidied. A sentence given with its
+     * line's mark (the reviewer quoting «続き：地名の後楽園は…») is taken out without the mark, so the rest of the line
+     * stays a line of its own and isn't read as part of the narration (seen on 2026-12-24).
+     */
     fun remove(text: String, sentences: List<String>): String {
         var out = text
         for (s in sentences) {
-            val t = s.trim()
+            val t = s.trim().let { it.substring(LINE_MARK.find(it)?.value?.length ?: 0) }.trim()
             if (t.isEmpty()) continue
             out = out.replace(t, "")
         }
@@ -70,8 +74,9 @@ object GroundingCheck {
     /**
      * A line after part of it was taken out: without the commas left at its start or doubled («不知不觉也走了八百米了»
      * taken out of «…了，今天…» left «，今天…»; seen on 2026-12-02 in Chinese) or after a full stop («。，心情…»,
-     * 2026-12-03), without a clause left hanging on a
-     * comma at its end, and empty when only marks are left.
+     * 2026-12-03), without a clause left hanging on a comma or a colon at its end, with a full stop for a semicolon left
+     * at its end (the clause before 「；」 is whole: «多是武家屋敷；» was read out on 2026-12-24 in Chinese), and empty
+     * when only marks are left.
      * A line's mark (「2-1：」) stays in front.
      */
     private fun tidy(line: String): String {
@@ -81,8 +86,13 @@ object GroundingCheck {
             .replace(COMMA_BEFORE_END, "$1")
             .replace(COMMA_AFTER_END, "$1")
             .trimStart { it in LEADING_PUNCTUATION }
+            .trimEnd()
+        when (body.lastOrNull()) {
+            '；' -> body = body.dropLast(1) + "。"
+            ';' -> body = body.dropLast(1) + "."
+        }
         // A clause left hanging on a comma («気温も12度くらいと冷えすぎず、» once its end was taken out): drop it.
-        if (body.trimEnd().lastOrNull()?.let { it in "，、," } == true) {
+        if (body.lastOrNull()?.let { it in "，、,：:" } == true) {
             body = body.substring(0, body.indexOfLast { it in "。．！？!?" } + 1)
         }
         return if (body.any { it.isLetterOrDigit() }) mark + body else mark.trimEnd()
@@ -118,7 +128,7 @@ object GroundingCheck {
     /** What a line may be left starting with after part of it was taken out. */
     private const val LEADING_PUNCTUATION = "，、,；;：: 　。．.！？!?"
     private val DOUBLED_COMMA = Regex("([，、,])[，、, 　]*[，、,]")
-    private val COMMA_BEFORE_END = Regex("[，、,][ 　]*([。．！？!?])")
+    private val COMMA_BEFORE_END = Regex("[，、,；;：:][ 　]*([。．！？!?])")
     private val COMMA_AFTER_END = Regex("([。．！？!?])[ 　]*[，、,]+[ 　]*")
 }
 

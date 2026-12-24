@@ -62,6 +62,29 @@ class GroundingCheckTest {
             GroundingCheck.remove("空气总是感觉分外清新。虽然城里的光会映亮夜空，但能这样清晰地看到星星，心情也会开阔起来。", listOf("虽然城里的光会映亮夜空，但能这样清晰地看到星星")),
         )
     }
+
+    @Test
+    fun `a clause left on a semicolon ends with a full stop and one left on a colon is dropped`() {
+        // Seen on 2026-12-24 in Chinese: «江户时代这里靠近江户城北侧，多是武家屋敷；» was read out.
+        assertEquals(
+            "1-2：江户时代这里靠近江户城北侧，多是武家屋敷。",
+            GroundingCheck.remove("1-2：江户时代这里靠近江户城北侧，多是武家屋敷；如今成了书香满街的地方，走起来还能想象出从前那条小路的影子。", listOf("如今成了书香满街的地方，走起来还能想象出从前那条小路的影子。")),
+        )
+        assertEquals("寺があります。", GroundingCheck.remove("寺があります；古い。", listOf("古い")))
+        assertEquals("It was built in 1913.", GroundingCheck.remove("It was built in 1913; it seats 490.", listOf("it seats 490.")))
+        assertEquals("寺があります。", GroundingCheck.remove("寺があります。見どころは二つ：本堂と庭です。", listOf("本堂と庭です。")))
+    }
+
+    @Test
+    fun `a sentence given with its line's mark is taken out and the mark stays`() {
+        // Seen on 2026-12-24: the reviewer quoted «続き：…ちなむものです。», and «その庭園は…» joined the narration.
+        val text = "劇場です。\n\n続き：地名の後楽園は、小石川後楽園にちなむものです。その庭園は今も文京区後楽に残っています。"
+        assertEquals(
+            "劇場です。\n\n続き：その庭園は今も文京区後楽に残っています。",
+            GroundingCheck.remove(text, listOf("続き：地名の後楽園は、小石川後楽園にちなむものです。")),
+        )
+        assertEquals("1-1：晴れたね。\n1-2：", GroundingCheck.remove("1-1：晴れたね。\n1-2：寺がある。", listOf("1-2：寺がある。")))
+    }
 }
 
 class ContentReviewTest {
