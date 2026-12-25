@@ -12,6 +12,11 @@ package io.github.duwenji.yorisoi.kit.voice
  * A few words of one kanji are misread when they stand alone, with no kanji before or after them:
  * the engine reads 仏 as フランス, as in 仏大統領. Those in [ALONE] are read as given there (P-7);
  * inside a word (仏滅・大仏) the engine reads them right, and they are left as they are.
+ *
+ * A few are misread right after kana: the engine reads 分 as ふん, as in 5分, also in 歩いた分 and
+ * その分. Those in [AFTER_KANA] are read as given there when kana comes before them and neither a
+ * kanji nor the kana of a verb (分かる・分ける・分かれ) comes after (P-8); after a digit or a kanji
+ * (5分・自分・半分) they are left as they are.
  */
 class Readings(entries: Map<String, Entry>) {
     /** A name's reading, and where it came from ([from]: for the developer mode's record, P-12). */
@@ -43,6 +48,9 @@ class Readings(entries: Map<String, Entry>) {
                 ?: ALONE[text[i]]
                     ?.takeIf { (i == 0 || !isKanji(text[i - 1])) && (i + 1 == text.length || !isKanji(text[i + 1])) }
                     ?.let { text[i].toString() to it }
+                ?: AFTER_KANA[text[i]]
+                    ?.takeIf { i > 0 && isKana(text[i - 1]) && (i + 1 == text.length || (!isKanji(text[i + 1]) && text[i + 1] !in VERB_KANA)) }
+                    ?.let { text[i].toString() to it }
             if (hit == null) {
                 out.append(text[i])
                 i++
@@ -61,6 +69,14 @@ class Readings(entries: Map<String, Entry>) {
 
         /** Words of one kanji and how they are read when they stand alone (P-7). */
         val ALONE: Map<Char, Entry> = mapOf('仏' to Entry("ほとけ", "word"))
+
+        /** Words of one kanji and how they are read right after kana (P-8). */
+        val AFTER_KANA: Map<Char, Entry> = mapOf('分' to Entry("ぶん", "word"))
+
+        /** The kana right after the kanji of a verb (分かる・分ける・分かつ・分れる), where [AFTER_KANA] is left as it is. */
+        private const val VERB_KANA = "かけちられりる"
+
+        private fun isKana(c: Char) = c in '\u3041'..'\u30FF'
 
         private fun isKanji(c: Char) = Character.UnicodeScript.of(c.code) == Character.UnicodeScript.HAN
     }
