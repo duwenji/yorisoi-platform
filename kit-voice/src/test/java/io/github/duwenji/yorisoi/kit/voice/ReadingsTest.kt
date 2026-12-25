@@ -53,4 +53,16 @@ class ReadingsTest {
         assertEquals("ほとけさまのお顔。大仏と仏像", spoken("仏さまのお顔。大仏と仏像"))
         assertEquals("ほとけ", spoken("仏"))
     }
+
+    @Test
+    fun `a word of one kanji right after kana is read as given, and left as it is after a digit or a kanji`() {
+        val applied = Readings.NONE.apply("歩いた分だけ、景色が変わる。")
+        assertEquals("歩いたぶんだけ、景色が変わる。", applied.text)
+        assertEquals(listOf(Readings.Replaced("分", "ぶん", "word")), applied.replaced)
+        assertEquals("そのぶん、ゆっくり。カロリーぶんは歩いた。", spoken("その分、ゆっくり。カロリー分は歩いた。"))
+        assertEquals("あと5分、10分ほど。自分の半分。", spoken("あと5分、10分ほど。自分の半分。"))
+        assertEquals("道が分かれる。ここで分ける。よく分る。", spoken("道が分かれる。ここで分ける。よく分る。"))
+        assertEquals("分だけ", spoken("分だけ"))
+        assertEquals("のぶん", spoken("の分"))
+    }
 }

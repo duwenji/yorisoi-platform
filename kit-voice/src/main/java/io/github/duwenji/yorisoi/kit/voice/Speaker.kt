@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicInteger
  * says so, and [installVoiceDataIntent] opens the engine's screen for adding one.
  *
  * With a Japanese voice, the names in [readings] are read as given there (PLACE-READINGS P-1・P-2),
- * and so are the words of one kanji in [Readings.ALONE] when they stand alone (P-7);
+ * and so are the words of one kanji in [Readings.ALONE] when they stand alone (P-7) and those in
+ * [Readings.AFTER_KANA] right after kana (P-8);
  * [onReplaced] hears what was put in, for the developer mode's record (P-12).
  *
  * @param locale the voice's language at first; [use] changes it (for Simplified Chinese, [Locale.CHINA])
