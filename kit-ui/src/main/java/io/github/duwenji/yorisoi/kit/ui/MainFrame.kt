@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -103,7 +104,7 @@ fun MainFrame(
         // The card isn't a list to pull up.
         sheetSwipeEnabled = cardKey == null && pullable,
         sheetContent = {
-            if (cardKey != null) Box(Modifier.onSizeChanged { peek = it.height }) { card() } else sheet(pulledUp) { peek = it }
+            if (cardKey != null) Box(Modifier.onSizeChanged { peek = it.height }.navigationBarsPadding()) { card() } else sheet(pulledUp) { peek = it }
         },
     ) { padding ->
         // The padding ends where the sheet begins: so does the map, keeping its center and its attribution in view.
