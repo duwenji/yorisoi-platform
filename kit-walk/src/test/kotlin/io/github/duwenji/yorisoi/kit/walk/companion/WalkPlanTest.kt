@@ -43,4 +43,10 @@ class WalkPlanTest {
         assertEquals(listOf(stop), plan.stops)
         assertTrue(plan.toggleStop(stop).stops.isEmpty())
     }
+
+    @Test
+    fun `the next walk begins with the choices but not the stops and the memo`() {
+        val plan = WalkPlan("temple", 60, 3, "memo", listOf(PlannedStop("a", "A", "temple", 35.0, 139.0)), Transport.BICYCLE)
+        assertEquals(WalkPlan("temple", 60, 3, transport = Transport.BICYCLE), plan.forNext())
+    }
 }

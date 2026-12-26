@@ -266,9 +266,8 @@
     <string name="ai_may_be_wrong">AI の発言には誤りがありえます。事実は、現地の案内板や公式の情報で確かめてください</string>
     <string name="card_walking">散策中　%1$s分・%2$skm・案内%3$sか所</string>
     <string name="card_review">散策の振り返り</string>
-    <string name="plan_title">散策プラン</string>
-    <string name="plan_start_without">プランなしですぐ開始</string>
-    <string name="plan_start_with">このプランで散策を開始</string>
+    <string name="plan_more_theme">テーマ・距離・立ち寄り先を選ぶ</string>
+    <string name="plan_more">距離・立ち寄り先を選ぶ</string>
     <string name="plan_theme">テーマ</string>
     <string name="plan_transport">移動の手段</string>
     <string name="plan_transport_walk">徒歩</string>
@@ -283,11 +282,6 @@
     <string name="plan_candidates">立ち寄り候補</string>
     <string name="plan_location_off">位置情報がオフのため、周辺の候補を取得できません。設定を確認してください。</string>
     <string name="plan_no_candidates">周辺に候補スポットがありません。候補なしでも散策を開始できます。</string>
-    <string name="plan_chosen">選択した立ち寄り先</string>
-    <string name="plan_tap_map">地図のスポットをタップして立ち寄り先に追加・解除できます。</string>
-    <string name="plan_nearby">周辺スポット</string>
-    <string name="plan_distance_m">・%1$sm</string>
-    <string name="plan_selected">選択済み</string>
     <string name="card_waiting">歩きはじめたら話しかけますね</string>
     <string name="card_more">詳しく見る</string>
     <string name="card_report">この発言を知らせる</string>

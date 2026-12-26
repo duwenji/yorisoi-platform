@@ -266,9 +266,8 @@
     <string name="ai_may_be_wrong">What the AI says may be wrong. Check facts against the signs on site and official information</string>
     <string name="card_walking">Walking　%1$s min · %2$s km · spots: %3$s</string>
     <string name="card_review">Looking back on the walk</string>
-    <string name="plan_title">Walk plan</string>
-    <string name="plan_start_without">Start now without a plan</string>
-    <string name="plan_start_with">Start the walk with this plan</string>
+    <string name="plan_more_theme">Choose a theme, distance or stops</string>
+    <string name="plan_more">Choose a distance or stops</string>
     <string name="plan_theme">Theme</string>
     <string name="plan_transport">Getting around</string>
     <string name="plan_transport_walk">On foot</string>
@@ -283,11 +282,6 @@
     <string name="plan_candidates">Stops to choose from</string>
     <string name="plan_location_off">Location is off, so candidates nearby can\'t be found. Check the settings.</string>
     <string name="plan_no_candidates">No candidate spots nearby. You can start the walk without them.</string>
-    <string name="plan_chosen">Stops chosen</string>
-    <string name="plan_tap_map">Tap a spot on the map to add it as a stop or take it off.</string>
-    <string name="plan_nearby">Spots nearby</string>
-    <string name="plan_distance_m">" · %1$s m"</string>
-    <string name="plan_selected">Chosen</string>
     <string name="card_waiting">I\'ll talk once you start walking</string>
     <string name="card_more">See more</string>
     <string name="card_report">Report this line</string>

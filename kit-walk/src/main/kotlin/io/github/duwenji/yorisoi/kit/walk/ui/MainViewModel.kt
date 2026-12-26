@@ -82,6 +82,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -179,19 +181,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _planDraft = MutableStateFlow(WalkPlan())
     val planDraft: StateFlow<WalkPlan> = _planDraft.asStateFlow()
 
-    /** Whether the user chose the transport in the plan since the app opened: then the last walk's no longer counts. */
-    private var transportChosen = false
+    /** Whether anything was chosen for a walk since the app opened: then the last walk's choices no longer count. */
+    private var planTouched = false
 
     init {
-        // How the last walk was gone about, kept with it, is the plan's to begin with (platform RIDING R-11); the
-        // history is read after the app opens.
-        if (app.profile.transports) {
-            viewModelScope.launch {
-                app.history.walks.collect { walks ->
-                    if (!transportChosen) _planDraft.update { it.copy(transport = walks.firstOrNull()?.plan?.transport ?: Transport.WALK) }
-                }
+        // Chosen as before the last walk, to begin with (platform RIDING R-11).
+        viewModelScope.launch {
+            val last = withContext(Dispatchers.IO) { runCatching { app.lastWalkPlan.load() }.getOrNull() }
+            if (last != null) {
+                beginWith(last)
+            } else {
+                // Before any was kept: as the last walk's record says; the history is read after the app opens.
+                app.history.walks.collect { walks -> walks.firstOrNull()?.let { beginWith(it.plan) } }
             }
         }
+    }
+
+    private fun beginWith(last: WalkPlan) {
+        if (!planTouched) _planDraft.value = last.forNext().let { if (app.profile.transports) it else it.copy(transport = Transport.WALK) }
     }
 
     val suggestions: StateFlow<List<SpotCandidate>> = combine(spots, planDraft) { nearby, plan ->
@@ -207,14 +214,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val transports: Boolean get() = app.profile.transports
 
     fun updatePlan(transform: (WalkPlan) -> WalkPlan) {
-        val before = _planDraft.value.transport
+        planTouched = true
         _planDraft.update(transform)
-        if (_planDraft.value.transport != before) transportChosen = true
     }
 
-    fun resetPlanDraft() {
-        // The transport chosen last stays for the next walk (platform RIDING R-11).
-        _planDraft.value = WalkPlan(transport = _planDraft.value.transport)
+    /** A walk started with the draft: the next begins with the same choices. */
+    fun planStarted() {
+        updatePlan(WalkPlan::forNext)
+        val next = _planDraft.value
+        // Not kept, only the next walk's choices start over.
+        app.appScope.launch(Dispatchers.IO) { runCatching { app.lastWalkPlan.save(next) }.onFailure { Log.w(TAG, "Could not keep the walk's choices", it) } }
     }
 
     val facilities: StateFlow<List<FacilityItem>> = combine(app.spots.facilities, app.spots.location) { list, loc ->

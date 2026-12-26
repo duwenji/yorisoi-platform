@@ -266,9 +266,8 @@
     <string name="ai_may_be_wrong">AI의 발언에는 오류가 있을 수 있습니다. 사실은 현지 안내판이나 공식 정보로 확인해 주세요</string>
     <string name="card_walking">산책 중　%1$s분・%2$skm・안내 %3$s곳</string>
     <string name="card_review">산책 돌아보기</string>
-    <string name="plan_title">산책 계획</string>
-    <string name="plan_start_without">계획 없이 바로 시작</string>
-    <string name="plan_start_with">이 계획으로 산책 시작</string>
+    <string name="plan_more_theme">테마·거리·들를 곳 고르기</string>
+    <string name="plan_more">거리·들를 곳 고르기</string>
     <string name="plan_theme">테마</string>
     <string name="plan_transport">이동 수단</string>
     <string name="plan_transport_walk">도보</string>
@@ -283,11 +282,6 @@
     <string name="plan_candidates">들를 곳 후보</string>
     <string name="plan_location_off">위치 정보가 꺼져 있어 주변 후보를 가져올 수 없습니다. 설정을 확인해 주세요.</string>
     <string name="plan_no_candidates">주변에 후보 장소가 없습니다. 후보 없이도 산책을 시작할 수 있습니다.</string>
-    <string name="plan_chosen">선택한 들를 곳</string>
-    <string name="plan_tap_map">지도의 장소를 탭하여 들를 곳에 추가하거나 해제할 수 있습니다.</string>
-    <string name="plan_nearby">주변 장소</string>
-    <string name="plan_distance_m">" · %1$sm"</string>
-    <string name="plan_selected">선택됨</string>
     <string name="card_waiting">걷기 시작하면 말을 걸게요</string>
     <string name="card_more">자세히 보기</string>
     <string name="card_report">이 발언 알리기</string>

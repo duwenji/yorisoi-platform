@@ -367,6 +367,10 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         private set
     lateinit var activeWalkPlan: ActiveWalkPlanStore
         private set
+
+    /** What was chosen before the last walk, for the next to begin with: kept whether or not the walk's record is. */
+    lateinit var lastWalkPlan: ActiveWalkPlanStore
+        private set
     lateinit var companion: WalkCompanion
         private set
     /** The material the walk and the screens use, from the producers (MATERIALS). */
@@ -600,6 +604,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         areaTalks = AreaTalks(File(filesDir, "area-talks.json"))
         if (profile.frequentWays) WayPrefetchWorker.scheduleDaily(this)
         activeWalkPlan = ActiveWalkPlanStore(File(filesDir, "active_walk_plan.json"))
+        lastWalkPlan = ActiveWalkPlanStore(File(filesDir, "last_walk_plan.json"))
         mood = MoodSource(spots, feed.weather, appScope)
         skies = Skies(
             where = { spots.location.value?.let { it.latitude to it.longitude } },
