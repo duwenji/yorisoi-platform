@@ -245,11 +245,11 @@ fun SpotMap(
         // A single point is only where the walk began; the position dot already shows it.
         // The lists are replaced only when the walk has grown, so this skips most updates.
         if (!sameParts(walkedParts, markers.walkedParts)) {
-            markers.walked = walkedParts.filter { it.size >= 2 }.map { wayLine(map, it, density, dashed = false) }
+            markers.walked = wayLines(map, walkedParts, density, dashed = false)
             markers.walkedParts = walkedParts
         }
         if (!sameParts(rode, markers.rodeParts)) {
-            markers.rode = rode.filter { it.size >= 2 }.map { wayLine(map, it, density, dashed = true) }
+            markers.rode = wayLines(map, rode, density, dashed = true)
             markers.rodeParts = rode
         }
         // Under the way ahead, which matters more while walking.
@@ -461,15 +461,26 @@ private const val VIEWPORT_SETTLE_MS = 600L
 private fun sameParts(parts: List<List<LatLon>>, drawn: List<List<LatLon>>?): Boolean =
     drawn != null && parts.size == drawn.size && parts.indices.all { parts[it] === drawn[it] }
 
-/** A line of the way gone: solid on foot or by bicycle, dashed by vehicle (platform RIDING R-9). */
-private fun wayLine(map: MapView, points: List<LatLon>, density: Float, dashed: Boolean) = Polyline(map).apply {
-    outlinePaint.color = WALKED_COLOR
-    outlinePaint.strokeWidth = (if (dashed) 3 else 4) * density
-    outlinePaint.strokeCap = if (dashed) Paint.Cap.BUTT else Paint.Cap.ROUND
-    outlinePaint.strokeJoin = Paint.Join.ROUND
-    if (dashed) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
-    infoWindow = null
-    setPoints(points.map { GeoPoint(it.lat, it.lon) })
+/**
+ * The way gone, [parts], for the map: two lines side by side, as the companion and the user went, or one
+ * dashed line for the parts by vehicle (platform RIDING R-9). Each is painted over a white edge, which keeps
+ * it apart from the roads of the map. One layer of all the parts after another, so they meet cleanly.
+ */
+private fun wayLines(map: MapView, parts: List<List<LatLon>>, density: Float, dashed: Boolean): List<Polyline> {
+    val points = parts.filter { it.size >= 2 }.map { part -> part.map { GeoPoint(it.lat, it.lon) } }
+    fun layer(color: Int, widthDp: Float, dash: Boolean = false) = points.map { part ->
+        Polyline(map).apply {
+            outlinePaint.color = color
+            outlinePaint.strokeWidth = widthDp * density
+            outlinePaint.strokeCap = if (dash) Paint.Cap.BUTT else Paint.Cap.ROUND
+            outlinePaint.strokeJoin = Paint.Join.ROUND
+            if (dash) outlinePaint.pathEffect = DashPathEffect(floatArrayOf(8 * density, 6 * density), 0f)
+            infoWindow = null
+            setPoints(part)
+        }
+    }
+    return if (dashed) layer(WAY_EDGE_COLOR, 5f) + layer(WAY_COLOR, 3f, dash = true)
+    else layer(WAY_EDGE_COLOR, 9f) + layer(WAY_COLOR, 7f) + layer(WAY_GAP_COLOR, 2f)
 }
 
 /**
@@ -535,8 +546,10 @@ private fun reportViewportOf(
     report(map.zoomLevelDouble.toInt(), box.latNorth, box.latSouth, box.lonEast, box.lonWest)
 }
 private const val ROUTE_COLOR = 0xCC1E88E5.toInt()
-/** The way walked: apart from the blue of the way ahead and the position dot. */
-private const val WALKED_COLOR = 0xB3D81B60.toInt()
+/** The way gone: yorisoi's green, apart from the blue of the way ahead and the position dot. */
+private const val WAY_COLOR = 0xFF2E7D32.toInt()
+private const val WAY_GAP_COLOR = 0xFFFFFFFF.toInt()
+private const val WAY_EDGE_COLOR = 0xD9FFFFFF.toInt()
 
 /** A filled circle with a white rim: 16dp, or 26dp with a thicker rim when [selected]. */
 private fun drawSpotIcon(context: Context, color: Int, selected: Boolean): Drawable {

@@ -54,14 +54,14 @@ class WayWords private constructor(private val walk: Boolean) {
     /** What the list says while it is empty. */
     internal val empty: String get() = if (walk) {
         localized(
-            "まだありません。同じ道を 3 回歩くと、よく通る道になります。散歩の履歴から作ることもできます。",
+            "まだありません。同じ道を 3 回歩くと、よく通る道になります。散策の記録から作ることもできます。",
             "None yet. Walk the same way three times and it becomes a frequent way. You can also make one from a walk in the history.",
             "还没有。同一条路走 3 次，就会成为常走的路。也可以从散步记录中创建。",
             "아직 없습니다. 같은 길을 3번 걸으면 자주 다니는 길이 됩니다. 산책 기록에서 만들 수도 있습니다.",
         )
     } else {
         localized(
-            "まだありません。同じ道を 3 回走ると、よく通る道になります。走行の履歴から作ることもできます。",
+            "まだありません。同じ道を 3 回走ると、よく通る道になります。走行の記録から作ることもできます。",
             "None yet. Ride the same way three times and it becomes a frequent way. You can also make one from a ride in the history.",
             "还没有。同一条路骑 3 次，就会成为常走的路。也可以从骑行记录中创建。",
             "아직 없습니다. 같은 길을 3번 달리면 자주 다니는 길이 됩니다. 주행 기록에서 만들 수도 있습니다.",
