@@ -19,12 +19,12 @@ class RegionalChannelsTest {
     private val lon = 139.7967
     private val here = Regions.geohash(lat, lon, 8)
 
-    private fun listed(id: String, name: String, regions: List<String>) = ListedChannel(
+    private fun listed(id: String, name: String, regions: List<String>, names: Map<String, String> = emptyMap()) = ListedChannel(
         id = id, version = 1, publisher = "sg1test", publisherName = "提供者", publisherChange = null,
         name = name, summary = "", description = null, lang = listOf("ja"), tags = emptyList(), regions = regions,
         icon = FileRef("https://example.com/i.png", "0"), pkg = PackageRef("https://example.com/p.zip", "0", 1, 1),
         approvedAt = Instant.EPOCH, media = emptyList(), resourcesSize = 0, activities = listOf("walk"),
-        genres = emptyList(), requires = emptyList(), minAppVersions = emptyMap(),
+        genres = emptyList(), requires = emptyList(), minAppVersions = emptyMap(), names = names,
     )
 
     private fun provider(id: String, vararg views: ListedView, enabled: Boolean = true, valid: Boolean = true) = ProviderView(
@@ -74,7 +74,7 @@ class RegionalChannelsTest {
         // The narrowest region's channel, and the other one that may be told about; the three-letter one doesn't count.
         assertEquals("asakusa-food", first.channel.channel.id)
         assertEquals(1, first.others)
-        assertEquals("この地域には「浅草のたべもの」のチャンネルがあります。ほかに1つあります。チャンネルの選択から使えます。", first.text)
+        assertEquals("この地域には「浅草のたべもの」のチャンネルがあります。ほかに1つあります。チャンネルの選択から使えます。", first.text(AppLanguage.JA))
         notices.told(first, "2026-11-26")
         assertEquals("asakusa-guide", notices.due(near, null, "2026-11-26")!!.channel.channel.id)
         notices.told(notices.due(near, null, "2026-11-26")!!, "2026-11-26")
@@ -95,7 +95,14 @@ class RegionalChannelsTest {
         assertEquals("This area has a channel, “浅草界隈ガイド”. There is one more. You can choose it from the channels.", RegionalNotice(near[0], 1).text(AppLanguage.EN))
         assertEquals("这一带有「浅草界隈ガイド」频道。另外还有2个。可以在频道选择中使用。", three.text(AppLanguage.ZH_HANS))
         assertEquals("이 지역에는 「浅草界隈ガイド」 채널이 있습니다. 그 밖에 2개가 더 있습니다. 채널 선택에서 사용할 수 있습니다.", three.text(AppLanguage.KO))
-        assertEquals(one.text, one.text(AppLanguage.JA))
+    }
+
+    @Test
+    fun `the channel is named in the language spoken, where it offers it`() {
+        val named = listed("asakusa-guide", "浅草界隈ガイド", listOf(here.take(5)), names = mapOf("en" to "Asakusa Area Guide"))
+        val notice = RegionalNotice(RegionalChannel("p", named, here.take(5), installed = false), 0)
+        assertEquals("This area has a channel, “Asakusa Area Guide”. You can choose it from the channels.", notice.text(AppLanguage.EN))
+        assertEquals("这一带有「浅草界隈ガイド」频道。可以在频道选择中使用。", notice.text(AppLanguage.ZH_HANS))
     }
 
     @Test
