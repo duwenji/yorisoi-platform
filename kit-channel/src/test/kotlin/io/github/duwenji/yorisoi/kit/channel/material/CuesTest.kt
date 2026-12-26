@@ -42,6 +42,9 @@ class CuesTest {
     private val day1 = java.time.ZonedDateTime.of(2026, 10, 11, 10, 0, 0, 0, tokyo).toInstant().toEpochMilli()
     private val hachimangu = TestSpot("way/123456", "鶴岡八幡宮", 35.3260, 139.5565, "shrine")
 
+    /** The app has found the shrine the cues name. */
+    private val found = SpotLocator { osm -> SpotPlace(hachimangu.lat, hachimangu.lon).takeIf { osm == hachimangu.id } }
+
     private val ownImage = png(1)
     private val gate = png(2)
     private val photo = png(3)
@@ -127,6 +130,22 @@ class CuesTest {
     private fun text(m: Material) = (m.content as Content.Text).text
 
     @Test
+    fun `a spot of the cue's name fires it only near the spot of its id (API-CHANNEL-PACKAGE spot name)`() {
+        val station = station(JSONArray().put(cue("walk", spotTrigger, speak("self#intro"))))
+        val media = station.materials!!.media
+        // Another place of that name 400m off (a station named after the shrine) is not the one meant.
+        val station400 = hachimangu.copy(id = "node/42", lat = hachimangu.lat + 0.0036)
+        assertNull(CueFinder(Memory(), found).spot(station.id, media, station400, mutableSetOf(), day1))
+        // Within 200m it is (the area and the node of one place).
+        val node = hachimangu.copy(id = "node/43", lat = hachimangu.lat + 0.0009)
+        assertEquals("walk", CueFinder(Memory(), found).spot(station.id, media, node, mutableSetOf(), day1)?.cue?.id)
+        // Where the app hasn't found the spot of the cue's id, a spot of its name isn't matched; its id still is.
+        val unknown = SpotLocator { null }
+        assertNull(CueFinder(Memory(), unknown).spot(station.id, media, node, mutableSetOf(), day1))
+        assertEquals("walk", CueFinder(Memory(), unknown).spot(station.id, media, hachimangu, mutableSetOf(), day1)?.cue?.id)
+    }
+
+    @Test
     fun `a spot cue fires by the spot's id or name, as often as its repeat allows`() {
         val station = station(JSONArray()
             .put(cue("walk", spotTrigger, speak("self#intro")))
@@ -134,7 +153,7 @@ class CuesTest {
             .put(cue("ever", pointTrigger, speak("self#intro"), repeat = "once")))
         val media = station.materials!!.media
         val memory = Memory()
-        val finder = CueFinder(memory) { tokyo }
+        val finder = CueFinder(memory, found) { tokyo }
         val walk = mutableSetOf<String>()
 
         val fire = finder.spot(station.id, media, hachimangu, walk, day1)!!
@@ -165,7 +184,7 @@ class CuesTest {
         val station = station(JSONArray()
             .put(cue("hello", JSONObject().put("type", "event").put("event", "start"), speak("self#intro")))
             .put(cue("bye", JSONObject().put("type", "event").put("event", "finish"), speak("self#intro"))))
-        val finder = CueFinder(Memory()) { tokyo }
+        val finder = CueFinder(Memory(), found) { tokyo }
         val fires = finder.events(station.id, station.materials!!.media, CueEvent.START, Subject.None, emptySet(), day1)
         assertEquals(listOf("hello"), fires.map { it.cue.id })
     }
@@ -178,7 +197,7 @@ class CuesTest {
             card("kamakura#photo", "self#old-photo"),
             JSONObject().put("as", "sheet").put("sources", JSONArray().put("self#gate").put("kamakura")),
         )))
-        val fire = CueFinder(Memory()).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
+        val fire = CueFinder(Memory(), found).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
         val shown = present(station, fire)
 
         assertEquals(listOf(PresentAs.SPEAK, PresentAs.CARD, PresentAs.SHEET), shown.map { it.presentAs })
@@ -197,7 +216,7 @@ class CuesTest {
         val cues = JSONArray().put(cue("hachimangu", spotTrigger, card("kamakura#photo", "self#old-photo"), card("kamakura", "builtin:ai-guide", "builtin:fallback-text")))
         // The photo wasn't fetched (a metered network): the channel's own photo stands in.
         val notFetched = station(cues, stored = emptyMap())
-        val fire = CueFinder(Memory()).spot(notFetched.id, notFetched.materials!!.media, hachimangu, emptySet(), day1)!!
+        val fire = CueFinder(Memory(), found).spot(notFetched.id, notFetched.materials!!.media, hachimangu, emptySet(), day1)!!
         val shown = present(notFetched, fire)
         assertArrayEquals(ownImage, (shown[0].items.single().content as Content.EncodedImage).bytes)
         // A card takes 200 characters: the long text is passed over for the short one.
@@ -217,7 +236,7 @@ class CuesTest {
             JSONObject().put("as", "notify").put("source", JSONArray(listOf("kamakura#long"))),
             narration = "add",
         )))
-        val fire = CueFinder(Memory()).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
+        val fire = CueFinder(Memory(), found).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
         val shown = present(station, fire)
         assertEquals(listOf("AI の解説です。", "源頼朝が今の場所に移しました。"), shown.map { text(it.items.single()) })
     }
@@ -232,7 +251,7 @@ class CuesTest {
                 return MaterialResult.Ready(Material(MaterialType.TEXT, Content.Text("AI"), descriptor.id))
             }
         }
-        val fire = CueFinder(Memory()).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
+        val fire = CueFinder(Memory(), found).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
         val speakOnly = CuePresenter(Producers(listOf(Counting(BuiltInProducers.AI_GUIDE))), stage = 1, shows = setOf(PresentAs.SPEAK))
         val shown = runBlocking { speakOnly.present(fire, station, MaterialContext(station)) }
         assertEquals(listOf(PresentAs.SPEAK), shown.map { it.presentAs })
@@ -243,7 +262,7 @@ class CuesTest {
     @Test
     fun `material about a point is chosen by where it is`() {
         val station = station(JSONArray().put(cue("near", JSONObject().put("type", "point").put("lat", 35.3263).put("lon", 139.5566).put("radiusM", 50), card("kamakura"))))
-        val fire = CueFinder(Memory()).point(station.id, station.materials!!.media, 35.3263, 139.5566, emptySet(), day1)!!
+        val fire = CueFinder(Memory(), found).point(station.id, station.materials!!.media, 35.3263, 139.5566, emptySet(), day1)!!
         assertEquals("本宮は石段の上にあります。", text(present(station, fire).single().items.single()))
         assertTrue(SubjectMatch.distance(35.3263, 139.5566, 35.3262, 139.5566) < 50)
     }
@@ -264,7 +283,7 @@ class CuesTest {
         assertEquals(listOf("shorthand-studio", "shorthand-note"), tick.map { it.id })
 
         // Tick cues of area producers aren't counted by repeat: they fire every time there's room.
-        val finder = CueFinder(Memory()) { tokyo }
+        val finder = CueFinder(Memory(), found) { tokyo }
         val shown = mutableSetOf<String>()
         repeat(3) {
             val fires = finder.events(standard.id, standard.cueMedia, CueEvent.TICK, Subject.None, shown, day1)
@@ -283,7 +302,7 @@ class CuesTest {
         val station = station(JSONArray().put(
             cue("chime", JSONObject().put("type", "event").put("event", "tick"), speak("builtin:ai-guide")).put("gapMin", 10),
         ))
-        val finder = CueFinder(Memory()) { tokyo }
+        val finder = CueFinder(Memory(), found) { tokyo }
         val shown = mutableSetOf<String>()
         fun chime(sinceSpokeMs: Long?) = finder.events(station.id, station.cueMedia, CueEvent.TICK, Subject.None, shown, day1, sinceSpokeMs)
             .filter { it.cue.id == "chime" }
@@ -301,7 +320,7 @@ class CuesTest {
             speak("builtin:studio").put("params", JSONObject().put("categories", JSONArray().put("shrine-temple")).put("prelude", "by-the-way")),
         )))
         assertEquals(listOf("temple-news", "shorthand-note"), station.cueMedia.cues.map { it.id })
-        val fire = CueFinder(Memory()) { tokyo }.events(station.id, station.cueMedia, CueEvent.TICK, Subject.None, emptySet(), day1)[0]
+        val fire = CueFinder(Memory(), found) { tokyo }.events(station.id, station.cueMedia, CueEvent.TICK, Subject.None, emptySet(), day1)[0]
         val shown = runBlocking { CuePresenter(Producers(listOf(Asked())), stage = 1).present(fire, station, MaterialContext(station)) }
         assertEquals("ところで、[SHRINE_TEMPLE]", text(shown.single().items.single()))
 

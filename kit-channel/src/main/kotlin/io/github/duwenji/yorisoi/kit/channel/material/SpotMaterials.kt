@@ -26,11 +26,11 @@ data class SpotMaterials(val cues: List<SpotCue>, val resources: List<SpotResour
 
     companion object {
         /** What [station] holds about [spot], or null when nothing. */
-        fun of(station: Station, spot: Subject.Spot): SpotMaterials? {
+        fun of(station: Station, spot: Subject.Spot, spots: SpotLocator): SpotMaterials? {
             val materials = station.materials ?: return null
             val cues = materials.media.cues.mapNotNull { cue ->
                 val trigger = when (val t = cue.trigger) {
-                    is Trigger.Spot -> "spot".takeIf { t.osm == spot.id || (t.name != null && t.name == spot.name) }
+                    is Trigger.Spot -> "spot".takeIf { SubjectMatch.names(t.osm, t.name, spot, spots) }
                     is Trigger.AnySpot -> "any".takeIf { t.categories.any { it.category == spot.category } }
                     is Trigger.Point -> "point".takeIf { SubjectMatch.distance(t.lat, t.lon, spot.lat, spot.lon) <= t.radiusM }
                     is Trigger.Event -> null

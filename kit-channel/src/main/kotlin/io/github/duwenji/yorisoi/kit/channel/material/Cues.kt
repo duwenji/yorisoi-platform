@@ -49,17 +49,21 @@ data class CueFire(val cue: Cue, val subject: Subject, val key: String)
  * Finds the cues of a channel that fire now (API-CHANNEL-PACKAGE「きっかけ」) and counts them for `repeat`:
  * once a walk in the walk's own set, once a day or once ever in [memory].
  */
-class CueFinder(private val memory: CueMemory, private val zone: () -> ZoneId = { ZoneId.systemDefault() }) {
+class CueFinder(
+    private val memory: CueMemory,
+    private val spots: SpotLocator,
+    private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+) {
     /**
-     * The first cue on [spot], a spot within reach: by its OSM id, or by its name (the area and
-     * the node of one place have different ids, and a spot of that name within reach is the one meant).
+     * The first cue on [spot], a spot within reach: by its OSM id, or by its name near the spot of that id
+     * ([SubjectMatch.names]; the area and the node of one place have different ids).
      * A cue on any spot of its kind comes only when no cue names the spot, and counts per spot
      * (API-CHANNEL-PACKAGE 題材を問わないきっかけ).
      */
     fun spot(stationId: String, media: StationMedia, spot: Subject.Spot, shownThisWalk: Set<String>, now: Long): CueFire? {
         val named = media.cues.filter { cue ->
             val t = cue.trigger as? Trigger.Spot ?: return@filter false
-            t.osm == spot.id || (t.name != null && t.name == spot.name)
+            SubjectMatch.names(t.osm, t.name, spot, spots)
         }
         if (named.isNotEmpty()) return named.firstNotNullOfOrNull { fire(stationId, it, spot, shownThisWalk, now) }
         return media.cues.firstNotNullOfOrNull { cue ->
