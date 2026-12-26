@@ -28,7 +28,9 @@ class RouteKeeperTest {
     private val asked = mutableListOf<Pair<LatLon, LatLon>>()
     private val told = java.util.Collections.synchronizedList(mutableListOf<DestinationEvent>())
     private var fail = false
-    private val keeper = RouteKeeper(scope, here, lookup = { from, to ->
+    private val keeper = keeperAt(here)
+
+    private fun keeperAt(location: MutableStateFlow<LatLon?>) = RouteKeeper(scope, location, lookup = { from, to ->
         synchronized(asked) { asked += from to to }
         if (fail) throw IOException("down")
         WalkRoute(listOf(from, RouteGeometry.destination(from, 0.0, 10.0), to), RouteGeometry.distanceM(from, to), onPaths = true)
@@ -41,7 +43,7 @@ class RouteKeeperTest {
     @After
     fun stop() = job.cancel()
 
-    private fun waitFor(what: (RouteToSpot?) -> Boolean): RouteToSpot? =
+    private fun waitFor(keeper: RouteKeeper = this.keeper, what: (RouteToSpot?) -> Boolean): RouteToSpot? =
         runBlocking { withTimeout(2_000) { keeper.route.first(what) } }
 
     @Test
@@ -104,14 +106,16 @@ class RouteKeeperTest {
 
     @Test
     fun `a facility picked close by stays until cleared`() {
-        here.value = LatLon(35.0017, 139.0)
+        // Close by from the start: moved there just before the pick, the old place could still be seen with it first.
+        val here = MutableStateFlow<LatLon?>(LatLon(35.0017, 139.0))
+        val keeper = keeperAt(here)
         keeper.show(toilet)
-        waitFor { it?.loading == false }
+        waitFor(keeper) { it?.loading == false }
         here.value = LatLon(35.00171, 139.0)
         runBlocking { delay(200) }
         assertEquals(toilet, keeper.target.value)
         keeper.clear()
-        waitFor { it == null }
+        waitFor(keeper) { it == null }
     }
 
     @Test
