@@ -16,12 +16,12 @@
 | `core-walk-prompts` | JVM | 歩く 2 つのアプリ（SanpoGuide・TabiGuide）のプロンプト・パックのうちファイル以外: ファイルの名前と出来事ごとのファイル（`WalkPrompts`）、チャンネルのスロットの入れ方、枠の値とファイルの置き場所（`WalkPromptPack`。各アプリの `:prompts` がオブジェクトとして作る）。使う側で org.json が要る |
 | `kit-companion` | JVM | いま何を話すかの判定のエンジン（ルールの並びとゲート）、開発者モードの記録（`SessionRecorder`。使う側で org.json が要る） |
 | `kit-channel` | JVM | アプリの中のチャンネル（利用者の変更を重ねた設定値とスロット）、チャンネルの一覧と使っているチャンネル、組み込みのチャンネルの読み込み、第三者のチャンネルの素材。第三者のチャンネルの取り込み（`remote`: `ChannelSync`・`ThirdPartyChannels`）、前もって取る素材の計画と素材提供者（`material`: `MaterialPlan`・`SelectorPlan`・`Producer`・`Producers`・`CueFinder`・`CuePresenter`・`Grounding`・`ResourceProducer`・`SelectorProducer`。題材の `Subject`・素材の `Content`・アプリの文脈の `Situation` はアプリが足せる）、チャンネルの通報（`report`）。使う側で org.json が要る（`OkHttpProviderHttp`・`TinkEd25519` を使うなら OkHttp・Tink も） |
-| `kit-ui` | Android | どのアプリにも共通の見た目。よりそいの緑の配色（`YorisoiTheme`、面の色まで決める `appColorScheme`）、暗い画面での時計・電池の色（`SystemBarIcons`）、画面の上部のバー（`ScreenBar`）、ホーム画面のアイコンの緑の背景（`yorisoi_launcher_background`） |
+| `kit-ui` | Android | どのアプリにも共通の見た目。よりそいの緑の配色（`YorisoiTheme`、面の色まで決める `appColorScheme`）、暗い画面での時計・電池の色（`SystemBarIcons`）、画面の上部のバー（`ScreenBar`）、メイン画面の骨組み（`MainFrame`・`MainBar`・`SheetActions`・`MapNotices`）、話の文とスポットの名前の書体（`Voice`、明朝）、ホーム画面のアイコンの緑の背景（`yorisoi_launcher_background`） |
 | `kit-voice` | Android | 読み上げ（オーディオフォーカス）と背景音の合成 |
 | `kit-llm` | Android | AI の接続（Claude・OpenAI 互換・運営の AI の中継。中継のセッションのトークンはほかの部品にも貸せる）と鍵の暗号化、自分のキーの 1 日の呼び出しの数、使わない返事（連絡先を含む）の判定 |
 | `kit-billing` | Android | たっぷりプラン（運営の AI の回数を広げる Google Play の定期購入。API-AI-RELAY R-15〜R-21）: 商品 `plus` の基本プランと値段を Play から読む、購入の画面を開く、買った購入を中継に送る（kit-llm の `PlanPurchases`）。承認は中継がする。課金の権限（BILLING）が付くので、売るアプリだけが使う |
 | [`kit-geo`](kit-geo/README.md) | Android | スポット・ルート・写真・天気・地図。運営のスポットのタイル、要望の候補を探す（`SpotRepository.placesFor`。REQ-REQUESTS）、スポット検索のキャッシュ、よく通る道、市区町村の代表点の表で今いる市区町村を決める（`Municipalities`。AGENT A-14） |
-| `kit-mood` | Android | 雰囲気（時間帯・季節・空模様・場所）と、配色・絵・背景音。雰囲気がないときの配色は `kit-ui` の緑 |
+| `kit-mood` | Android | 雰囲気（時間帯・季節・空模様・場所）と、話のカードの上の絵・背景音・夜に暗くする切り替え（`MoodTheme`）。配色はいつも `kit-ui` の緑 |
 | [`kit-local-materials`](kit-local-materials/README.md) | Android | 区画ごとに運営から取る素材（スタジオ、一言）のアプリ側。組み込みの素材提供者 `builtin:studio`・`builtin:note`。近くのスタジオと一言を取って種類ごとに選ぶ（`LocalFeed`、`StudioProducer`・`NoteProducer`）、API-LOCAL-MATERIALS（`LocalClient`、トークンは運営の AI の中継から）、スタジオの音声（`ClipCache`・`ClipPlayer`）、一言を声で置く（`NoteRecognizer`）、設定（`LocalSettingsStore`） |
 | [`kit-songs`](kit-songs/README.md) | Android | 運営が配る季節の歌。一覧と音を取って端末に残す（`SongLibrary`）、季節・時間帯・天気で選ぶ、流す・止める（`SongPlayer`）。API-SONGS |
 | [`kit-calendar`](kit-calendar/README.md) | JVM | その日の暦の事実（二十四節気・七十二候・雑節・五節句と年中行事・旧暦の行事・祝日・月の満ち欠け・六曜・記念日・地域ごとの行事）。REQ-KOYOMI。気象庁の季節の観測の読み取りと、近くの観測の選び方（準備役の道具 `season_obs`。AGENT）。使う側で JitPack（Astronomy Engine）と org.json が要る |

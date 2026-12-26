@@ -20,13 +20,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -75,19 +73,6 @@ sealed interface Heard {
 
     /** The device can't hear the language on the device itself (D-8): words are typed instead. */
     data object NoLanguage : Heard
-}
-
-/** The button that opens the kinds of request (F-2). */
-@Composable
-fun RequestButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    SmallFloatingActionButton(
-        onClick = onClick,
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentColor = MaterialTheme.colorScheme.primary,
-        modifier = modifier,
-    ) {
-        Icon(Icons.Filled.Search, contentDescription = localized("要望", "Find nearby", "找附近", "주변 찾기"))
-    }
 }
 
 /**

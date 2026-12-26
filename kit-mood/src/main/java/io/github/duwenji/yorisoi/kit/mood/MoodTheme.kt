@@ -4,79 +4,21 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.text.font.FontFamily
 import io.github.duwenji.yorisoi.kit.ui.SystemBarIcons
-import io.github.duwenji.yorisoi.kit.ui.appColorScheme
 import io.github.duwenji.yorisoi.kit.ui.yorisoiColorScheme
 
-/** One look: the main color, a soft container for cards and banners, and the page background. */
-private class Palette(
-    val primary: Color,
-    val container: Color,
-    val onContainer: Color,
-    val background: Color,
-    val dark: Boolean = false,
-)
-
-private val Night = Palette(Color(0xFFA9B4F0), Color(0xFF262B52), Color(0xFFDDE1FF), Color(0xFF0F1124), dark = true)
-private val Rain = Palette(Color(0xFF37617D), Color(0xFFD6E6F2), Color(0xFF0B2233), Color(0xFFF4F7FA))
-private val RainDark = Palette(Color(0xFF9EC3DB), Color(0xFF1D3444), Color(0xFFD6E6F2), Color(0xFF0F1418), dark = true)
-private val Evening = Palette(Color(0xFFA8521C), Color(0xFFFFDCC7), Color(0xFF361300), Color(0xFFFFF8F3))
-private val EveningDark = Palette(Color(0xFFFFB68A), Color(0xFF4A2610), Color(0xFFFFDCC7), Color(0xFF19120D), dark = true)
-private val Morning = Palette(Color(0xFF00796B), Color(0xFFCDEEE7), Color(0xFF00201B), Color(0xFFF4FBF9))
-private val MorningDark = Palette(Color(0xFF80CBC4), Color(0xFF113832), Color(0xFFCDEEE7), Color(0xFF0E1513), dark = true)
-
-private fun dayPalette(season: Season, dark: Boolean) = when (season) {
-    Season.SPRING -> if (dark) Palette(Color(0xFFFFB0C8), Color(0xFF4F2434), Color(0xFFFFD9E3), Color(0xFF191113), true)
-    else Palette(Color(0xFFA8435F), Color(0xFFFFD9E3), Color(0xFF3E001D), Color(0xFFFFF8F8))
-    Season.SUMMER -> if (dark) Palette(Color(0xFF9ECAFF), Color(0xFF15345A), Color(0xFFD3E4FF), Color(0xFF0F1318), true)
-    else Palette(Color(0xFF1B62B0), Color(0xFFD3E4FF), Color(0xFF001C3A), Color(0xFFF8F9FF))
-    Season.AUTUMN -> if (dark) Palette(Color(0xFFF2BD6E), Color(0xFF4A3212), Color(0xFFFFDDB0), Color(0xFF17130E), true)
-    else Palette(Color(0xFF8F5410), Color(0xFFFFDDB0), Color(0xFF2D1600), Color(0xFFFFF8F2))
-    Season.WINTER -> if (dark) Palette(Color(0xFFB4C8E6), Color(0xFF2A3748), Color(0xFFD6E3F7), Color(0xFF111418), true)
-    else Palette(Color(0xFF4A6079), Color(0xFFD6E3F7), Color(0xFF0B1D31), Color(0xFFF7F9FC))
-}
-
 /**
- * The look for [mood]: dark at night, cool when it's wet or foggy, warm in the evening, fresh in
- * the morning, and the season's color on a clear day.
- */
-private fun paletteFor(mood: Mood, systemDark: Boolean): Palette = when {
-    mood.time.isDark -> Night
-    mood.sky?.isWet == true || mood.sky == Sky.FOG -> if (systemDark) RainDark else Rain
-    mood.time == TimeOfDay.EVENING -> if (systemDark) EveningDark else Evening
-    mood.time == TimeOfDay.MORNING -> if (systemDark) MorningDark else Morning
-    else -> dayPalette(mood.season, systemDark)
-}
-
-private fun Palette.toScheme(): ColorScheme = appColorScheme(primary, container, onContainer, background, dark)
-
-/** Old-style places read better in a serif (Mincho) face. */
-private fun typographyFor(mood: Mood?): Typography {
-    val base = Typography()
-    if (mood?.place != Place.SHRINE_TEMPLE && mood?.place != Place.HISTORIC) return base
-    return base.copy(
-        headlineSmall = base.headlineSmall.copy(fontFamily = FontFamily.Serif),
-        titleLarge = base.titleLarge.copy(fontFamily = FontFamily.Serif),
-        bodyLarge = base.bodyLarge.copy(fontFamily = FontFamily.Serif),
-        bodyMedium = base.bodyMedium.copy(fontFamily = FontFamily.Serif),
-    )
-}
-
-/**
- * The app theme, following [mood]; null is the yorisoi green (kit-ui), as YorisoiTheme. Colors fade
- * over a few seconds.
+ * The app theme under [mood]: the yorisoi green (kit-ui) whatever the hour or the weather, so what is pressed always
+ * looks the same, and dark at night on a light device too. The mood's own colors are in the picture over the
+ * companion's card ([MoodSceneHeader]). Colors fade over a few seconds.
  */
 @Composable
 fun MoodTheme(mood: Mood?, systemDark: Boolean, content: @Composable () -> Unit) {
-    val target = mood?.let { paletteFor(it, systemDark).toScheme() } ?: yorisoiColorScheme(systemDark)
-    // The night's mood is dark on a light device too: the clock must stay readable on it.
-    SystemBarIcons(onDark = target.background.luminance() < 0.5f)
-    MaterialTheme(colorScheme = target.animated(), typography = typographyFor(mood), content = content)
+    val dark = systemDark || mood?.time?.isDark == true
+    SystemBarIcons(onDark = dark)
+    MaterialTheme(colorScheme = yorisoiColorScheme(dark).animated(), content = content)
 }
 
 @Composable

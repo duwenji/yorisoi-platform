@@ -90,7 +90,7 @@ fun CompanionCard(
     val uriHandler = LocalUriHandler.current
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = OVER_MAP_ALPHA),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = TALK_CARD_ALPHA),
         shadowElevation = 2.dp,
         modifier = modifier.fillMaxWidth().animateContentSize(),
     ) {
@@ -130,8 +130,9 @@ fun CompanionCard(
                     if (line.text.isNotBlank()) {
                         Text(
                             line.text,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = if (expanded) Int.MAX_VALUE else 2,
+                            // While riding it is read in one look, in the plainer type.
+                            style = if (interactive) Voice.line else MaterialTheme.typography.bodyLarge,
+                            maxLines = if (expanded) Int.MAX_VALUE else 3,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }

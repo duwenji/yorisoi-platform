@@ -249,11 +249,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     @OptIn(ExperimentalCoroutinesApi::class)
     val map: StateFlow<MapState> = combine(settings, mapRetry, osmFailed) { s, _, failed -> Triple(s.mapStyle, s.googleMapsApiKey.trim(), failed) }
         .mapLatest { (style, key, failed) -> resolveMap(style, key, failed) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, MapState(MapTiles.Gsi(MapStyle.GSI_STANDARD)))
+        .stateIn(viewModelScope, SharingStarted.Eagerly, MapState(MapTiles.Gsi(MapStyle.GSI_PALE)))
 
     private suspend fun resolveMap(style: MapStyle, apiKey: String, osmFailed: Boolean): MapState {
         _googleCopyright.value = null
-        val fallback = MapTiles.Gsi(MapStyle.GSI_STANDARD)
+        val fallback = MapTiles.Gsi(MapStyle.GSI_PALE)
         if (style == MapStyle.OSM_STANDARD) return resolveOsm(fallback, osmFailed)
         val type = style.google ?: return MapState(MapTiles.Gsi(style))
         if (apiKey.isEmpty()) return MapState(fallback, app.texts.getString(R.string.map_google_no_key))

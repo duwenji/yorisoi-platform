@@ -37,6 +37,8 @@ dependencies {
     implementation(libs.compose.ui)
     // The icons in the system bars over a dark page (SystemBarIcons).
     implementation(libs.androidx.core.ktx)
+    // Going back from a spot or the pulled-up list (MainFrame).
+    implementation(libs.androidx.activity.compose)
     implementation(libs.compose.material3)
     // The companion card's and the channel picker's icons.
     implementation(libs.compose.material.icons.extended)

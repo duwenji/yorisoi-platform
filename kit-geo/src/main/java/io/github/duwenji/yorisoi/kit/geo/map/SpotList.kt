@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.duwenji.yorisoi.core.text.localized
 import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.ui.Voice
 
 /** The height of a [SpotRow], for a sheet that peeks at its first rows. */
 val SPOT_ROW_HEIGHT = 64.dp
@@ -46,7 +47,7 @@ fun SpotRow(item: SpotItem, onClick: () -> Unit) {
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(item.poi.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(item.poi.name, style = Voice.line, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
                 listOfNotNull(item.poi.localName(), item.poi.categoryLabel).joinToString(" · "),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

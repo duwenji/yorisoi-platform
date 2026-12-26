@@ -21,15 +21,9 @@
     <string name="notice_key_missing">AI の API キーが未設定のため、簡易解説で動作しています。タップして設定</string>
     <string name="notice_quota_used_up">今日の運営の AI の回数を使い切りました。日付が変わるまで、決まった文で案内します。タップして設定</string>
     <string name="notice_channel">チャンネルのお知らせ: %1$s（タップして確認）</string>
-    <string name="back_to_location">現在地に戻る</string>
     <string name="walk_history">散歩の記録</string>
     <string name="settings">設定</string>
-    <string name="more_menu">その他</string>
     <string name="search_again">周辺を再検索</string>
-    <string name="spots_nearby">近くのスポット</string>
-    <string name="spots_only_group">%1$sのみ</string>
-    <string name="spots_count_nearest">%1$s 件・近い順</string>
-    <string name="spots_pull_up">引き上げて一覧</string>
     <string name="walk_end">散策を終える</string>
     <string name="walk_start">散策をはじめる</string>
     <string name="sep">・</string>
@@ -115,7 +109,7 @@
     <string name="set_default_value">既定値 %1$s%2$s（%3$s〜%4$s）</string>
     <string name="set_screen_sound">画面と音</string>
     <string name="set_mood_screen">画面を雰囲気に合わせる</string>
-    <string name="set_mood_screen_note">時間帯・季節・天気・場所に合わせて、画面の色と散策中の上部の絵を変えます</string>
+    <string name="set_mood_screen_note">時間帯・季節・天気・場所に合わせて、散策中のカードの上の絵を変え、夜は画面を暗くします</string>
     <string name="set_ambient">散策中に背景音を流す</string>
     <string name="set_ambient_note">雨音・波・鳥の声・虫の音などを、その場の雰囲気に合わせて流します。読み上げ中は小さくし、ほかのアプリで音楽などを再生しているときは流しません</string>
     <string name="set_research">その場で調べて話す</string>

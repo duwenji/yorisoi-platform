@@ -29,6 +29,9 @@ import io.github.duwenji.yorisoi.core.text.localized
 /** How opaque the cards, bars and pills over the map are: the map shows through a little. */
 const val OVER_MAP_ALPHA = 0.85f
 
+/** The companion's card, read in thin serif strokes: less of the map's own writing shows through. */
+internal const val TALK_CARD_ALPHA = 0.93f
+
 /**
  * The most pressing notice over the map, with how many [more] there are. [onClick] opens it or
  * the list of all; null when there is nothing to open.
