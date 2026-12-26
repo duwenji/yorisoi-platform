@@ -517,7 +517,7 @@ class WalkService : LifecycleService() {
             }
             is TalkDecision.Regional -> talk {
                 app.regionalNotices.told(decision.notice, LocalDate.now().toString())
-                speakLine(decision.notice.text)
+                speakLine(decision.notice.text(Languages.current))
             }
             is TalkDecision.SpotCue -> talk {
                 s.lastSpotTalkAt = now

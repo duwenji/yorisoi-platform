@@ -102,15 +102,12 @@ interface RegionalNoticeStore {
 
 /** What to tell when entering a region (REQ-REGIONAL-CHANNELS F-8・F-9): one channel, and how many others match. */
 data class RegionalNotice(val channel: RegionalChannel, val others: Int) {
-    /** The fixed line in Japanese. */
-    val text: String get() = text(AppLanguage.JA)
-
     /**
      * The fixed line in [language], shown on a card and read out (D-9, REQ-LANGUAGES F-11): no AI, and nothing
-     * the publisher wrote but the name.
+     * the publisher wrote but the name, in [language] too where the channel offers it.
      */
     fun text(language: AppLanguage): String {
-        val name = channel.channel.name
+        val name = channel.channel.name(language.tag)
         return when (language) {
             AppLanguage.JA -> "この地域には「$name」のチャンネルがあります。" +
                 (if (others > 0) "ほかに${others}つあります。" else "") + "チャンネルの選択から使えます。"
