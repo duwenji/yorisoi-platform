@@ -7,17 +7,10 @@ import io.github.duwenji.yorisoi.kit.geo.map.RequestSheet
 import io.github.duwenji.yorisoi.kit.geo.RequestState
 import io.github.duwenji.yorisoi.kit.geo.map.MapTiles
 import io.github.duwenji.yorisoi.kit.geo.map.SpotGroup
-import io.github.duwenji.yorisoi.kit.geo.map.SpotItem
 import io.github.duwenji.yorisoi.kit.geo.map.SpotMap
-import io.github.duwenji.yorisoi.kit.geo.map.SpotFactsView
-import io.github.duwenji.yorisoi.kit.geo.map.summaryLine
-import io.github.duwenji.yorisoi.kit.geo.SpotFacts
-import io.github.duwenji.yorisoi.core.text.AppLanguage
-import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.kit.geo.map.rememberHeading
 import io.github.duwenji.yorisoi.kit.walk.R
 import io.github.duwenji.yorisoi.kit.geo.map.FacilityBar
-import io.github.duwenji.yorisoi.kit.geo.map.spotDistance
 import io.github.duwenji.yorisoi.kit.geo.map.MapUpButton
 import io.github.duwenji.yorisoi.kit.geo.map.RouteLabel
 import io.github.duwenji.yorisoi.kit.geo.map.rememberMapUp
@@ -30,7 +23,9 @@ import io.github.duwenji.yorisoi.kit.ui.MapNotices
 import io.github.duwenji.yorisoi.kit.ui.SheetActions
 import io.github.duwenji.yorisoi.kit.ui.Voice
 import io.github.duwenji.yorisoi.kit.geo.map.SpotSheet
-import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.geo.map.SpotCard
+import io.github.duwenji.yorisoi.kit.geo.map.SpotListening
+import io.github.duwenji.yorisoi.kit.geo.map.SpotReading
 import io.github.duwenji.yorisoi.kit.geo.map.GoogleMapType
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -43,25 +38,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -201,11 +189,17 @@ fun MainScreen(
                 SpotCard(
                     // The distance moves on as the user walks.
                     spots.firstOrNull { it.poi.id == picked.item.poi.id } ?: picked.item,
-                    picked.guide, speaking,
+                    // The guide is written only now, when first heard or read.
+                    when {
+                        speaking -> SpotListening.SPEAKING
+                        picked.guide == GuideState.Loading -> SpotListening.PREPARING
+                        else -> SpotListening.READY
+                    },
                     onListen = viewModel::listen,
                     onStop = viewModel::stopSpeaking,
                     onRead = viewModel::readGuide,
                     onClose = viewModel::dismiss,
+                    error = (picked.guide as? GuideState.Failed)?.message,
                 )
             }
         },
@@ -315,90 +309,8 @@ fun MainScreen(
     }
 
     selected?.takeIf { guideOpen }?.let { spot ->
-        ModalBottomSheet(onDismissRequest = viewModel::closeGuide) {
-            GuideSheet(
-                spot = spot,
-                onSpeak = { text -> viewModel.speak(spot.item.poi, text) },
-                onStop = viewModel::stopSpeaking,
-            )
-        }
-    }
-}
-
-/**
- * The picked spot: what its map data says in a line (kit-geo SpotFacts), then hear or read its
- * guide (written only now), or go back to the list.
- */
-@Composable
-private fun SpotCard(
-    item: SpotItem,
-    guide: GuideState,
-    speaking: Boolean,
-    onListen: () -> Unit,
-    onStop: () -> Unit,
-    onRead: () -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val poi = item.poi
-    val facts = remember(poi.id, Languages.current) { SpotFacts.of(poi, language = Languages.current) }
-    Column(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 8.dp, bottom = 20.dp)) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(
-                Modifier.padding(top = 8.dp, end = 12.dp).size(12.dp)
-                    .background(SpotGroup.of(poi.category).color, CircleShape),
-            )
-            Column(Modifier.weight(1f)) {
-                Text(poi.name, style = Voice.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                spotSubName(poi, facts)?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Text(
-                    listOfNotNull(poi.categoryLabel, item.distanceM?.let { spotDistance(poi, it) }).joinToString(stringResource(R.string.sep)),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                facts.summaryLine()?.let { Text(it, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                if (item.visitCount > 0) {
-                    Text(
-                        stringResource(R.string.visited_times, item.visitCount), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.back_to_list))
-            }
-        }
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.padding(end = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val writing = guide == GuideState.Loading
-            if (speaking) {
-                Button(onClick = onStop, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Icon(Icons.Filled.Stop, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.stop))
-                }
-            } else {
-                Button(onClick = onListen, enabled = !writing, modifier = Modifier.weight(1f).height(48.dp)) {
-                    if (writing) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.preparing))
-                    } else {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.guide_listen))
-                    }
-                }
-            }
-            OutlinedButton(onClick = onRead, modifier = Modifier.weight(1f).height(48.dp)) {
-                Text(stringResource(R.string.guide_read))
-            }
-        }
-        if (guide is GuideState.Failed) {
-            Text(
-                guide.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(top = 8.dp, end = 12.dp),
-            )
+        SpotReading(spot.item, onClose = viewModel::closeGuide, above = { SpotPhotoView(spot.photo) }) {
+            GuideText(spot.guide, onSpeak = { text -> viewModel.speak(spot.item.poi, text) }, onStop = viewModel::stopSpeaking)
         }
     }
 }
@@ -435,64 +347,34 @@ internal fun GoogleAttribution(tiles: MapTiles.Google, copyright: String?, modif
     }
 }
 
+/** The spot's guide, whose words and credit are shown together, and to hear it. */
 @Composable
-private fun GuideSheet(spot: SelectedSpot, onSpeak: (String) -> Unit, onStop: () -> Unit) {
-    val poi = spot.item.poi
-    val facts = remember(poi.id, Languages.current) { SpotFacts.of(poi, language = Languages.current) }
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 32.dp)
-            .verticalScroll(rememberScrollState())
-    ) {
-        SpotPhotoView(spot.photo)
-        Text(poi.name, style = Voice.name)
-        spotSubName(poi, facts)?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text(
-            listOfNotNull(poi.categoryLabel, spot.item.distanceM?.let { spotDistance(poi, it) }).joinToString(stringResource(R.string.sep_wide)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // The map data's facts, there whether or not the AI's guide can be had.
-        if (facts.details.isNotEmpty() || facts.links.isNotEmpty()) {
-            SpotFactsView(facts, Modifier.padding(top = 16.dp))
-            HorizontalDivider(Modifier.padding(top = 16.dp))
+private fun GuideText(guide: GuideState, onSpeak: (String) -> Unit, onStop: () -> Unit) {
+    when (guide) {
+        GuideState.NotAsked, GuideState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.guide_preparing))
         }
-        Spacer(Modifier.height(16.dp))
-        when (val guide = spot.guide) {
-            GuideState.NotAsked, GuideState.Loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(12.dp))
-                Text(stringResource(R.string.guide_preparing))
+        is GuideState.Failed -> Text(guide.message, color = MaterialTheme.colorScheme.error)
+        is GuideState.Ready -> {
+            Text(guide.text, style = Voice.story)
+            guide.credit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (guide.byAi) {
+                Text(stringResource(AI_MAY_BE_WRONG), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            is GuideState.Failed -> Text(guide.message, color = MaterialTheme.colorScheme.error)
-            is GuideState.Ready -> {
-                Text(guide.text, style = Voice.story)
-                guide.credit?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                if (guide.byAi) {
-                    Text(
-                        stringResource(AI_MAY_BE_WRONG), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Spacer(Modifier.height(20.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Button(onClick = { onSpeak(guide.text) }) {
+                    Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.read_aloud))
                 }
-                Spacer(Modifier.height(20.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = { onSpeak(guide.text) }) {
-                        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.read_aloud))
-                    }
-                    OutlinedButton(onClick = onStop) { Text(stringResource(R.string.stop_reading)) }
-                }
+                OutlinedButton(onClick = onStop) { Text(stringResource(R.string.stop_reading)) }
             }
         }
     }
 }
-
-/**
- * The line under a spot's name: in Japanese its reading, in another language its name in that language from the map
- * (REQ-LANGUAGES D-11・F-26); null when there's none.
- */
-private fun spotSubName(poi: Poi, facts: SpotFacts): String? =
-    if (Languages.current == AppLanguage.JA) facts.reading else poi.localName()
 
 /** The spot's photo with its credit line (the license requires it); nothing when there's none. */
 @Composable

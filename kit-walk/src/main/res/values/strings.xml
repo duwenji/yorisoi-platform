@@ -26,15 +26,7 @@
     <string name="search_again">周辺を再検索</string>
     <string name="walk_end">散策を終える</string>
     <string name="walk_start">散策をはじめる</string>
-    <string name="sep">・</string>
-    <string name="visited_times">これまでに %1$s 回立ち寄りました</string>
-    <string name="back_to_list">一覧に戻る</string>
-    <string name="stop">止める</string>
-    <string name="preparing">準備しています</string>
-    <string name="guide_listen">解説を聞く</string>
-    <string name="guide_read">解説を読む</string>
     <string name="google_maps">Google マップ</string>
-    <string name="sep_wide">" ・ "</string>
     <string name="guide_preparing">ガイドが解説を準備しています…</string>
     <string name="read_aloud">読み上げ</string>
     <string name="stop_reading">停止</string>

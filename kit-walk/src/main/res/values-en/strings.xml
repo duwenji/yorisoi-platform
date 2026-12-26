@@ -26,15 +26,7 @@
     <string name="search_again">Search around again</string>
     <string name="walk_end">End the walk</string>
     <string name="walk_start">Start the walk</string>
-    <string name="sep">" · "</string>
-    <string name="visited_times">You\'ve stopped by %1$s times</string>
-    <string name="back_to_list">Back to the list</string>
-    <string name="stop">Stop</string>
-    <string name="preparing">Preparing</string>
-    <string name="guide_listen">Listen to the guide</string>
-    <string name="guide_read">Read the guide</string>
     <string name="google_maps">Google Maps</string>
-    <string name="sep_wide">" · "</string>
     <string name="guide_preparing">The guide is preparing the narration…</string>
     <string name="read_aloud">Read aloud</string>
     <string name="stop_reading">Stop</string>
