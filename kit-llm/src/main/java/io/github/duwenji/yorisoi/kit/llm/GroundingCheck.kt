@@ -157,7 +157,7 @@ object GroundingCheck {
     /** What a line may be left starting with after part of it was taken out. */
     private const val LEADING_PUNCTUATION = "，、,；;：: 　。．.！？!?"
     private val DOUBLED_COMMA = Regex("([，、,])[，、, 　]*[，、,]")
-    private val COMMA_BEFORE_END = Regex("[，、,；;：:][ 　]*([。．！？!?])")
+    private val COMMA_BEFORE_END = Regex("[ ]*[，、,；;：:][ 　]*([。．！？!?]|\\.(?=[ 　]|$))")
     private val COMMA_AFTER_END = Regex("([。．！？])[ 　]*[，、,]+[ 　]*")
     private val COMMA_AFTER_ASCII_END = Regex("([.!?])[ ]*[，、,]+[ ]*(?![0-9])")
 

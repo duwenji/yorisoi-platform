@@ -93,6 +93,8 @@ class GroundingCheckTest {
                 listOf("It is the oldest temple in the city,"),
             ),
         )
+        // «…visiting Senso-ji, .» was shown the same day.
+        assertEquals("It served pilgrims visiting Senso-ji. It is lively.", GroundingCheck.remove("It served pilgrims visiting Senso-ji, one of the oldest temples. It is lively.", listOf("one of the oldest temples")))
         // A whole sentence quoted without its full stop leaves no full stop of its own.
         assertEquals("The gate is red. It is free.", GroundingCheck.remove("The gate is red. It was built in 1960. It is free.", listOf("It was built in 1960")))
         assertEquals("寺があります。庭も広いです。", GroundingCheck.remove("寺があります。1960年に建ちました。庭も広いです。", listOf("1960年に建ちました")))
