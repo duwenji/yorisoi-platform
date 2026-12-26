@@ -20,7 +20,7 @@ enum class MapStyle(private val labels: Words, private val descriptions: Words, 
     GSI_PALE(
         Words("地理院 淡色", "GSI Pale", "国土地理院 淡色", "국토지리원 연한 색"),
         Words(
-            "色を抑えた地図。スポットやルートの線が目立ちます", "A map in soft colors, so spots and the route stand out",
+            "色を抑えた地図。見どころやルートの線が目立ちます", "A map in soft colors, so spots and the route stand out",
             "颜色较淡的地图，地点和路线更醒目", "색을 줄인 지도. 장소와 경로가 잘 보입니다",
         ),
     ),

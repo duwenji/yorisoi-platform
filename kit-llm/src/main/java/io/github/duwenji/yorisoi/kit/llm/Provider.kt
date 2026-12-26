@@ -104,6 +104,6 @@ internal object Messages {
     val badUrl: String get() = localized("接続先URLが正しくありません", "The URL is not valid", "连接地址不正确", "접속 URL이 올바르지 않습니다")
     val empty: String get() = localized("AIから空の応答が返りました", "The AI returned an empty reply", "AI 返回了空的回复", "AI가 빈 응답을 보냈습니다")
     val refused: String get() = localized(
-        "このスポットの解説は用意できませんでした", "No narration could be made for this spot", "无法为这个地点准备解说", "이 장소의 해설을 준비할 수 없었습니다",
+        "この見どころの解説は用意できませんでした", "No narration could be made for this spot", "无法为这个地点准备解说", "이 장소의 해설을 준비할 수 없었습니다",
     )
 }
