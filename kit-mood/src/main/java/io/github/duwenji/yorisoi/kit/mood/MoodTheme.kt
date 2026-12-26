@@ -5,11 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontFamily
+import io.github.duwenji.yorisoi.kit.ui.SystemBarIcons
+import io.github.duwenji.yorisoi.kit.ui.appColorScheme
 import io.github.duwenji.yorisoi.kit.ui.yorisoiColorScheme
 
 /** One look: the main color, a soft container for cards and banners, and the page background. */
@@ -52,21 +53,7 @@ private fun paletteFor(mood: Mood, systemDark: Boolean): Palette = when {
     else -> dayPalette(mood.season, systemDark)
 }
 
-private fun Palette.toScheme(): ColorScheme = if (dark) {
-    darkColorScheme(
-        primary = primary, onPrimary = background,
-        primaryContainer = container, onPrimaryContainer = onContainer,
-        secondary = primary, secondaryContainer = container, onSecondaryContainer = onContainer,
-        background = background, surface = background,
-    )
-} else {
-    lightColorScheme(
-        primary = primary, onPrimary = Color.White,
-        primaryContainer = container, onPrimaryContainer = onContainer,
-        secondary = primary, secondaryContainer = container, onSecondaryContainer = onContainer,
-        background = background, surface = background,
-    )
-}
+private fun Palette.toScheme(): ColorScheme = appColorScheme(primary, container, onContainer, background, dark)
 
 /** Old-style places read better in a serif (Mincho) face. */
 private fun typographyFor(mood: Mood?): Typography {
@@ -87,6 +74,8 @@ private fun typographyFor(mood: Mood?): Typography {
 @Composable
 fun MoodTheme(mood: Mood?, systemDark: Boolean, content: @Composable () -> Unit) {
     val target = mood?.let { paletteFor(it, systemDark).toScheme() } ?: yorisoiColorScheme(systemDark)
+    // The night's mood is dark on a light device too: the clock must stay readable on it.
+    SystemBarIcons(onDark = target.background.luminance() < 0.5f)
     MaterialTheme(colorScheme = target.animated(), typography = typographyFor(mood), content = content)
 }
 
@@ -110,6 +99,11 @@ private fun ColorScheme.animated(): ColorScheme {
         surfaceContainerLow = surfaceContainerLow.fade(),
         surfaceContainer = surfaceContainer.fade(),
         surfaceContainerHigh = surfaceContainerHigh.fade(),
+        surfaceContainerHighest = surfaceContainerHighest.fade(),
+        surfaceContainerLowest = surfaceContainerLowest.fade(),
+        surfaceVariant = surfaceVariant.fade(),
+        outline = outline.fade(),
+        outlineVariant = outlineVariant.fade(),
         onSurfaceVariant = onSurfaceVariant.fade(),
     )
 }

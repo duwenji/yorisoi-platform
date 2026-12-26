@@ -35,6 +35,8 @@ dependencies {
     api(project(":core-text"))
     implementation(platform(libs.compose.bom))
     implementation(libs.compose.ui)
+    // The icons in the system bars over a dark page (SystemBarIcons).
+    implementation(libs.androidx.core.ktx)
     implementation(libs.compose.material3)
     // The companion card's and the channel picker's icons.
     implementation(libs.compose.material.icons.extended)
