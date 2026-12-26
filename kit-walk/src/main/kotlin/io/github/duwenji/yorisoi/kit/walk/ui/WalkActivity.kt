@@ -1,5 +1,10 @@
 package io.github.duwenji.yorisoi.kit.walk.ui
 
+import io.github.duwenji.yorisoi.kit.geo.map.TripTiles
+import io.github.duwenji.yorisoi.kit.geo.map.MapTiles
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.fillMaxWidth
 import io.github.duwenji.yorisoi.kit.walk.R
 import android.content.Context
 import io.github.duwenji.yorisoi.kit.ui.AppLanguageSetting
@@ -120,7 +125,17 @@ abstract class WalkActivity : ComponentActivity() {
                         onOpenChannels = { openChannels(Screen.SETTINGS) },
                     )
                     Screen.CHANNELS -> ChannelsScreen(channelsViewModel, onClose = ::closeChannels)
-                    Screen.HISTORY -> HistoryScreen(historyViewModel, onClose = { screen = Screen.MAIN }, onOpenWays = { screen = Screen.WAYS })
+                    Screen.HISTORY -> {
+                        val map by viewModel.map.collectAsStateWithLifecycle()
+                        val copyright by viewModel.googleCopyright.collectAsStateWithLifecycle()
+                        HistoryScreen(
+                            historyViewModel,
+                            TripTiles(map.tiles, map.notice, onFailed = viewModel::onMapTilesFailed, onViewportChanged = viewModel::onMapViewport) {
+                                (map.tiles as? MapTiles.Google)?.let { GoogleAttribution(it, copyright, Modifier.align(Alignment.BottomStart).fillMaxWidth()) }
+                            },
+                            onClose = { screen = Screen.MAIN }, onOpenWays = { screen = Screen.WAYS },
+                        )
+                    }
                     Screen.WAYS -> {
                         val app = application as WalkApplication
                         val ways by app.ways.ways.collectAsStateWithLifecycle()

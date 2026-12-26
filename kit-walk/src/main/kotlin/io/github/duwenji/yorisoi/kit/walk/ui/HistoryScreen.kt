@@ -1,59 +1,38 @@
 package io.github.duwenji.yorisoi.kit.walk.ui
 
-import androidx.compose.runtime.remember
-import io.github.duwenji.yorisoi.kit.walk.R
-import androidx.compose.ui.res.stringResource
-import io.github.duwenji.yorisoi.kit.ui.AppLocales
-import io.github.duwenji.yorisoi.core.text.Languages
-import android.text.format.DateFormat
 import android.app.Application
+import android.content.res.Resources
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import io.github.duwenji.yorisoi.kit.walk.app.WalkApplication
-import io.github.duwenji.yorisoi.kit.walk.companion.WalkCompanion
-import io.github.duwenji.yorisoi.kit.ui.ScreenBar
 import io.github.duwenji.yorisoi.kit.companion.SessionRecorder
+import io.github.duwenji.yorisoi.kit.geo.LatLon
+import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.geo.map.TripDetail
+import io.github.duwenji.yorisoi.kit.geo.map.TripListScreen
+import io.github.duwenji.yorisoi.kit.geo.map.TripRow
+import io.github.duwenji.yorisoi.kit.geo.map.TripScreen
+import io.github.duwenji.yorisoi.kit.geo.map.TripTalk
+import io.github.duwenji.yorisoi.kit.geo.map.TripTiles
+import io.github.duwenji.yorisoi.kit.geo.map.TripVoice
+import io.github.duwenji.yorisoi.kit.geo.map.TripWords
+import io.github.duwenji.yorisoi.kit.walk.R
+import io.github.duwenji.yorisoi.kit.walk.app.WalkApplication
 import io.github.duwenji.yorisoi.kit.walk.diagnostics.WalkExport
 import io.github.duwenji.yorisoi.kit.walk.history.WalkRecord
-import io.github.duwenji.yorisoi.kit.geo.LatLon
-import io.github.duwenji.yorisoi.kit.geo.map.NewWayFromTrip
+import io.github.duwenji.yorisoi.kit.walk.history.WalkTrack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -105,6 +84,16 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
         app.ways.add(name, points, passedAt = walk.endedAt)
     }
 
+    /** Hearing again what was said at a spot. */
+    val speaking = app.speaker.speaking
+
+    fun speak(text: String) {
+        app.speaker.stop()
+        app.speaker.speak(text)
+    }
+
+    fun stopSpeaking() = app.speaker.stop()
+
     fun clearAll() {
         viewModelScope.launch {
             history.clear()
@@ -120,169 +109,69 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** The walks finished: the list, and one of them with its map (kit-geo TripScreens). [tiles] is the main map's. */
 @Composable
-fun HistoryScreen(viewModel: HistoryViewModel, onClose: () -> Unit, onOpenWays: () -> Unit) {
+fun HistoryScreen(viewModel: HistoryViewModel, tiles: TripTiles, onClose: () -> Unit, onOpenWays: () -> Unit) {
     val walks by viewModel.walks.collectAsStateWithLifecycle()
     val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
-    var confirmClear by rememberSaveable { mutableStateOf(false) }
-    var makingWay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val speaking by viewModel.speaking.collectAsStateWithLifecycle()
+    var open by rememberSaveable { mutableStateOf<Long?>(null) }
     val context = LocalContext.current
-    walks.find { it.id == makingWay }?.let { walk ->
-        BackHandler { makingWay = null }
-        Scaffold { padding ->
-            Column(Modifier.padding(padding).padding(16.dp)) {
-                NewWayFromTrip(
-                    walk.route,
-                    onSave = { name, points ->
-                        viewModel.saveWay(walk, name, points)
-                        makingWay = null
-                        Toast.makeText(context, context.getString(R.string.hist_way_made, name), Toast.LENGTH_SHORT).show()
-                    },
-                    onCancel = { makingWay = null },
-                )
-            }
-        }
-        return
-    }
+    val res = context.resources
+    val words = TripWords(
+        history = stringResource(R.string.walk_history),
+        soFar = stringResource(R.string.hist_so_far),
+        empty = stringResource(R.string.hist_empty),
+        kept = if (developerMode) stringResource(R.string.hist_kept_note_dev, SessionRecorder.MAX_SESSIONS) else stringResource(R.string.hist_kept_note),
+        deleteNote = stringResource(R.string.hist_delete_note),
+        makeWay = stringResource(R.string.hist_make_way),
+    )
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let { viewModel.export(it) { message -> Toast.makeText(context, message, Toast.LENGTH_LONG).show() } }
     }
-
-    Scaffold(
-        topBar = {
-            ScreenBar(
-                stringResource(R.string.walk_history), onBack = onClose,
-                actions = {
-                    if (viewModel.frequentWays) TextButton(onClick = onOpenWays) { Text(stringResource(R.string.frequent_ways)) }
-                    if (walks.isNotEmpty() && developerMode) {
-                        IconButton(onClick = { exporter.launch(viewModel.exportFileName()) }) {
-                            Icon(Icons.Filled.FileDownload, contentDescription = stringResource(R.string.hist_export))
-                        }
-                    }
-                    if (walks.isNotEmpty()) {
-                        IconButton(onClick = { confirmClear = true }) {
-                            Icon(Icons.Filled.DeleteOutline, contentDescription = stringResource(R.string.hist_delete_all))
-                        }
-                    }
-                },
-            )
-        },
-    ) { padding ->
-        if (walks.isEmpty()) {
-            Text(
-                stringResource(R.string.hist_empty),
-                modifier = Modifier.padding(padding).padding(24.dp),
-            )
-            return@Scaffold
-        }
-        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-            item { Summary(walks) }
-            items(walks, key = { it.id }) { walk ->
-                WalkRow(walk, viewModel.stationsOf(walk))
-                if (viewModel.frequentWays && walk.route.size >= 2) {
-                    TextButton(onClick = { makingWay = walk.id }, modifier = Modifier.padding(start = 8.dp)) {
-                        Text(stringResource(R.string.hist_make_way))
-                    }
-                }
-                HorizontalDivider()
-            }
-            item {
-                Text(
-                    if (developerMode) {
-                        stringResource(R.string.hist_kept_note_dev, SessionRecorder.MAX_SESSIONS)
-                    } else {
-                        stringResource(R.string.hist_kept_note)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
-                )
-            }
-        }
-    }
-
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text(stringResource(R.string.hist_delete_ask)) },
-            text = { Text(stringResource(R.string.hist_delete_note)) },
-            confirmButton = {
-                TextButton(onClick = { viewModel.clearAll(); confirmClear = false }) { Text(stringResource(R.string.remove)) }
-            },
-            dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.dismiss)) } },
+    walks.find { it.id == open }?.let { walk ->
+        TripScreen(
+            words, remember(walk, res) { walk.detail(res, viewModel.stationsOf(walk)) }, tiles,
+            TripVoice(speaking, viewModel::speak, viewModel::stopSpeaking),
+            onClose = { open = null },
+            onMakeWay = if (viewModel.frequentWays) { name, points -> viewModel.saveWay(walk, name, points) } else null,
         )
+        return
     }
-}
-
-@Composable
-private fun Summary(walks: List<WalkRecord>) {
-    val totalKm = WalkCompanion.km(walks.sumOf { it.distanceM })
-    val totalMin = WalkCompanion.minutes(walks.sumOf { it.durationMs })
-    val favorites = walks.flatMap { w -> w.visits.distinctBy { it.name } }
-        .groupBy { it.name }
-        .map { (_, v) -> v.first().name to v.size }
-        .filter { it.second >= 2 }
-        .sortedByDescending { it.second }
-        .take(3)
-
-    val res = LocalContext.current.resources
-    Card(Modifier.fillMaxWidth().padding(16.dp)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(stringResource(R.string.hist_so_far), style = MaterialTheme.typography.titleMedium)
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                Stat(stringResource(R.string.hist_count), stringResource(R.string.hist_count_value, walks.size))
-                Stat(stringResource(R.string.hist_distance), "${totalKm}km")
-                Stat(stringResource(R.string.hist_time), formatDuration(totalMin))
-            }
-            if (favorites.isNotEmpty()) {
-                Text(
-                    stringResource(R.string.hist_favorites) + favorites.joinToString(stringResource(R.string.list_sep)) { (name, n) -> res.getString(R.string.hist_favorite, name, n.toString()) },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun Stat(label: String, value: String) {
-    Column {
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleLarge)
-    }
-}
-
-@Composable
-private fun WalkRow(walk: WalkRecord, stations: String) {
-    val res = LocalContext.current.resources
-    val date = remember(walk.startedAt) {
-        val locale = AppLocales.locale(Languages.current)
-        SimpleDateFormat(DateFormat.getBestDateTimePattern(locale, "MMMdEEEHm"), locale).format(Date(walk.startedAt))
-    }
-    ListItem(
-        headlineContent = { Text(date) },
-        supportingContent = {
-            val details = buildList {
-                add(stringResource(R.string.hist_walk_line, WalkCompanion.km(walk.distanceM), formatDuration(WalkCompanion.minutes(walk.durationMs))))
-                add(stringResource(R.string.hist_channel, stations))
-                if (walk.visits.isNotEmpty()) add(walk.visits.joinToString(stringResource(R.string.list_sep)) { it.name })
-                walk.plan.themeCategory?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.hist_theme, it)) }
-                walk.plan.durationMinutes?.let { add(stringResource(R.string.hist_plan_minutes, it)) }
-                walk.plan.distanceKm?.let { add(stringResource(R.string.hist_plan_km, it)) }
-                walk.plan.stops.takeIf { it.isNotEmpty() }
-                    ?.let { stops -> add(stringResource(R.string.hist_stops, stops.joinToString(stringResource(R.string.list_sep)) { it.name })) }
-                walk.plan.note?.takeIf { it.isNotBlank() }?.let { add(stringResource(R.string.hist_memo, it)) }
-                // The frequent ways gone along, and those this walk made (platform REQ-FREQUENT-WAYS F-12, D-12).
-                walk.ways.filter { it.new }.forEach { add(stringResource(R.string.hist_way_new, it.name)) }
-                walk.ways.filter { !it.new }.takeIf { it.isNotEmpty() }
-                    ?.let { ways -> add(stringResource(R.string.hist_ways) + ways.joinToString(stringResource(R.string.list_sep)) { res.getString(R.string.hist_way_pass, it.name, it.passes.toString()) }) }
-            }.joinToString("\n")
-            Text(details)
-        },
+    TripListScreen(
+        words, remember(walks, res) { walks.map { it.row(res) } }, onOpen = { open = it }, onClose = onClose, onDeleteAll = viewModel::clearAll,
+        onOpenWays = onOpenWays.takeIf { viewModel.frequentWays },
+        onExport = { exporter.launch(viewModel.exportFileName()) }.takeIf { developerMode },
+        favorites = remember(walks, res) { favorites(walks, res) },
     )
 }
 
-@Composable
-private fun formatDuration(minutes: Int): String =
-    if (minutes < 60) stringResource(R.string.minutes, minutes) else stringResource(R.string.hours_minutes, minutes / 60, minutes % 60)
+private fun WalkRecord.row(res: Resources) = TripRow(
+    id, startedAt, durationMs, distanceM,
+    visits.map { it.name }.distinct().takeIf { it.isNotEmpty() }?.joinToString(res.getString(R.string.list_sep)),
+)
+
+private fun WalkRecord.detail(res: Resources, stations: String): TripDetail {
+    val track = WalkTrack.of(route, rides)
+    val sep = res.getString(R.string.list_sep)
+    val talks = visits.map { TripTalk(Poi(it.poiId, it.name, it.lat, it.lon, it.category, emptyMap()), it.at, it.remark?.takeIf(String::isNotBlank)) }
+    val facts = buildList {
+        add(res.getString(R.string.hist_channel, stations))
+        plan.themeCategory?.takeIf { it.isNotBlank() }?.let { add(res.getString(R.string.hist_theme, it)) }
+        plan.durationMinutes?.let { add(res.getString(R.string.hist_plan_minutes, it.toString())) }
+        plan.distanceKm?.let { add(res.getString(R.string.hist_plan_km, it.toString())) }
+        plan.stops.takeIf { it.isNotEmpty() }?.let { stops -> add(res.getString(R.string.hist_stops, stops.joinToString(sep) { it.name })) }
+        plan.note?.takeIf { it.isNotBlank() }?.let { add(res.getString(R.string.hist_memo, it)) }
+        // The frequent ways gone along, and those this walk made (platform REQ-FREQUENT-WAYS F-12, D-12).
+        ways.filter { it.new }.forEach { add(res.getString(R.string.hist_way_new, it.name)) }
+        ways.filter { !it.new }.takeIf { it.isNotEmpty() }
+            ?.let { gone -> add(res.getString(R.string.hist_ways) + gone.joinToString(sep) { res.getString(R.string.hist_way_pass, it.name, it.passes.toString()) }) }
+    }
+    return TripDetail(row(res), route, track.walked, track.rode, talks.map { it.spot }, talks, facts)
+}
+
+/** The spots come to on two walks or more, the most visited first. */
+private fun favorites(walks: List<WalkRecord>, res: Resources): String? =
+    walks.flatMap { w -> w.visits.map { it.name }.distinct() }.groupingBy { it }.eachCount().entries
+        .filter { it.value >= 2 }.sortedByDescending { it.value }.take(3).takeIf { it.isNotEmpty() }
+        ?.let { top -> res.getString(R.string.hist_favorites) + top.joinToString(res.getString(R.string.list_sep)) { res.getString(R.string.hist_favorite, it.key, it.value.toString()) } }
