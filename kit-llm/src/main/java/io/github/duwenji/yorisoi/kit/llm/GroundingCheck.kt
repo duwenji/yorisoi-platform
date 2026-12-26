@@ -65,10 +65,38 @@ object GroundingCheck {
         for (s in sentences) {
             val t = s.trim().let { it.substring(LINE_MARK.find(it)?.value?.length ?: 0) }.trim()
             if (t.isEmpty()) continue
-            out = out.replace(t, "")
+            out = without(out, t)
         }
         return out.lines().joinToString("\n") { tidy(it.replace(Regex("[ 　]{2,}"), " ").trimEnd()) }
             .replace(Regex("\n{3,}"), "\n\n").trim()
+    }
+
+    /**
+     * [text] without [part] wherever it is found. When [part] opens a sentence and stops in the middle of it, what is left
+     * is no sentence in a language written with Latin letters, so the sentence goes with it to its end: «…sways in the
+     * breeze. and has drawn millions each year.» and «…this sacred site. , and has drawn…» were read out on 2026-12-26.
+     * In Japanese, Chinese and Korean the clause left can stand by itself, and stays.
+     */
+    private fun without(text: String, part: String): String {
+        val out = StringBuilder(text)
+        var from = out.indexOf(part)
+        while (from >= 0) {
+            var to = from + part.length
+            val before = out.substring(0, from).trimEnd(' ', '　').lastOrNull()
+            val opens = before == null || before in "\n。．.！？!?：:"
+            if (opens && part.last() !in "。．.！？!?") {
+                val next = (to until out.length).firstOrNull { out[it] !in " ,;:" }
+                if (next != null && out[next] in "。．.！？!?") {
+                    to = next + 1
+                } else if (next != null && LATIN.matches(out[next].toString())) {
+                    val line = out.indexOf("\n", next).let { if (it < 0) out.length else it }
+                    to = SENTENCE_END.find(out.substring(0, line), next)?.let { it.range.last + 1 } ?: line
+                }
+            }
+            out.delete(from, to)
+            from = out.indexOf(part, from)
+        }
+        return out.toString()
     }
 
     /**
@@ -77,14 +105,11 @@ object GroundingCheck {
      * 2026-12-03), without a clause left hanging on a comma or a colon at its end, with a full stop for a semicolon left
      * at its end (the clause before 「；」 is whole: «多是武家屋敷；» was read out on 2026-12-24 in Chinese), and empty
      * when only marks are left.
-     * In English, what is left of a sentence after a comma is no sentence («…this sacred site. , and has drawn millions of
-     * visitors.», read out on 2026-12-26), so it goes too.
      * A line's mark (「2-1：」) stays in front.
      */
     private fun tidy(line: String): String {
         val mark = LINE_MARK.find(line)?.value.orEmpty()
         var body = line.substring(mark.length)
-            .replace(LATIN_CLAUSE_LEFT, "$1")
             .replace(DOUBLED_COMMA, "$1")
             .replace(COMMA_BEFORE_END, "$1")
             .replace(COMMA_AFTER_END, "$1")
@@ -136,8 +161,7 @@ object GroundingCheck {
     private val COMMA_AFTER_END = Regex("([。．！？])[ 　]*[，、,]+[ 　]*")
     private val COMMA_AFTER_ASCII_END = Regex("([.!?])[ ]*[，、,]+[ ]*(?![0-9])")
 
-    /** The rest of a sentence in Latin letters, left after a comma at a line's start or after a full stop. */
-    private val LATIN_CLAUSE_LEFT = Regex("(^|[.!?])[ ]*[,;:][ ]*(?=\\p{IsLatin}).*?(?:[.!?](?=[ ]|$)|$)")
+    private val LATIN = Regex("\\p{IsLatin}")
 
     /** A full stop; the one in «3.5 km» is not. */
     private val SENTENCE_END = Regex("[。．！？!?]|\\.(?=[ 　]|$)")
