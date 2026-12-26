@@ -43,6 +43,7 @@ AI の役割の分け方と実演の枠は [AI-ROLES](ai-roles.md) H-6、話す�
 | P-14 | 解説に渡す OSM のタグを広げる。今の `historic`・`tourism`・`amenity`・`religion`・`denomination`・`leisure`・`natural`・`heritage`・`start_date`・`architect`・`description`・`inscription`・`species`・`opening_hours`・`website`・`ele` と名前に、`cuisine`・`subject`・`artist_name`・`artwork_type`・`memorial`・`memorial:type`・`material`・`operator`・`old_name`・`name:etymology`・`opening_date`・`bridge:name`・`height`・`historic:period` を足す（kit-walk `GuidePrompt`） | 句碑の碑文、像の作者、橋の旧名、料理の種類は、タグにあっても届いていなかった |
 | P-15 | 根拠の少ないスポット（名前と種類とタグ 2 つ以下で、参考の文章・資料・地図データの情報・調べた手がかりがない。地図データの情報が読みだけなら、ないものとする）の解説には、その場所を含む町・川・街道の参考の文章（`AreaRef`）を 1 つ、「土地の話」として渡す。スポットの事実としては話さず、土地の話として話す | 公園・橋・記念碑の多くは、町の成り立ちや川の歴史で語れる。根拠のある話題へ移る先になる（P-1） |
 | P-16 | 話に渡す根拠は、運営のタイル（[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md)・[REQ-WIKIDATA](../requirements/REQ-WIKIDATA.md)）と準備役（[AGENT](agent.md)）でも増やす。検索サービスは使わず、根拠の少ない解説の割合（S-10）がまだ多ければ、公の出どころだけを返す検索を別に考える | 持っているものを使い切るのが先。検索は費用・規約・注入の危険が大きい |
+| P-17 | 地図データの情報（OSM・Wikidata）が資料と食い違うとき（創建の年など）は、資料を先にし、地図データの値は言わない（`common/facts`）。確かめる AI も、資料と食い違う年代・数を地図データの情報や参考の文章から言い切る文を fact として問題にする（`common/review/system`）。参考の文章が資料と食い違うときに資料を先にするのと同じ（[REQ-SPOT-REFERENCES](../requirements/REQ-SPOT-REFERENCES.md) F-20） | 資料はチャンネル提供者が出どころを確かめて審査を通った文で、地図データは誰でも直せる。東京めぐりガイドの亀戸天神社で、資料は「正保 3 年（1646）に始まりと伝わる」「社殿を造った年は寛文 2 年とも 3 年とも」と書くのに、AI は OSM の `start_date=1661` から「1661年の創建です」と言い切り、確かめる AI も地図データにあるので問題にしなかった（2026-12-26、TabiGuide） |
 
 ### 共通の枠の組み立て
 
