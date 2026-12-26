@@ -77,14 +77,18 @@ object GroundingCheck {
      * 2026-12-03), without a clause left hanging on a comma or a colon at its end, with a full stop for a semicolon left
      * at its end (the clause before 「；」 is whole: «多是武家屋敷；» was read out on 2026-12-24 in Chinese), and empty
      * when only marks are left.
+     * In English, what is left of a sentence after a comma is no sentence («…this sacred site. , and has drawn millions of
+     * visitors.», read out on 2026-12-26), so it goes too.
      * A line's mark (「2-1：」) stays in front.
      */
     private fun tidy(line: String): String {
         val mark = LINE_MARK.find(line)?.value.orEmpty()
         var body = line.substring(mark.length)
+            .replace(LATIN_CLAUSE_LEFT, "$1")
             .replace(DOUBLED_COMMA, "$1")
             .replace(COMMA_BEFORE_END, "$1")
             .replace(COMMA_AFTER_END, "$1")
+            .replace(COMMA_AFTER_ASCII_END, "$1 ")
             .trimStart { it in LEADING_PUNCTUATION }
             .trimEnd()
         when (body.lastOrNull()) {
@@ -93,7 +97,7 @@ object GroundingCheck {
         }
         // A clause left hanging on a comma («気温も12度くらいと冷えすぎず、» once its end was taken out): drop it.
         if (body.lastOrNull()?.let { it in "，、,：:" } == true) {
-            body = body.substring(0, body.indexOfLast { it in "。．！？!?" } + 1)
+            body = body.substring(0, (SENTENCE_END.findAll(body).lastOrNull()?.range?.last ?: -1) + 1)
         }
         return if (body.any { it.isLetterOrDigit() }) mark + body else mark.trimEnd()
     }
@@ -129,7 +133,14 @@ object GroundingCheck {
     private const val LEADING_PUNCTUATION = "，、,；;：: 　。．.！？!?"
     private val DOUBLED_COMMA = Regex("([，、,])[，、, 　]*[，、,]")
     private val COMMA_BEFORE_END = Regex("[，、,；;：:][ 　]*([。．！？!?])")
-    private val COMMA_AFTER_END = Regex("([。．！？!?])[ 　]*[，、,]+[ 　]*")
+    private val COMMA_AFTER_END = Regex("([。．！？])[ 　]*[，、,]+[ 　]*")
+    private val COMMA_AFTER_ASCII_END = Regex("([.!?])[ ]*[，、,]+[ ]*(?![0-9])")
+
+    /** The rest of a sentence in Latin letters, left after a comma at a line's start or after a full stop. */
+    private val LATIN_CLAUSE_LEFT = Regex("(^|[.!?])[ ]*[,;:][ ]*(?=\\p{IsLatin}).*?(?:[.!?](?=[ ]|$)|$)")
+
+    /** A full stop; the one in «3.5 km» is not. */
+    private val SENTENCE_END = Regex("[。．！？!?]|\\.(?=[ 　]|$)")
 }
 
 /** Era names a narration may give a year in (Edo and after, where most spots' years fall, and a few earlier). */

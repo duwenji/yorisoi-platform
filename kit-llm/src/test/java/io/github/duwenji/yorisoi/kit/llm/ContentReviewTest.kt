@@ -76,6 +76,23 @@ class GroundingCheckTest {
     }
 
     @Test
+    fun `an English clause left after a comma goes and the sentences around it stay`() {
+        // Seen on 2026-12-26: «…the first gateway to this sacred site. , and has drawn millions of visitors…» was read out.
+        assertEquals(
+            "Just ahead is the Kaminarimon Gate. It is free to enter.",
+            GroundingCheck.remove(
+                "Just ahead is the Kaminarimon Gate. The temple was founded in 645, and has drawn millions of visitors, 3.5 million at New Year. It is free to enter.",
+                listOf("The temple was founded in 645"),
+            ),
+        )
+        assertEquals("It is free to enter.", GroundingCheck.remove("Founded in 645, it is the oldest temple. It is free to enter.", listOf("Founded in 645")))
+        assertEquals("The gate is 3.9 m tall.", GroundingCheck.remove("The gate is 3.9 m tall. It is red, and was built in 1960.", listOf("and was built in 1960.")))
+        assertEquals("The gate is 3.9 m tall.", GroundingCheck.remove("The gate is 3.9 m tall. Red, as built, it glows.", listOf("Red, as built, it glows.")))
+        // In Korean the clause left can stand by itself, as in Japanese and Chinese.
+        assertEquals("절이 있습니다. 마음도 편해집니다.", GroundingCheck.remove("절이 있습니다. 645년에 세워졌고, 마음도 편해집니다.", listOf("645년에 세워졌고")))
+    }
+
+    @Test
     fun `a sentence given with its line's mark is taken out and the mark stays`() {
         // Seen on 2026-12-24: the reviewer quoted «続き：…ちなむものです。», and «その庭園は…» joined the narration.
         val text = "劇場です。\n\n続き：地名の後楽園は、小石川後楽園にちなむものです。その庭園は今も文京区後楽に残っています。"
