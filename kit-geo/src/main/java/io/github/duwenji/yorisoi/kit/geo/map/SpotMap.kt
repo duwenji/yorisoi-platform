@@ -22,13 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import io.github.duwenji.yorisoi.kit.geo.R
 import io.github.duwenji.yorisoi.kit.geo.Facility
 import io.github.duwenji.yorisoi.kit.geo.FacilityKind
 import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.Poi
+import io.github.duwenji.yorisoi.kit.geo.R
 import org.osmdroid.config.Configuration
 import org.osmdroid.events.DelayedMapListener
 import org.osmdroid.events.MapListener
@@ -44,17 +46,20 @@ import org.osmdroid.tileprovider.tilesource.OnlineTileSourceBase
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
+import org.osmdroid.util.TileSystem
+import org.osmdroid.util.TileSystemWebMercator
 import org.osmdroid.views.MapView
 import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.CopyrightOverlay
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Overlay
 import org.osmdroid.views.overlay.Polyline
+import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /** Marker for each facility kind; the colors double as the legend in the nearest-facilities bar. */
 fun facilityDot(kind: FacilityKind) = when (kind) {
@@ -106,7 +111,8 @@ fun facilityColor(kind: FacilityKind) = when (kind) {
  * [onTilesFailed] is called when OpenStreetMap tiles keep failing to download, so the screen
  * can switch to other tiles.
  * [candidates] (a request's) are fitted with the user below [coveredTop], the height of the cards over the top of
- * the map, so none is hidden under them.
+ * the map, so none is hidden under them; the user, [focus] and [selected] are panned to in the middle of what is
+ * left below it, and stay there as the cards grow or the map turns, until the user pans away.
  * [onFacilityClick] is called when an amenity is tapped (to show the way to it); without it, the
  * tap shows the amenity's name in a bubble.
  */
@@ -280,6 +286,8 @@ fun SpotMap(
         // A request's candidates over the spots, numbered as the fixed line says them (REQ-REQUESTS F-10, F-21).
         markers.onCandidateClick = onCandidateClick
         val covered = (coveredTop.value * density).roundToInt()
+        // While a request's candidates are fitted, the fit has the say.
+        if (markers.fitBox == null || markers.fitHeld) markers.keepPlaced(map, covered)
         // The cards over the map grew or shrank (the line came, the status changed): fitted again below them.
         if (candidates.isNotEmpty() && candidates == markers.candidateMarks && covered != markers.fitTopPx && !markers.fitHeld) {
             markers.fitTopPx = covered
@@ -327,19 +335,19 @@ fun SpotMap(
             markers.recenterRequests = recenterRequests
             if (last == null) {
                 // The first fix is jumped to: a glide from wherever the map starts sweeps tiles across the screen.
-                map.controller.setCenter(GeoPoint(location.latitude, location.longitude))
+                markers.place(map, GeoPoint(location.latitude, location.longitude), covered, glide = false)
                 centeredAt[0] = location
             } else if (asked || last.distanceTo(location) > 150f) {
-                map.controller.animateTo(GeoPoint(location.latitude, location.longitude))
+                markers.place(map, GeoPoint(location.latitude, location.longitude), covered)
                 centeredAt[0] = location
             }
         }
         if (focus != null && focus != focusedOn[0]) {
-            map.controller.animateTo(GeoPoint(focus.lat, focus.lon))
+            markers.place(map, GeoPoint(focus.lat, focus.lon), covered)
             focusedOn[0] = focus
         }
         if (selectedId != markers.selectedId) {
-            selected?.let { map.controller.animateTo(GeoPoint(it.lat, it.lon)) }
+            selected?.let { markers.place(map, GeoPoint(it.lat, it.lon), covered) }
             markers.selectedId = selectedId
         }
         // Google's attribution changes with the area and comes with its logo; the screen draws both.
@@ -437,6 +445,40 @@ private class MapMarkers {
     var tiles: MapTiles? = null
     var selectedId: String? = null
     var recenterRequests = 0
+
+    /** The place last panned to, and the map's center that shows it below the cards ([placedTopPx] tall). */
+    private var placed: GeoPoint? = null
+    private var placedCenter: GeoPoint? = null
+    private var placedTopPx = 0
+    private var placedOrientation = 0f
+
+    /** Pans to [point], shown in the middle of the map left below the [covered] top. */
+    fun place(map: MapView, point: GeoPoint, covered: Int, glide: Boolean = true) {
+        val center = centerBelowCovered(point, TileSystem.MapSize(map.zoomLevelDouble), map.mapOrientation, covered)
+        placed = point
+        placedCenter = center
+        placedTopPx = covered
+        placedOrientation = map.mapOrientation
+        if (glide) map.controller.animateTo(center) else map.controller.setCenter(center)
+    }
+
+    /** Keeps the place panned to where it was shown when the cards' height or the map's turn changes, unless the user has panned away. */
+    fun keepPlaced(map: MapView, covered: Int) {
+        val point = placed ?: return
+        if (covered == placedTopPx && map.mapOrientation == placedOrientation) return
+        val gliding = map.isAnimating
+        if (gliding || !map.isLayoutOccurred || isAt(map, placedCenter)) place(map, point, covered, glide = gliding) else placed = null
+    }
+
+    private fun isAt(map: MapView, center: GeoPoint?): Boolean {
+        val world = TileSystem.MapSize(map.zoomLevelDouble)
+        val tiles = MapView.getTileSystem()
+        val now = map.mapCenter
+        return center != null &&
+            abs(tiles.getX01FromLongitude(now.longitude, true) - tiles.getX01FromLongitude(center.longitude, true)) * world < PANNED_PX &&
+            abs(tiles.getY01FromLatitude(now.latitude, true) - tiles.getY01FromLatitude(center.latitude, true)) * world < PANNED_PX
+    }
+
     private val headingIcons = HashMap<Int, Drawable>()
     private val spotIcons = HashMap<Pair<SpotGroup, Boolean>, Drawable>()
 
@@ -529,6 +571,24 @@ internal fun belowCovered(box: BoundingBox, height: Int, covered: Int): Bounding
     val north = box.latSouth + box.latitudeSpan * height / visible
     return BoundingBox(min(north, MAX_LATITUDE), box.lonEast, box.latSouth, box.lonWest)
 }
+
+/**
+ * The center of a map [world] pixels around and turned by [orientation] degrees (osmdroid's, clockwise on the screen) that
+ * shows [point] in the middle of the part below the [covered] top: half of it below the map's own middle.
+ */
+internal fun centerBelowCovered(point: GeoPoint, world: Double, orientation: Float, covered: Int): GeoPoint {
+    if (covered <= 0) return point
+    val tiles = TileSystemWebMercator()
+    val down = covered / 2.0 / world
+    val turn = Math.toRadians(orientation.toDouble())
+    return GeoPoint(
+        tiles.getLatitudeFromY01(tiles.getY01FromLatitude(point.latitude, true) - down * cos(turn), true),
+        tiles.getLongitudeFromX01(tiles.getX01FromLongitude(point.longitude, true) - down * sin(turn), true),
+    )
+}
+
+/** The map's center moves this little by rounding alone; farther, the user has panned. */
+private const val PANNED_PX = 4
 
 private const val MAX_LATITUDE = 85.0
 
