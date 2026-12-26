@@ -24,6 +24,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.duwenji.yorisoi.core.text.localized
@@ -33,12 +36,13 @@ import io.github.duwenji.yorisoi.kit.ui.Voice
 /** The height of a [SpotRow], for a sheet that peeks at its first rows. */
 val SPOT_ROW_HEIGHT = 64.dp
 
-/** A nearby spot in a list: its group's dot, name (with its name in the app's language) and kind, how often it was visited, and how far. */
+/** A nearby spot in a list: its group's dot, name (with its name in the app's language) and kind, how often it was visited, and how far; [chosen] marks one picked among them. */
 @Composable
-fun SpotRow(item: SpotItem, onClick: () -> Unit) {
+fun SpotRow(item: SpotItem, onClick: () -> Unit, chosen: Boolean = false) {
     val color = SpotGroup.of(item.poi.category).color
     Row(
-        Modifier.fillMaxWidth().heightIn(min = SPOT_ROW_HEIGHT).clickable(onClick = onClick).padding(horizontal = 20.dp),
+        Modifier.fillMaxWidth().background(if (chosen) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .semantics { selected = chosen }.heightIn(min = SPOT_ROW_HEIGHT).clickable(onClick = onClick).padding(horizontal = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // The map marker's color, so a row and its dot can be matched.

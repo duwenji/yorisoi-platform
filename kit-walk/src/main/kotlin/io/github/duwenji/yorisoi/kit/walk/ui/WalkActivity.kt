@@ -44,7 +44,7 @@ abstract class WalkActivity : ComponentActivity() {
     private val historyViewModel: HistoryViewModel by viewModels()
     private val channelsViewModel: ChannelsViewModel by viewModels()
 
-    private enum class Screen { MAIN, SETTINGS, HISTORY, CHANNELS, PLAN, WAYS }
+    private enum class Screen { MAIN, SETTINGS, HISTORY, CHANNELS, WAYS }
     private var hasLocationPermission by mutableStateOf(false)
 
     private val permissionLauncher = registerForActivityResult(
@@ -78,6 +78,8 @@ abstract class WalkActivity : ComponentActivity() {
                 var screen by rememberSaveable { mutableStateOf(Screen.MAIN) }
                 // The channels screen opens from the main screen or the settings, and goes back there.
                 var channelsFrom by rememberSaveable { mutableStateOf(Screen.MAIN) }
+                // What to choose before a walk is open over the main screen.
+                var planning by rememberSaveable { mutableStateOf(false) }
                 var plannerStartError by rememberSaveable { mutableStateOf<String?>(null) }
                 fun openChannels(from: Screen) {
                     channelsViewModel.clearMessage()
@@ -92,8 +94,8 @@ abstract class WalkActivity : ComponentActivity() {
                     plannerStartError = null
                     try {
                         WalkService.start(this, plan)
-                        viewModel.resetPlanDraft()
-                        screen = Screen.MAIN
+                        viewModel.planStarted()
+                        planning = false
                     } catch (e: IOException) {
                         plannerStartError = getString(R.string.plan_save_failed, e.message ?: getString(R.string.plan_check_storage))
                     } catch (e: IllegalStateException) {
@@ -108,6 +110,9 @@ abstract class WalkActivity : ComponentActivity() {
                     BackHandler { screen = Screen.HISTORY }
                 } else if (screen != Screen.MAIN) {
                     BackHandler { screen = Screen.MAIN }
+                }
+                if (planning && screen == Screen.MAIN) {
+                    BeforeWalkSheet(viewModel, plannerStartError, onClose = { planning = false }, onStart = { startWalk(viewModel.planDraft.value) })
                 }
                 when (screen) {
                     Screen.SETTINGS -> SettingsScreen(
@@ -126,19 +131,6 @@ abstract class WalkActivity : ComponentActivity() {
                             onClose = { screen = Screen.HISTORY },
                         )
                     }
-                    Screen.PLAN -> WalkPlanScreen(
-                        viewModel = viewModel,
-                        startError = plannerStartError,
-                        onBack = { screen = Screen.MAIN },
-                        onCancel = {
-                            viewModel.resetPlanDraft()
-                            plannerStartError = null
-                            screen = Screen.MAIN
-                        },
-                        onStartWithPlan = { startWalk(viewModel.planDraft.value) },
-                        // How the user goes about it isn't part of the plan's wishes: it stays (platform RIDING R-11).
-                        onStartWithoutPlan = { startWalk(WalkPlan(transport = viewModel.planDraft.value.transport)) },
-                    )
                     Screen.MAIN -> MainScreen(
                         viewModel = viewModel,
                         hasLocationPermission = hasLocationPermission,
@@ -151,7 +143,8 @@ abstract class WalkActivity : ComponentActivity() {
                             if (walking) {
                                 WalkService.stop(this)
                             } else {
-                                screen = Screen.PLAN
+                                plannerStartError = null
+                                planning = true
                             }
                         },
                         onOpenSettings = {

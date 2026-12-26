@@ -266,9 +266,8 @@
     <string name="ai_may_be_wrong">AI 的发言可能有误。事实请以现场的说明牌和官方信息为准</string>
     <string name="card_walking">散步中　%1$s 分钟・%2$skm・导览 %3$s 处</string>
     <string name="card_review">散步回顾</string>
-    <string name="plan_title">散步计划</string>
-    <string name="plan_start_without">不用计划立即开始</string>
-    <string name="plan_start_with">按此计划开始散步</string>
+    <string name="plan_more_theme">选择主题、距离和途经地点</string>
+    <string name="plan_more">选择距离和途经地点</string>
     <string name="plan_theme">主题</string>
     <string name="plan_transport">出行方式</string>
     <string name="plan_transport_walk">步行</string>
@@ -283,11 +282,6 @@
     <string name="plan_candidates">途经候选</string>
     <string name="plan_location_off">位置信息已关闭，无法获取周边的候选。请检查设置。</string>
     <string name="plan_no_candidates">周边没有候选地点。没有候选也可以开始散步。</string>
-    <string name="plan_chosen">已选择的途经地点</string>
-    <string name="plan_tap_map">点按地图上的地点，可添加或取消途经地点。</string>
-    <string name="plan_nearby">周边地点</string>
-    <string name="plan_distance_m">・%1$sm</string>
-    <string name="plan_selected">已选择</string>
     <string name="card_waiting">开始走路后我就和您说话</string>
     <string name="card_more">查看详情</string>
     <string name="card_report">报告这句话</string>

@@ -40,6 +40,9 @@ data class WalkPlan(
         distanceKm?.let { add("距離: ${it}km") }
     }.takeIf { it.isNotEmpty() }?.joinToString("・")
 
+    /** What the next walk begins with: how it is gone about and the wishes, not this walk's own stops and memo. */
+    fun forNext(): WalkPlan = copy(note = null, stops = emptyList())
+
     fun toggleStop(stop: PlannedStop): WalkPlan =
         if (stops.any { it.poiId == stop.poiId }) {
             copy(stops = stops.filterNot { it.poiId == stop.poiId })
