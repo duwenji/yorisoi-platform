@@ -86,6 +86,17 @@ class TalkLinesTest {
         assertEquals(listOf(Topic(listOf("A")), Topic(listOf("B"))), lines.bundle("1：A\n2：B", 3))
     }
 
+    /** Seen on 2026-12-26 in English: «continuation: It's a great place…» was read out. */
+    @Test
+    fun `a 「続き：」 put into the narration's language is a mark, and its words without a colon are words`() {
+        val g = lines.guide("Nakamise is a shopping street.\n\ncontinuation: It opened in the Edo period.\n\nContinuation: It is lively today.")
+        assertEquals("Nakamise is a shopping street.", g.text)
+        assertEquals(listOf("It opened in the Edo period.", "It is lively today."), g.more)
+        assertEquals(listOf("街上很热闹。"), lines.guide("这里是仲见世。\n继续：街上很热闹。").more)
+        assertEquals(listOf("거리는 활기찹니다."), lines.guide("나카미세입니다.\n계속: 거리는 활기찹니다.").more)
+        assertEquals("A gate.\nContinued work keeps it red.", lines.guide("A gate.\nContinued work keeps it red.").text)
+    }
+
     /** Seen on 2026-12-01: in Chinese, the AI wrote 「续き：」 and it was read out. */
     @Test
     fun `a more written in Chinese characters is a mark too`() {
