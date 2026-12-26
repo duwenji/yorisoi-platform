@@ -92,6 +92,27 @@ private fun stageOf(type: MaterialType) = when (type) {
     else -> 1
 }
 
+/** Where a spot is: what matching by name measures from (API-CHANNEL-PACKAGE「きっかけ」`spot.name`). */
+data class SpotPlace(val lat: Double, val lon: Double)
+
+/**
+ * Where the spots the app has found are, by their OSM id. A cue or a `spots.skip` entry names a spot by its id and,
+ * optionally, its name; a spot of that name counts as the one meant only within [SubjectMatch.SAME_NAME_WITHIN_M]
+ * of the spot of that id, so the app has to know where that one is.
+ */
+fun interface SpotLocator {
+    /** Where the spot [osm] is, or null when the app hasn't found it. */
+    fun locate(osm: String): SpotPlace?
+
+    companion object {
+        /** A locator of [spots], given by their id and position. */
+        fun <T> of(spots: Collection<T>, id: (T) -> String, place: (T) -> SpotPlace): SpotLocator {
+            val byId by lazy { spots.associateBy(id) }
+            return SpotLocator { osm -> byId[osm]?.let(place) }
+        }
+    }
+}
+
 /**
  * Whether material is about a cue's subject (API-MATERIALS `about`, matched as API-CHANNEL-PACKAGE matches cues).
  * A spot is the same by its OSM id, or by its name: the spot is already within reach of the user,
@@ -116,6 +137,24 @@ object SubjectMatch {
         else -> false
     }
 
+    /**
+     * Whether the spot [id] named [spotName] at [lat], [lon] is the one a cue or a `spots.skip` entry names by [osm] and
+     * [name] (API-CHANNEL-PACKAGE「きっかけ」`spot`): by its id, or by the name within [SAME_NAME_WITHIN_M] of the
+     * spot [osm] (the area and the node of one place have different ids). A spot of that name elsewhere is another
+     * place (a station named after a temple, a shrine of a common name), and so is one when [locate] doesn't know
+     * where the spot [osm] is.
+     */
+    fun names(osm: String, name: String?, id: String, spotName: String?, lat: Double, lon: Double, locate: SpotLocator): Boolean {
+        if (osm == id) return true
+        if (name == null || name != spotName) return false
+        val at = locate.locate(osm) ?: return false
+        return distance(at.lat, at.lon, lat, lon) <= SAME_NAME_WITHIN_M
+    }
+
+    /** [names] for a spot within reach. */
+    fun names(osm: String, name: String?, spot: Subject.Spot, locate: SpotLocator): Boolean =
+        names(osm, name, spot.id, spot.name, spot.lat, spot.lon, locate)
+
     /** Meters on a plane, as kit-geo `RouteGeometry.distanceM`: good to a few meters within reach. */
     fun distance(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
         val dx = Math.toRadians(lon2 - lon1) * cos(Math.toRadians(lat1)) * EARTH_RADIUS_M
@@ -123,7 +162,7 @@ object SubjectMatch {
         return hypot(dx, dy)
     }
 
-    /** As for a revisit (API-CHANNEL-PACKAGE「きっかけ」`spot.name`). */
+    /** How near the spot of a cue's id a spot of its name has to be (API-CHANNEL-PACKAGE「きっかけ」`spot.name`), as for a revisit. */
     const val SAME_NAME_WITHIN_M = 200.0
 
     private const val EARTH_RADIUS_M = 6_371_000.0

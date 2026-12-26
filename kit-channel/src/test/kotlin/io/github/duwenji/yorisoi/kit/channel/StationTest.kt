@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.kit.channel
 
+import io.github.duwenji.yorisoi.kit.channel.material.SpotLocator
+import io.github.duwenji.yorisoi.kit.channel.material.SpotPlace
 import io.github.duwenji.yorisoi.core.format.CalendarKind
 import io.github.duwenji.yorisoi.core.format.ChannelAgent
 import io.github.duwenji.yorisoi.core.format.GuideLength
@@ -38,18 +40,25 @@ class StationTest {
         assertEquals(emptySet<CalendarKind>(), standard.calendarSkip)
     }
 
-    /** REQ-CHANNEL-CONTROLS D-4: a spot left out by its OSM element, or by its name (the area and the node of one place). */
+    /**
+     * REQ-CHANNEL-CONTROLS D-4: a spot left out by its OSM element, or by its name near that element (the area and the
+     * node of one place), matched as a spot cue is.
+     */
     @Test
-    fun `a channel leaves out the spots it names, by id or by name`() {
+    fun `a channel leaves out the spots it names, by id or by name near the spot of that id`() {
         val pkg = TestChannels.standard().let { it.copy(manifest = it.manifest.copy(skipSpots = listOf(
             SpotRef("way/1", null), SpotRef("relation/2", "浅草寺"),
         ))) }
         val s = Station(pkg, TestChannels.standard(), "p/x@1", id = "p/x")
-        assertTrue(s.leavesOut("way/1", "どこか"))
-        assertTrue(s.leavesOut("relation/2", null))
-        assertTrue(s.leavesOut("node/9", "浅草寺"))
-        assertFalse(s.leavesOut("node/9", "雷門"))
-        assertFalse(standard.leavesOut("way/1", null))
+        val found = SpotLocator { osm -> SpotPlace(35.7148, 139.7967).takeIf { osm == "relation/2" } }
+        assertTrue(s.leavesOut("way/1", "どこか", 35.0, 139.0, found))
+        assertTrue(s.leavesOut("relation/2", null, 35.7148, 139.7967, found))
+        assertTrue(s.leavesOut("node/9", "浅草寺", 35.7150, 139.7965, found))
+        assertFalse(s.leavesOut("node/9", "雷門", 35.7150, 139.7965, found))
+        // A spot of that name far off is another place, and so is one when the app hasn't found relation/2.
+        assertFalse(s.leavesOut("node/10", "浅草寺", 35.6500, 139.7000, found))
+        assertFalse(s.leavesOut("node/9", "浅草寺", 35.7150, 139.7965, SpotLocator { null }))
+        assertFalse(standard.leavesOut("way/1", null, 35.0, 139.0, found))
     }
 
     /** REQ-CHANNEL-CONTROLS D-1・F-1: outside the list's regions; a channel without regions is never outside. */

@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.diagnostics
 
+import io.github.duwenji.yorisoi.kit.walk.station.locator
 import io.github.duwenji.yorisoi.kit.walk.material.PoiSubject
 import io.github.duwenji.yorisoi.kit.geo.Facility
 import io.github.duwenji.yorisoi.kit.geo.FacilityKind
@@ -156,10 +157,11 @@ object DiagnosticFields {
             FacilityKind.entries.forEach { kind -> put(kind.name, facilities.count { it.kind == kind }) }
         },
         "spots" to JSONArray().apply {
+            val locate = spots.map { it.first }.locator()
             spots.sortedBy { it.second }.forEach { (poi, distanceM) ->
                 val o = JSONObject().put("poiId", poi.id).put("name", poi.name)
                     .put("category", poi.category).put("distanceM", distanceM.toInt())
-                val related = stations.mapNotNull { station -> SpotMaterials.of(station, PoiSubject(poi, null))?.let { channelAbout(station, it) } }
+                val related = stations.mapNotNull { station -> SpotMaterials.of(station, PoiSubject(poi, null), locate)?.let { channelAbout(station, it) } }
                 if (related.isNotEmpty()) o.put("channels", JSONArray(related))
                 put(o)
             }

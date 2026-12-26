@@ -31,6 +31,7 @@ class GroundingTest {
     private val publisher = TestPublisher()
     private val producer = TestPublisher()
     private val hachimangu = TestSpot("way/123456", "鶴岡八幡宮", 35.3260, 139.5565, "shrine")
+    private val located = SpotLocator { osm -> SpotPlace(hachimangu.lat, hachimangu.lon).takeIf { osm == hachimangu.id } }
     private val elsewhere = TestSpot("way/777", "建長寺", 35.3376, 139.5543, "temple")
     private val about = JSONObject().put("type", "spot").put("osm", "way/123456").put("name", "鶴岡八幡宮").put("lat", 35.3260).put("lon", 139.5565)
 
@@ -122,11 +123,11 @@ class GroundingTest {
     @Test
     fun `the record lists the cues and the collection's resources about a spot, and nothing for another`() {
         val station = station(JSONArray().put(text("intro")), mapOf("intro" to "本宮は石段の上にあります。"))
-        val found = SpotMaterials.of(station, hachimangu)!!
+        val found = SpotMaterials.of(station, hachimangu, located)!!
         assertEquals(listOf(SpotMaterials.SpotCue("hachimangu", "spot")), found.cues)
         val r = found.resources.single()
         assertEquals(listOf("collection", "kamakura", "kamakura-guide", "intro"), listOf(r.source, r.alias, r.collection?.id, r.id))
-        assertEquals(null, SpotMaterials.of(station, elsewhere))
+        assertEquals(null, SpotMaterials.of(station, elsewhere, located))
     }
 
     @Test
@@ -141,7 +142,7 @@ class GroundingTest {
         // The point itself has both: its own material, and the shrine's within its radius.
         val asked = Subject.Point(35.3261, 139.5565, 100, "段葛の終わり")
         assertEquals(setOf("本宮は石段の上にあります。", "この辺りは若宮大路の終わりです。"), Grounding.collect(asked, station).map { it.text }.toSet())
-        assertEquals(listOf("intro"), SpotMaterials.of(station, spot)!!.resources.map { it.id })
+        assertEquals(listOf("intro"), SpotMaterials.of(station, spot, located)!!.resources.map { it.id })
     }
 
     @Test

@@ -11,6 +11,8 @@ import io.github.duwenji.yorisoi.core.format.StationManifest
 import io.github.duwenji.yorisoi.core.format.StationMedia
 import io.github.duwenji.yorisoi.core.format.StationPackage
 import io.github.duwenji.yorisoi.kit.channel.material.Shorthands
+import io.github.duwenji.yorisoi.kit.channel.material.SpotLocator
+import io.github.duwenji.yorisoi.kit.channel.material.SubjectMatch
 import io.github.duwenji.yorisoi.core.format.TalkEventKind
 import io.github.duwenji.yorisoi.core.format.TalkLevel
 import io.github.duwenji.yorisoi.core.format.material.Regions
@@ -104,10 +106,12 @@ class Station(
     val skip: Set<SpotKind> get() = manifest.skip.toSet() - prefer
 
     /**
-     * Whether the channel leaves out the spot [id] named [name] by itself (`spots.skip` objects; REQ-CHANNEL-CONTROLS
-     * D-4): it isn't talked of anywhere a skipped kind isn't, and is still on the map.
+     * Whether the channel leaves out the spot [id] named [name] at [lat], [lon] by itself (`spots.skip` objects;
+     * REQ-CHANNEL-CONTROLS D-4): it isn't talked of anywhere a skipped kind isn't, and is still on the map. Matched as
+     * a spot cue is ([SubjectMatch.names]).
      */
-    fun leavesOut(id: String, name: String?): Boolean = manifest.skipSpots.any { it.matches(id, name) }
+    fun leavesOut(id: String, name: String?, lat: Double, lon: Double, spots: SpotLocator): Boolean =
+        manifest.skipSpots.any { SubjectMatch.names(it.osm, it.name, id, name, lat, lon, spots) }
 
     /**
      * Whether [lat], [lon] is outside the regions the list gives this channel (REQ-CHANNEL-CONTROLS D-1・F-1): false for a

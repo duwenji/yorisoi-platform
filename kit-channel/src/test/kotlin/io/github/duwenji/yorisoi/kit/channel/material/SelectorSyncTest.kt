@@ -201,7 +201,7 @@ class SelectorSyncTest {
         val finder = CueFinder(object : CueMemory {
             override fun lastShown(key: String): Long? = null
             override fun record(key: String, at: Long) = Unit
-        })
+        }, SpotLocator { null })
         val shown = mutableSetOf<String>()
         val shirahata = TestSpot("node/1", "白旗神社", 35.40, 139.60, "神社")
         val temple = TestSpot("node/2", "建長寺", 35.33, 139.55, "寺院")

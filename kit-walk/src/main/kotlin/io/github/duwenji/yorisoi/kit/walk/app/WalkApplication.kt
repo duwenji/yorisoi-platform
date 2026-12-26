@@ -147,6 +147,7 @@ import io.github.duwenji.yorisoi.kit.app.Research
 import io.github.duwenji.yorisoi.kit.app.AgentHub
 import io.github.duwenji.yorisoi.core.walk.prompts.WalkPrompts
 import io.github.duwenji.yorisoi.kit.walk.station.talkable
+import io.github.duwenji.yorisoi.kit.channel.material.SpotPlace
 
 /**
  * What a walking app puts together at its start and keeps while it runs (yorisoi-tabiguide docs/design/architecture.md
@@ -637,7 +638,9 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             },
         )
         narration = Narration(producers, station = { stations.current.value }, mood = { mood.mood.value })
-        cueFinder = CueFinder(FileCueMemory(java.io.File(filesDir, "cues.json")))
+        cueFinder = CueFinder(FileCueMemory(java.io.File(filesDir, "cues.json")), { osm ->
+            spots.spots.value.firstOrNull { it.id == osm }?.let { SpotPlace(it.lat, it.lon) }
+        })
         cues = CuePresenter(producers, ChannelSync.MEDIA_STAGE, log = { message, e -> Log.w("CuePresenter", message, e) })
         cueShow = CueShow(this, feed, speaker, profile)
         appScope.launch {
