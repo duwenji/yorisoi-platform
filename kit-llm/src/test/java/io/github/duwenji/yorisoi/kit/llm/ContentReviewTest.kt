@@ -96,6 +96,10 @@ class GroundingCheckTest {
         // A whole sentence quoted without its full stop leaves no full stop of its own.
         assertEquals("The gate is red. It is free.", GroundingCheck.remove("The gate is red. It was built in 1960. It is free.", listOf("It was built in 1960")))
         assertEquals("寺があります。庭も広いです。", GroundingCheck.remove("寺があります。1960年に建ちました。庭も広いです。", listOf("1960年に建ちました")))
+        assertEquals(
+            "A gate.\n\ncontinuation: It is red.",
+            GroundingCheck.remove("A gate.\n\ncontinuation: It opened in 1960. It is red.", listOf("continuation: It opened in 1960.")),
+        )
         assertEquals("1-1: It is sunny.\n1-2:", GroundingCheck.remove("1-1: It is sunny.\n1-2: Founded in 645, it is old.", listOf("Founded in 645")))
         assertEquals("It is free to enter.", GroundingCheck.remove("Founded in 645, it is the oldest temple. It is free to enter.", listOf("Founded in 645")))
         assertEquals("The gate is 3.9 m tall.", GroundingCheck.remove("The gate is 3.9 m tall. It is red, and was built in 1960.", listOf("and was built in 1960.")))

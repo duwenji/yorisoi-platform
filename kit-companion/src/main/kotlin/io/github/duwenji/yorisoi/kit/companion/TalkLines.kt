@@ -151,11 +151,16 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
         private const val SEPARATOR = "(?:[：、・)）]|[:．.](?![0-9０-９]))"
         private val PART = Regex("^[ 　]*([0-9０-９]{1,2})[ 　]*[-－ー―‐−][ 　]*([0-9０-９]{1,2})[ 　]*$SEPARATOR")
         private val NUMBER = Regex("^[ 　]*[0-9０-９]{1,2}[ 　]*$SEPARATOR[ 　]*")
-        private val MORE = Regex("^[ 　]*[【\\[（(]?[続续續]き[】\\]）)]?[ 　]*[：:]?[ 　]*")
-        private val MORE_START = Regex("^[ 　]*[【\\[（(]?[続续續]き")
+        /**
+         * 「続き：」 put into the language of the narration («continuation: It's a great place…» was read out on 2026-12-26).
+         * Only with its colon: the words may open a sentence.
+         */
+        private const val MORE_TRANSLATED = "(?i:continuation|continued|继续|繼續|续|續|계속|이어서)[ 　]*[0-9０-９]?[】\\]）)]?[ 　]*[：:]"
+        private val MORE = Regex("^[ 　]*[【\\[（(]?(?:[続续續]き[】\\]）)]?[ 　]*[：:]?|$MORE_TRANSLATED)[ 　]*")
+        private val MORE_START = Regex("^[ 　]*[【\\[（(]?(?:[続续續]き|$MORE_TRANSLATED)")
 
         /** 「続き：」 with its colon: in a chat, where 「続きの…」 may open a line as words. */
-        private val MORE_MARK = Regex("^[ 　]*[【\\[（(]?[続续續]き[】\\]）)]?[ 　]*[：:]")
+        private val MORE_MARK = Regex("^[ 　]*[【\\[（(]?(?:[続续續]き[】\\]）)]?[ 　]*[：:]|$MORE_TRANSLATED)")
 
         private val BLANKS = Regex("\n{3,}")
         private val PARAGRAPH = Regex("\n[ 　]*\n")

@@ -13,7 +13,7 @@ object GroundingCheck {
     private val SENTENCE = Regex("[^。！？!?\n]+[。！？!?]?")
 
     /** A line's mark (「1-1：」「1：」「続き：」), which is not part of its first sentence. */
-    private val LINE_MARK = Regex("^[ 　]*(?:[0-9０-９]{1,2}[ 　]*[-－ー―‐][ 　]*[0-9０-９]{1,2}|[0-9０-９]{1,2}|[続续續]き)[ 　]*[：:・][ 　]*")
+    private val LINE_MARK = Regex("^[ 　]*(?:[0-9０-９]{1,2}[ 　]*[-－ー―‐][ 　]*[0-9０-９]{1,2}|[0-9０-９]{1,2}|[続续續]き|(?i:continuation|continued|继续|繼續|续|續|계속|이어서))[ 　]*[：:・][ 　]*")
 
     /** 4月, １２月, 十二月, 4월: a month, not 「11月」's 「1月」 nor 「3か月」. */
     private val MONTH = Regex("(?<![0-9０-９一二三四五六七八九十])([0-9０-９]{1,2}|[一二三四五六七八九十]{1,3})[ 　]*[月월]")
