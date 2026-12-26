@@ -22,7 +22,6 @@
     <string name="notice_quota_used_up">今日の運営の AI の回数を使い切りました。日付が変わるまで、決まった文で案内します。タップして設定</string>
     <string name="notice_channel">チャンネルのお知らせ: %1$s（タップして確認）</string>
     <string name="walk_history">散歩の記録</string>
-    <string name="settings">設定</string>
     <string name="search_again">周辺を再検索</string>
     <string name="walk_end">散策を終える</string>
     <string name="walk_start">散策をはじめる</string>
@@ -35,13 +34,6 @@
     <string name="notices">お知らせ</string>
     <string name="permission_location_needed">周辺のスポットを案内するには、位置情報の許可が必要です。</string>
     <string name="permission_location_allow">位置情報を許可する</string>
-    <string name="set_save_ask">変更を保存しますか</string>
-    <string name="set_leave_note">保存しないで戻ると、この画面で変えた内容は元に戻ります。</string>
-    <string name="set_leave_invalid">入力に誤りがあるため、保存できません。保存しないで戻ると、この画面で変えた内容は元に戻ります。</string>
-    <string name="set_save_back">保存して戻る</string>
-    <string name="set_fix_input">入力を直す</string>
-    <string name="set_back_unsaved">保存しないで戻る</string>
-    <string name="save">保存</string>
     <string name="set_studio">スタジオ（店や地域のお知らせ）</string>
     <string name="set_notes">一言</string>
     <string name="set_test">接続テスト</string>

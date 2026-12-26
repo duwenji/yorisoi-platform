@@ -6,44 +6,32 @@ import io.github.duwenji.yorisoi.kit.llm.AiConnection
 import io.github.duwenji.yorisoi.kit.walk.R
 import androidx.compose.ui.res.stringResource
 import io.github.duwenji.yorisoi.kit.ui.LanguageChoice
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -67,7 +55,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.duwenji.yorisoi.kit.billing.PlusState
 import io.github.duwenji.yorisoi.kit.llm.RelayPlan
 import androidx.lifecycle.viewmodel.compose.viewModel
-import io.github.duwenji.yorisoi.kit.ui.ScreenBar
+import io.github.duwenji.yorisoi.kit.ui.SettingsFrame
+import io.github.duwenji.yorisoi.kit.ui.SettingsLabel
+import io.github.duwenji.yorisoi.kit.ui.SettingsNote
+import io.github.duwenji.yorisoi.kit.ui.SettingsSection
+import io.github.duwenji.yorisoi.kit.ui.SettingsSwitch
 import io.github.duwenji.yorisoi.kit.llm.Provider
 import io.github.duwenji.yorisoi.kit.geo.map.MapStyle
 import io.github.duwenji.yorisoi.kit.llm.AiRoute
@@ -91,7 +83,6 @@ import io.github.duwenji.yorisoi.kit.local.ui.NotesSettingsPart
  * Sections: the AI, the channel, the safety and amenity remarks, screen and sound, the map, what stays
  * on the device, and the app itself.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenChannels: () -> Unit) {
     val draft by viewModel.draft.collectAsStateWithLifecycle()
@@ -99,61 +90,18 @@ fun SettingsScreen(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenChan
 
     val thresholdsValid = draft.thresholds.values.all { (t, v) -> t.isValid(v) }
     val conflicts = draft.thresholds.conflicts()
-    val canSave = thresholdsValid && conflicts.isEmpty()
-    fun save() {
-        viewModel.save()
-        onClose()
-    }
-
-    var askLeave by rememberSaveable { mutableStateOf(false) }
-    fun leave() {
-        if (viewModel.hasChanges()) askLeave = true else onClose()
-    }
-    BackHandler(onBack = ::leave)
-    if (askLeave) {
-        AlertDialog(
-            onDismissRequest = { askLeave = false },
-            title = { Text(stringResource(R.string.set_save_ask)) },
-            text = {
-                Text(
-                    if (canSave) stringResource(R.string.set_leave_note)
-                    else stringResource(R.string.set_leave_invalid),
-                )
-            },
-            confirmButton = {
-                if (canSave) TextButton(onClick = ::save) { Text(stringResource(R.string.set_save_back)) }
-                else TextButton(onClick = { askLeave = false }) { Text(stringResource(R.string.set_fix_input)) }
-            },
-            dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.set_back_unsaved)) } },
-        )
-    }
-
-    Scaffold(
-        topBar = {
-            ScreenBar(
-                stringResource(R.string.settings), onBack = ::leave,
-                actions = { TextButton(onClick = ::save, enabled = canSave) { Text(stringResource(R.string.save)) } },
-            )
-        },
-    ) { padding ->
-        Column(
-            Modifier.padding(padding).fillMaxSize().imePadding()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            val station = viewModel.draftStation(draft)
-            LanguageSection(viewModel)
-            AiSection(draft, viewModel)
-            ChannelSection(station, draft.narratorStyle, viewModel, onOpenChannels)
-            RemarksSection(draft.thresholds, thresholdsValid, conflicts, viewModel)
-            ScreenAndSoundSection(draft, station, viewModel)
-            MapSection(draft, viewModel)
-            DeviceDataSection(draft, viewModel)
-            Section(stringResource(R.string.set_studio)) { StudioSettingsPart(viewModel()) }
-            Section(stringResource(R.string.set_notes)) { NotesSettingsPart(viewModel()) }
-            AboutSection(viewModel)
-        }
+    SettingsFrame(canSave = thresholdsValid && conflicts.isEmpty(), hasChanges = viewModel::hasChanges, onSave = viewModel::save, onClose = onClose) {
+        val station = viewModel.draftStation(draft)
+        LanguageSection(viewModel)
+        AiSection(draft, viewModel)
+        ChannelSection(station, draft.narratorStyle, viewModel, onOpenChannels)
+        RemarksSection(draft.thresholds, thresholdsValid, conflicts, viewModel)
+        ScreenAndSoundSection(draft, station, viewModel)
+        MapSection(draft, viewModel)
+        DeviceDataSection(draft, viewModel)
+        SettingsSection(stringResource(R.string.set_studio)) { StudioSettingsPart(viewModel()) }
+        SettingsSection(stringResource(R.string.set_notes)) { NotesSettingsPart(viewModel()) }
+        AboutSection(viewModel)
     }
 }
 
@@ -164,7 +112,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onClose: () -> Unit, onOpenChan
 @Composable
 private fun LanguageSection(viewModel: SettingsViewModel) {
     val activity = LocalActivity.current
-    Section(stringResource(R.string.settings_language), first = true) {
+    SettingsSection(stringResource(R.string.settings_language), first = true) {
         LanguageChoice(viewModel.chosenLanguage, onChoose = { chosen ->
             if (chosen != viewModel.chosenLanguage) {
                 viewModel.chooseLanguage(chosen)
@@ -178,19 +126,19 @@ private fun LanguageSection(viewModel: SettingsViewModel) {
 @Composable
 private fun AiSection(draft: GuideSettings, viewModel: SettingsViewModel) {
     val test by viewModel.test.collectAsStateWithLifecycle()
-    Section("AI") {
-        Note(stringResource(AI_MAY_BE_WRONG))
+    SettingsSection("AI") {
+        SettingsNote(stringResource(AI_MAY_BE_WRONG))
         AiRouteChoice(draft.aiRoute, viewModel)
         if (draft.aiRoute == AiRoute.OPERATOR) PlusPlanPart(viewModel)
         if (draft.aiRoute == AiRoute.OWN_KEY) OwnKeySettings(draft, viewModel)
         OutlinedButton(onClick = viewModel::runTest, enabled = test != TestState.Running) { Text(stringResource(R.string.set_test)) }
         TestResult(test)
-        SwitchRow(
+        SettingsSwitch(
             stringResource(R.string.set_share_location),
             stringResource(R.string.set_share_location_note),
             draft.shareLocationWithAi, viewModel::setShareLocationWithAi,
         )
-        Note(
+        SettingsNote(
             if (draft.aiRoute == AiRoute.OPERATOR) {
                 stringResource(R.string.set_relay_note)
             } else {
@@ -241,13 +189,13 @@ private fun PlusPlanPart(viewModel: SettingsViewModel) {
     val activity = LocalActivity.current
     val active = quota?.plan == RelayPlan.PLUS
     if (!active && offers.isEmpty()) return
-    Label(stringResource(R.string.plus_plan))
+    SettingsLabel(stringResource(R.string.plus_plan))
     if (active) {
-        Note(stringResource(R.string.plus_active, quota?.limit ?: 0))
+        SettingsNote(stringResource(R.string.plus_active, quota?.limit ?: 0))
         TextButton(onClick = { uri.openUri(viewModel.plusManageUrl()) }) { Text(stringResource(R.string.plus_manage)) }
         return
     }
-    Note(
+    SettingsNote(
         stringResource(R.string.plus_offer, quota?.limit ?: 0),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -259,8 +207,8 @@ private fun PlusPlanPart(viewModel: SettingsViewModel) {
         }
     }
     when (val s = state) {
-        PlusState.Checking -> Note(stringResource(R.string.plus_checking))
-        is PlusState.Failed -> Note(s.message)
+        PlusState.Checking -> SettingsNote(stringResource(R.string.plus_checking))
+        is PlusState.Failed -> SettingsNote(s.message)
         else -> {}
     }
 }
@@ -286,7 +234,7 @@ private fun RouteOption(selected: Boolean, title: String, detail: String, onClic
 @Composable
 private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
     val provider = draft.provider
-    Label(stringResource(R.string.set_ai_service))
+    SettingsLabel(stringResource(R.string.set_ai_service))
     Column(Modifier.selectableGroup()) {
         Provider.entries.forEach { p ->
             Row(
@@ -305,7 +253,7 @@ private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
         }
     }
 
-    Label(stringResource(R.string.set_api_key))
+    SettingsLabel(stringResource(R.string.set_api_key))
     ApiKeyField(value = draft.apiKey(), onValueChange = viewModel::setApiKey)
     if (provider.keyPageUrl.isNotEmpty()) {
         val uriHandler = LocalUriHandler.current
@@ -313,7 +261,7 @@ private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
     }
 
     if (provider == Provider.CUSTOM) {
-        Label(stringResource(R.string.set_base_url))
+        SettingsLabel(stringResource(R.string.set_base_url))
         OutlinedTextField(
             value = draft.customBaseUrl,
             onValueChange = viewModel::setCustomBaseUrl,
@@ -325,7 +273,7 @@ private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
         )
     }
 
-    Label(stringResource(R.string.set_model))
+    SettingsLabel(stringResource(R.string.set_model))
     if (provider == Provider.CLAUDE) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Provider.CLAUDE_MODELS.forEach { m ->
@@ -346,7 +294,7 @@ private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
     }
 
     // The preparer may run on a faster or a smarter model than the talk (platform AGENT A-46).
-    Label(stringResource(R.string.set_agent_model))
+    SettingsLabel(stringResource(R.string.set_agent_model))
     if (provider == Provider.CLAUDE) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = draft.agentModel.isBlank(), onClick = { viewModel.setAgentModel("") }, label = { Text(stringResource(R.string.set_agent_same)) })
@@ -365,7 +313,7 @@ private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
         )
     }
 
-    Label(stringResource(R.string.set_daily_limit))
+    SettingsLabel(stringResource(R.string.set_daily_limit))
     val callsToday by viewModel.aiCallsToday.collectAsStateWithLifecycle()
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GuideSettings.DAILY_AI_LIMITS.forEach { limit ->
@@ -376,7 +324,7 @@ private fun OwnKeySettings(draft: GuideSettings, viewModel: SettingsViewModel) {
             )
         }
     }
-    Note(
+    SettingsNote(
         stringResource(R.string.set_used_today, callsToday),
     )
 }
@@ -400,8 +348,8 @@ private fun TestResult(test: TestState) {
 private fun ChannelSection(station: Station, style: NarratorStyle, viewModel: SettingsViewModel, onOpenChannels: () -> Unit) {
     val stations by viewModel.stations.collectAsStateWithLifecycle()
     val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
-    Section(stringResource(R.string.channel)) {
-        Note(
+    SettingsSection(stringResource(R.string.channel)) {
+        SettingsNote(
             stringResource(R.string.set_channel_note),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -409,9 +357,9 @@ private fun ChannelSection(station: Station, style: NarratorStyle, viewModel: Se
                 FilterChip(selected = station.id == s.id, onClick = { viewModel.selectStation(s.id) }, label = { Text(s.displayName) })
             }
         }
-        Note(station.description)
+        SettingsNote(station.description)
         station.source?.let { source ->
-            Note(stringResource(R.string.set_channel_publisher, source.publisherName, source.providerName))
+            SettingsNote(stringResource(R.string.set_channel_publisher, source.publisherName, source.providerName))
         }
         // The lists for everyone (the built-in one first); test tickets only in developer mode (API-CHANNEL-LIST 設定画面のリスト).
         OutlinedButton(onClick = onOpenChannels) {
@@ -429,18 +377,18 @@ private fun ChannelSection(station: Station, style: NarratorStyle, viewModel: Se
  */
 @Composable
 private fun NarratorStyleSettings(chosen: NarratorStyle, station: Station, viewModel: SettingsViewModel) {
-    Label(stringResource(R.string.set_narrator_style))
+    SettingsLabel(stringResource(R.string.set_narrator_style))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         NarratorStyle.entries.forEach { s ->
             FilterChip(selected = chosen == s, onClick = { viewModel.setNarratorStyle(s) }, label = { Text(stringResource(styleLabel(s))) })
         }
     }
-    Note(stringResource(styleNote(chosen)))
-    if (!station.manifest.allows(chosen)) Note(stringResource(R.string.set_narrator_style_unavailable))
+    SettingsNote(stringResource(styleNote(chosen)))
+    if (!station.manifest.allows(chosen)) SettingsNote(stringResource(R.string.set_narrator_style_unavailable))
     // The styles this channel allows, when not all (F-7).
     station.manifest.narratorStyles?.let { allowed ->
         val names = NarratorStyle.entries.filter { it in allowed }.map { stringResource(styleLabel(it)) }
-        Note(if (names.isEmpty()) stringResource(R.string.set_narrator_styles_none) else stringResource(R.string.set_narrator_styles_of_channel, names.joinToString(" / ")))
+        SettingsNote(if (names.isEmpty()) stringResource(R.string.set_narrator_styles_none) else stringResource(R.string.set_narrator_styles_of_channel, names.joinToString(" / ")))
     }
 }
 
@@ -464,15 +412,15 @@ private fun styleNote(style: NarratorStyle): Int = when (style) {
 /** The chosen built-in channel's own settings, saved per channel. Its voice and topics can't be changed. */
 @Composable
 private fun StationSettings(station: Station, viewModel: SettingsViewModel) {
-    Label(stringResource(R.string.set_talk_level, station.name))
+    SettingsLabel(stringResource(R.string.set_talk_level, station.name))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TalkLevel.entries.forEach { level ->
             FilterChip(selected = station.talkLevel == level.level, onClick = { viewModel.setTalkLevel(level) }, label = { Text(level.label) })
         }
     }
-    Note(stringResource(R.string.set_talk_level_note))
+    SettingsNote(stringResource(R.string.set_talk_level_note))
 
-    Label(stringResource(R.string.set_talk_events))
+    SettingsLabel(stringResource(R.string.set_talk_events))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TalkEventKind.entries.forEach { kind ->
             FilterChip(
@@ -483,7 +431,7 @@ private fun StationSettings(station: Station, viewModel: SettingsViewModel) {
         }
     }
 
-    Label(stringResource(R.string.set_guide_length))
+    SettingsLabel(stringResource(R.string.set_guide_length))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         GuideLength.entries.forEach { length ->
             FilterChip(
@@ -494,18 +442,18 @@ private fun StationSettings(station: Station, viewModel: SettingsViewModel) {
         }
     }
 
-    Label(stringResource(R.string.set_prefer))
+    SettingsLabel(stringResource(R.string.set_prefer))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         SpotKind.entries.forEach { kind ->
             val on = kind in station.prefer
             FilterChip(selected = on, onClick = { viewModel.setPrefer(kind, !on) }, label = { Text(kind.label.text) })
         }
     }
-    Note(
+    SettingsNote(
         stringResource(R.string.set_prefer_note),
     )
 
-    SwitchRow(
+    SettingsSwitch(
         stringResource(R.string.set_mood_tone), stringResource(R.string.set_mood_tone_note),
         station.moodTone, viewModel::setMoodTone,
     )
@@ -518,8 +466,8 @@ private fun StationSettings(station: Station, viewModel: SettingsViewModel) {
 /** When the weather, sunset and amenity remarks come, which no channel can turn off. */
 @Composable
 private fun RemarksSection(thresholds: Thresholds, valid: Boolean, conflicts: List<String>, viewModel: SettingsViewModel) {
-    Section(stringResource(R.string.set_remarks)) {
-        Note(
+    SettingsSection(stringResource(R.string.set_remarks)) {
+        SettingsNote(
             stringResource(R.string.set_remarks_note),
         )
         ThresholdFields(thresholds, onChange = viewModel::setThreshold)
@@ -535,7 +483,7 @@ private fun RemarksSection(thresholds: Thresholds, valid: Boolean, conflicts: Li
 @Composable
 private fun ThresholdFields(thresholds: Thresholds, onChange: (Threshold, Int?) -> Unit) {
     Threshold.entries.groupBy { it.group }.forEach { (group, items) ->
-        Label(group)
+        SettingsLabel(group)
         items.forEach { t ->
             val value = thresholds.values[t] ?: t.default
             val valid = t.isValid(value)
@@ -581,47 +529,47 @@ private fun ThresholdField(t: Threshold, value: Int, valid: Boolean, onChange: (
 /** The screen's mood, the background sound (its kind is the built-in channel's), and spot photos. */
 @Composable
 private fun ScreenAndSoundSection(draft: GuideSettings, station: Station, viewModel: SettingsViewModel) {
-    Section(stringResource(R.string.set_screen_sound)) {
-        SwitchRow(
+    SettingsSection(stringResource(R.string.set_screen_sound)) {
+        SettingsSwitch(
             stringResource(R.string.set_mood_screen), stringResource(R.string.set_mood_screen_note),
             draft.moodEnabled, viewModel::setMoodEnabled,
         )
-        SwitchRow(
+        SettingsSwitch(
             stringResource(R.string.set_ambient),
             stringResource(R.string.set_ambient_note),
             draft.ambientEnabled, viewModel::setAmbientEnabled,
         )
-        SwitchRow(
+        SettingsSwitch(
             stringResource(R.string.set_research),
             stringResource(R.string.set_research_note),
             draft.researchTalk, viewModel::setResearchTalk,
         )
         if (draft.researchTalk) {
-            SwitchRow(
+            SettingsSwitch(
                 stringResource(R.string.set_research_web),
                 stringResource(R.string.set_research_web_note),
                 draft.researchWeb, viewModel::setResearchWeb,
             )
         }
-        SwitchRow(
+        SettingsSwitch(
             stringResource(R.string.set_regional),
             stringResource(R.string.set_regional_note),
             draft.regionalNotices, viewModel::setRegionalNotices,
         )
-        SwitchRow(
+        SettingsSwitch(
             stringResource(R.string.set_songs),
             stringResource(R.string.set_songs_note),
             draft.playSongs, viewModel::setPlaySongs,
         )
         val songsKept by viewModel.songsKept.collectAsStateWithLifecycle()
         if (draft.playSongs) {
-            Note(SongShelf.line(songsKept, draft.songsMobileData))
-            SwitchRow(
+            SettingsNote(SongShelf.line(songsKept, draft.songsMobileData))
+            SettingsSwitch(
                 stringResource(R.string.set_songs_mobile),
                 stringResource(R.string.set_songs_mobile_note),
                 draft.songsMobileData, viewModel::setSongsMobileData,
             )
-            SwitchRow(
+            SettingsSwitch(
                 stringResource(R.string.set_songs_pause),
                 stringResource(R.string.set_songs_pause_note),
                 draft.songsPauseOthers, viewModel::setSongsPauseOthers,
@@ -638,12 +586,12 @@ private fun ScreenAndSoundSection(draft: GuideSettings, station: Station, viewMo
                 )
                 Text("${draft.ambientVolume}%", modifier = Modifier.width(48.dp), textAlign = TextAlign.End)
             }
-            SwitchRow(
+            SettingsSwitch(
                 stringResource(R.string.set_earphones_only), stringResource(R.string.set_earphones_only_note),
                 draft.ambientEarphonesOnly, viewModel::setAmbientEarphonesOnly,
             )
             if (station.isBuiltIn) {
-                Label(stringResource(R.string.set_ambient_kind, station.name))
+                SettingsLabel(stringResource(R.string.set_ambient_kind, station.name))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SoundChoice.entries.forEach { sound ->
                         FilterChip(
@@ -653,7 +601,7 @@ private fun ScreenAndSoundSection(draft: GuideSettings, station: Station, viewMo
                         )
                     }
                 }
-                Note(stringResource(R.string.set_ambient_kind_note))
+                SettingsNote(stringResource(R.string.set_ambient_kind_note))
             }
             Text(
                 stringResource(R.string.set_ambient_safety),
@@ -661,12 +609,12 @@ private fun ScreenAndSoundSection(draft: GuideSettings, station: Station, viewMo
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        SwitchRow(
+        SettingsSwitch(
             stringResource(R.string.set_photos), stringResource(R.string.set_photos_note),
             draft.spotPhotos, viewModel::setSpotPhotos,
         )
         if (draft.spotPhotos) {
-            SwitchRow(
+            SettingsSwitch(
                 stringResource(R.string.set_photos_mobile), stringResource(R.string.set_photos_mobile_note),
                 draft.photosOnMobileData, viewModel::setPhotosOnMobileData,
             )
@@ -676,23 +624,23 @@ private fun ScreenAndSoundSection(draft: GuideSettings, station: Station, viewMo
 
 @Composable
 private fun MapSection(draft: GuideSettings, viewModel: SettingsViewModel) {
-    Section(stringResource(R.string.set_map)) {
+    SettingsSection(stringResource(R.string.set_map)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             MapStyle.entries.forEach { style ->
                 FilterChip(selected = draft.mapStyle == style, onClick = { viewModel.setMapStyle(style) }, label = { Text(style.label) })
             }
         }
-        Note(draft.mapStyle.description)
+        SettingsNote(draft.mapStyle.description)
         if (draft.mapStyle == MapStyle.OSM_STANDARD) {
-            Note(
+            SettingsNote(
                 stringResource(R.string.set_osm_note) +
                     stringResource(R.string.set_osm_no_offline),
             )
         }
         if (draft.mapStyle.needsGoogleKey) {
-            Label(stringResource(R.string.set_google_key))
+            SettingsLabel(stringResource(R.string.set_google_key))
             ApiKeyField(value = draft.googleMapsApiKey, onValueChange = viewModel::setGoogleMapsApiKey)
-            Note(
+            SettingsNote(
                 stringResource(R.string.set_google_key_note),
             )
             val uriHandler = LocalUriHandler.current
@@ -705,7 +653,7 @@ private fun MapSection(draft: GuideSettings, viewModel: SettingsViewModel) {
                 )
             }
         }
-        Note(stringResource(R.string.set_route_note))
+        SettingsNote(stringResource(R.string.set_route_note))
     }
 }
 
@@ -714,15 +662,15 @@ private const val MAP_TILES_API_URL = "https://console.cloud.google.com/apis/lib
 /** What the app keeps on the device: the spot searches (kit-geo SpotCache) and the walks. */
 @Composable
 private fun DeviceDataSection(draft: GuideSettings, viewModel: SettingsViewModel) {
-    Section(stringResource(R.string.set_device_data)) {
-        SwitchRow(
+    SettingsSection(stringResource(R.string.set_device_data)) {
+        SettingsSwitch(
             stringResource(R.string.set_spot_cache),
             stringResource(R.string.set_spot_cache_note) +
                 stringResource(R.string.set_spot_cache_note2),
             draft.spotCacheEnabled, viewModel::setSpotCacheEnabled,
         )
         if (draft.spotCacheEnabled) {
-            Label(stringResource(R.string.set_spot_cache_days))
+            SettingsLabel(stringResource(R.string.set_spot_cache_days))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 GuideSettings.SPOT_CACHE_FRESH_DAYS.forEach { days ->
                     FilterChip(
@@ -732,20 +680,20 @@ private fun DeviceDataSection(draft: GuideSettings, viewModel: SettingsViewModel
                     )
                 }
             }
-            Note(stringResource(R.string.set_spot_cache_days_note))
+            SettingsNote(stringResource(R.string.set_spot_cache_days_note))
         }
         val spotCacheCleared by viewModel.spotCacheCleared.collectAsStateWithLifecycle()
         TextButton(onClick = viewModel::clearSpotCache, enabled = !spotCacheCleared) {
             Text(if (spotCacheCleared) stringResource(R.string.set_spot_cache_cleared) else stringResource(R.string.set_spot_cache_clear))
         }
         if (viewModel.profile.frequentWays) {
-            SwitchRow(
+            SettingsSwitch(
                 stringResource(R.string.set_find_ways),
                 stringResource(R.string.set_find_ways_note),
                 draft.findWays, viewModel::setFindWays,
             )
         }
-        Note(
+        SettingsNote(
             stringResource(R.string.set_device_data_note),
         )
     }
@@ -759,22 +707,22 @@ private fun DeviceDataSection(draft: GuideSettings, viewModel: SettingsViewModel
 private fun AboutSection(viewModel: SettingsViewModel) {
     val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
     var taps by remember { mutableIntStateOf(0) }
-    Section(stringResource(R.string.set_about)) {
-        Note(
+    SettingsSection(stringResource(R.string.set_about)) {
+        SettingsNote(
             stringResource(R.string.set_credits) +
                 stringResource(R.string.set_credits_photos),
         )
         // platform REQ-LOCAL-EVENTS F-34: the events' sources, listed in the tiles' LICENSE.txt.
-        Note(
+        SettingsNote(
             stringResource(R.string.set_credits_events),
         )
         // platform REQ-SPOT-REFERENCES F-23: the 参考の文章's sources.
-        Note(stringResource(R.string.set_credits_refs))
+        SettingsNote(stringResource(R.string.set_credits_refs))
         // platform AGENT A-28: the season's observations the preparer reads, and who edited them.
-        Note(stringResource(R.string.set_credits_jma))
+        SettingsNote(stringResource(R.string.set_credits_jma))
         val uriHandler = LocalUriHandler.current
         TextButton(onClick = { uriHandler.openUri(viewModel.profile.urls.spotTiles + "LICENSE.txt") }) { Text(stringResource(R.string.set_credits_link)) }
-        viewModel.songCredits?.let { Note(stringResource(R.string.set_credits_songs, it)) }
+        viewModel.songCredits?.let { SettingsNote(stringResource(R.string.set_credits_songs, it)) }
         Text(
             stringResource(R.string.set_version, viewModel.profile.versionName) + when {
                 developerMode -> stringResource(R.string.set_developer_on)
@@ -789,7 +737,7 @@ private fun AboutSection(viewModel: SettingsViewModel) {
             }.padding(vertical = 8.dp),
         )
         if (developerMode) {
-            SwitchRow(
+            SettingsSwitch(
                 stringResource(R.string.set_developer),
                 stringResource(R.string.set_developer_note),
                 true,
@@ -841,38 +789,4 @@ private fun ApiKeyField(value: String, onValueChange: (String) -> Unit) {
         },
         modifier = Modifier.fillMaxWidth(),
     )
-}
-
-@Composable
-private fun SwitchRow(title: String, description: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().toggleable(checked, role = Role.Switch, onValueChange = onChange),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.bodyMedium)
-            Text(description, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null)
-    }
-}
-
-/** A section of the screen under its title, set off from the one above by a line. */
-@Composable
-private fun Section(title: String, first: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    if (!first) HorizontalDivider(Modifier.padding(top = 8.dp))
-    Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
-}
-
-/** The heading of one setting within a section. */
-@Composable
-private fun Label(text: String) {
-    Text(text, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-}
-
-@Composable
-private fun Note(text: String) {
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
