@@ -8,8 +8,8 @@ import io.github.duwenji.yorisoi.core.text.localized
 /** How the channel format's values are named on screen, in the app's language (platform REQ-LANGUAGES F-4). */
 object StationLabels {
     fun of(kind: TalkEventKind): String = when (kind) {
-        TalkEventKind.SPOT -> localized("初めてのスポットの解説", "Guide to a new spot", "首次到访地点的解说", "처음 가는 장소의 해설")
-        TalkEventKind.REVISIT -> localized("再訪したスポットの一言", "A word at a spot visited before", "再次到访地点的一句话", "다시 찾은 장소의 한마디")
+        TalkEventKind.SPOT -> localized("初めての見どころの解説", "Guide to a new spot", "首次到访地点的解说", "처음 가는 장소의 해설")
+        TalkEventKind.REVISIT -> localized("再訪した見どころの一言", "A word at a spot visited before", "再次到访地点的一句话", "다시 찾은 장소의 한마디")
         TalkEventKind.MILESTONE -> localized("距離・時間の区切り", "Distance and time milestones", "距离和时间的节点", "거리·시간의 마디")
         TalkEventKind.REST -> localized("休憩の声かけ", "A word on a break", "休息时的问候", "휴식 때 말 걸기")
         TalkEventKind.START -> localized("開始のあいさつ", "Greeting at the start", "开始时的问候", "시작 인사")
