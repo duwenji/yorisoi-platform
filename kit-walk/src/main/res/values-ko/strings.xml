@@ -21,15 +21,9 @@
     <string name="notice_key_missing">AI API 키가 설정되지 않아 간이 해설로 작동합니다. 탭하여 설정</string>
     <string name="notice_quota_used_up">오늘의 운영자 AI 사용 횟수를 모두 사용했습니다. 날짜가 바뀔 때까지 정해진 문장으로 안내합니다. 탭하여 설정</string>
     <string name="notice_channel">채널 알림: %1$s(탭하여 확인)</string>
-    <string name="back_to_location">현재 위치로 돌아가기</string>
     <string name="walk_history">산책 기록</string>
     <string name="settings">설정</string>
-    <string name="more_menu">더 보기</string>
     <string name="search_again">주변 다시 검색</string>
-    <string name="spots_nearby">근처의 장소</string>
-    <string name="spots_only_group">%1$s만</string>
-    <string name="spots_count_nearest">%1$s곳・가까운 순</string>
-    <string name="spots_pull_up">끌어올려 목록 보기</string>
     <string name="walk_end">산책 끝내기</string>
     <string name="walk_start">산책 시작하기</string>
     <string name="sep">" · "</string>
@@ -115,7 +109,7 @@
     <string name="set_default_value">기본값 %1$s%2$s(%3$s~%4$s)</string>
     <string name="set_screen_sound">화면과 소리</string>
     <string name="set_mood_screen">화면을 분위기에 맞추기</string>
-    <string name="set_mood_screen_note">시간대·계절·날씨·장소에 맞춰 화면의 색과 산책 중 위쪽 그림을 바꿉니다</string>
+    <string name="set_mood_screen_note">시간대·계절·날씨·장소에 맞춰 산책 중 카드 위의 그림을 바꾸고, 밤에는 화면을 어둡게 합니다</string>
     <string name="set_ambient">산책 중 배경음 틀기</string>
     <string name="set_ambient_note">빗소리·파도·새소리·벌레 소리 등을 그 자리의 분위기에 맞춰 틉니다. 읽어 주는 동안은 작게 하고, 다른 앱에서 음악 등을 재생하고 있을 때는 틀지 않습니다</string>
     <string name="set_research">그 자리에서 조사해 이야기하기</string>

@@ -81,7 +81,7 @@ data class GuideSettings(
     val dailyAiLimit: Int? = 100,
     /** The preparer's model on the user's own key; blank for the talk's own (platform AGENT A-46). */
     val agentModel: String = "",
-    val mapStyle: MapStyle = MapStyle.GSI_STANDARD,
+    val mapStyle: MapStyle = MapStyle.GSI_PALE,
     /** The user's own Google Maps Platform key (Map Tiles API), for the Google map styles. */
     val googleMapsApiKey: String = "",
     /**

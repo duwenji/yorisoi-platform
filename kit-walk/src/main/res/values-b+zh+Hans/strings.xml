@@ -21,15 +21,9 @@
     <string name="notice_key_missing">尚未设置 AI 的 API 密钥，因此以简易解说运行。点按进入设置</string>
     <string name="notice_quota_used_up">今天运营方 AI 的次数已用完。在日期变更之前，将用固定的语句导览。点按进入设置</string>
     <string name="notice_channel">频道通知：%1$s（点按查看）</string>
-    <string name="back_to_location">回到当前位置</string>
     <string name="walk_history">散步记录</string>
     <string name="settings">设置</string>
-    <string name="more_menu">更多</string>
     <string name="search_again">重新搜索周边</string>
-    <string name="spots_nearby">附近的地点</string>
-    <string name="spots_only_group">仅%1$s</string>
-    <string name="spots_count_nearest">%1$s 个・由近到远</string>
-    <string name="spots_pull_up">上拉查看列表</string>
     <string name="walk_end">结束散步</string>
     <string name="walk_start">开始散步</string>
     <string name="sep">・</string>
@@ -115,7 +109,7 @@
     <string name="set_default_value">默认值 %1$s%2$s（%3$s〜%4$s）</string>
     <string name="set_screen_sound">画面与声音</string>
     <string name="set_mood_screen">让画面配合氛围</string>
-    <string name="set_mood_screen_note">根据时段、季节、天气和地点改变画面的颜色和散步时顶部的图片</string>
+    <string name="set_mood_screen_note">根据时段、季节、天气和地点改变散步时卡片上方的图片，夜间画面变暗</string>
     <string name="set_ambient">散步时播放背景音</string>
     <string name="set_ambient_note">根据现场的氛围播放雨声、海浪、鸟鸣、虫鸣等。朗读时调小音量，其他应用在播放音乐等时不播放</string>
     <string name="set_research">现场查询并讲述</string>

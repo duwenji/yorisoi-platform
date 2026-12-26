@@ -21,15 +21,9 @@
     <string name="notice_key_missing">No AI API key is set, so a simple guide is used. Tap for the settings</string>
     <string name="notice_quota_used_up">Today\'s calls to the operator\'s AI are used up. Until the date changes, fixed lines guide you. Tap for the settings</string>
     <string name="notice_channel">Channel notice: %1$s (tap to see)</string>
-    <string name="back_to_location">Back to where you are</string>
     <string name="walk_history">Walk history</string>
     <string name="settings">Settings</string>
-    <string name="more_menu">More</string>
     <string name="search_again">Search around again</string>
-    <string name="spots_nearby">Spots nearby</string>
-    <string name="spots_only_group">%1$s only</string>
-    <string name="spots_count_nearest">%1$s · nearest first</string>
-    <string name="spots_pull_up">pull up for the list</string>
     <string name="walk_end">End the walk</string>
     <string name="walk_start">Start the walk</string>
     <string name="sep">" · "</string>
@@ -115,7 +109,7 @@
     <string name="set_default_value">Default %1$s%2$s (%3$s–%4$s)</string>
     <string name="set_screen_sound">Screen and sound</string>
     <string name="set_mood_screen">Screen in the mood of the moment</string>
-    <string name="set_mood_screen_note">The screen\'s colors and the picture on top during a walk follow the time of day, the season, the weather and the place</string>
+    <string name="set_mood_screen_note">The picture on the card during a walk follows the time of day, the season, the weather and the place, and the screen is dark at night</string>
     <string name="set_ambient">Background sound while walking</string>
     <string name="set_ambient_note">Plays rain, waves, birds, insects and more, in the mood of the place. Quieter while reading aloud, and not played while another app plays music or the like</string>
     <string name="set_research">Look things up to talk about</string>
