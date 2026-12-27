@@ -12,9 +12,10 @@ import java.time.Instant
 /**
  * The studio in the apps (kit-local-materials): its settings, what the device keeps, the feed of
  * the walk or ride in progress, and what the screens do with notes and placements. Without the operator's
- * relay there is no studio ([available] is false).
+ * relay there is no studio ([available] is false). With [ads] the app also takes the paid studios: it then
+ * declares ads on Google Play (REQ-STUDIO D-36).
  */
-class LocalHub(context: Context, relay: RelayClient?, baseUrl: String, speaking: StateFlow<Boolean>) {
+class LocalHub(context: Context, relay: RelayClient?, baseUrl: String, speaking: StateFlow<Boolean>, private val ads: Boolean = false) {
     val settings = LocalSettingsStore(context)
     private val memory = LocalMemory(File(context.filesDir, "studio.json"))
     private val client: LocalClient? = relay?.let { LocalClient(baseUrl, RelayTokens(it)) }
@@ -34,7 +35,7 @@ class LocalHub(context: Context, relay: RelayClient?, baseUrl: String, speaking:
     /** A walk or ride starts: a new feed, which first sends what an earlier one couldn't. */
     fun startOuting(): LocalFeed? {
         val c = client ?: return null
-        return LocalFeed(c, memory, clips, { settings.settings.value }).also { _feed.value = it }
+        return LocalFeed(c, memory, clips, { settings.settings.value }, ads = ads).also { _feed.value = it }
     }
 
     fun endOuting() {

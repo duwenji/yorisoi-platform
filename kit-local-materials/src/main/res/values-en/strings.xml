@@ -4,6 +4,7 @@
     <string name="sep">" · "</string>
     <string name="local_note_label">A word (from someone who passed by here)</string>
     <string name="local_studio_label">Notice (%1$s)</string>
+    <string name="local_studio_ad_label">Ad · Notice (%1$s)</string>
     <string name="report_danger">Puts safety at risk</string>
     <string name="report_harassment">Hurts or follows someone</string>
     <string name="report_ad">Advertising or soliciting</string>

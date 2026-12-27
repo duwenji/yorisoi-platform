@@ -51,6 +51,11 @@ class WalkProfile(
      */
     val transports: Boolean = false,
     /**
+     * Whether the app takes paid studios (platform REQ-STUDIO D-29). Turned on with the version that declares ads on
+     * Google Play (D-36).
+     */
+    val studioAds: Boolean = false,
+    /**
      * The kinds of request the screen offers, in this order (platform REQ-REQUESTS F-2): a traveler's when the app
      * searches a traveler's facilities (TabiGuide), else a walker's.
      */

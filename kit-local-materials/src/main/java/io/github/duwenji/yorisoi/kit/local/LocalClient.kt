@@ -44,7 +44,21 @@ data class Studio(
     val startsAt: Instant,
     val endsAt: Instant,
     val hours: Hours?,
+    /** The publishers whose channels alone may read it out (account ids, REQ-STUDIO D-27); null: any channel. */
+    val publishers: Set<String>? = null,
+    /** Paid for: said and shown to be an advertisement (REQ-STUDIO D-29). */
+    val ad: Boolean = false,
 )
+
+/** The kinds of studio asked for (API-LOCAL-MATERIALS「指定のあるスタジオ」). */
+enum class StudioKind(val wire: String) {
+    /** For any channel. */
+    OPEN("studio"),
+    /** For the channels of the publishers it names, unpaid. */
+    DESIGNATED("studio-designated"),
+    /** Paid for, and so for the publishers it names (REQ-STUDIO D-28). */
+    AD("studio-ad"),
+}
 
 data class CellList(val notes: List<Note>, val studios: List<Studio>, val fetchedAt: Instant, val refetchAfterSec: Int)
 
@@ -105,7 +119,8 @@ interface LocalTokens {
 
 /** What [LocalFeed] needs of the studio; [LocalClient] in the app, a fake in tests. */
 interface LocalApi {
-    suspend fun cells(cells: List<String>, notes: Boolean, studios: Boolean): CellList
+    /** What is in [cells]: notes when [notes], and the [studios] kinds. Never says which channel is in use (ST-9). */
+    suspend fun cells(cells: List<String>, notes: Boolean, studios: Set<StudioKind>): CellList
     suspend fun reactions(heard: List<Ref>, opened: List<Ref>, liked: List<String>)
 }
 
@@ -117,8 +132,8 @@ class LocalClient(
 ) : LocalApi {
     private val base = baseUrl.trimEnd('/')
 
-    override suspend fun cells(cells: List<String>, notes: Boolean, studios: Boolean): CellList {
-        val kinds = listOfNotNull("note".takeIf { notes }, "studio".takeIf { studios }).joinToString(",")
+    override suspend fun cells(cells: List<String>, notes: Boolean, studios: Set<StudioKind>): CellList {
+        val kinds = (listOfNotNull("note".takeIf { notes }) + studios.sorted().map { it.wire }).joinToString(",")
         val url = "$base/v1/local/cells".toHttpUrl().newBuilder()
             .addQueryParameter("cells", cells.joinToString(","))
             .addQueryParameter("kinds", kinds)
@@ -285,6 +300,13 @@ class LocalClient(
             startsAt = Instant.parse(o.getString("startsAt")),
             endsAt = Instant.parse(o.getString("endsAt")),
             hours = o.optJSONObject("hours")?.let { Hours(it.getString("from"), it.getString("to")) },
+            // Named but unreadable, it is nobody's: a restriction never loosens by being misread.
+            publishers = if (o.has("publishers")) {
+                o.optJSONArray("publishers")?.let { a -> (0 until a.length()).mapNotNull { a.opt(it) as? String }.toSet() }.orEmpty()
+            } else {
+                null
+            },
+            ad = o.has("ad") && o.opt("ad") != false,
         )
 
         private fun approx(value: Any?): Approx? = (value as? JSONObject)?.let { Approx(it.getInt("atLeast")) }

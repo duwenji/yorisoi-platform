@@ -31,11 +31,11 @@ class LocalFeedTest {
 
     private class FakeApi : LocalApi {
         var list = CellList(emptyList(), emptyList(), Instant.EPOCH, 300)
-        val asked = mutableListOf<Pair<List<String>, Pair<Boolean, Boolean>>>()
+        val asked = mutableListOf<Pair<List<String>, Pair<Boolean, Set<StudioKind>>>>()
         val sent = mutableListOf<Triple<List<Ref>, List<Ref>, List<String>>>()
         var fail: LocalException? = null
 
-        override suspend fun cells(cells: List<String>, notes: Boolean, studios: Boolean): CellList {
+        override suspend fun cells(cells: List<String>, notes: Boolean, studios: Set<StudioKind>): CellList {
             asked += cells to (notes to studios)
             fail?.let { throw it }
             return list
@@ -54,7 +54,7 @@ class LocalFeedTest {
         feed = newFeed()
     }
 
-    private fun newFeed(clips: ClipFetcher? = null) = LocalFeed(api, memory, clips, { settings }, { now })
+    private fun newFeed(ads: Boolean = false, clips: ClipFetcher? = null) = LocalFeed(api, memory, clips, { settings }, { now }, ads)
 
     private fun note(id: String, cell: String = here7, mine: Boolean = false, spot: String? = null) =
         Note(id, "一言$id", cell, spot, now.plus(Duration.ofHours(24)), mine)
@@ -76,7 +76,74 @@ class LocalFeedTest {
         val (cells, kinds) = api.asked.single()
         assertEquals(9, cells.size)
         assertTrue(here6 in cells)
-        assertEquals(true to false, kinds)
+        assertEquals(true to emptySet<StudioKind>(), kinds)
+    }
+
+    @Test
+    fun `asks for paid studios only in an app that takes them (REQ-STUDIO D-35)`() = runBlocking {
+        feed.onLocation(lat, lon)
+        newFeed(ads = true).onLocation(lat, lon)
+        assertEquals(listOf(setOf(StudioKind.OPEN, StudioKind.DESIGNATED), StudioKind.entries.toSet()), api.asked.map { it.second.second })
+    }
+
+    @Test
+    fun `a studio for some publishers is read only in their channels, and not counted elsewhere (AC-19, V-15)`() = runBlocking {
+        api.list = CellList(emptyList(), listOf(studio("P1").copy(publishers = setOf("sg1a"))), now, 300)
+        feed.onLocation(lat, lon)
+        assertNull(feed.nextStudio())
+        assertNull(feed.nextStudio(publishers = setOf("sg1b")))
+        feed.finish()
+        assertTrue(api.sent.isEmpty())
+        // A publisher that moved to a new key keeps the ids it had.
+        assertEquals("P1", feed.nextStudio(publishers = setOf("sg1new", "sg1a"))!!.studio.id)
+    }
+
+    @Test
+    fun `a paid studio says so first in every language, and needs its publishers and an app that takes ads`() = runBlocking {
+        val paid = studio("P1").copy(publishers = setOf("sg1a"), ad = true)
+        api.list = CellList(emptyList(), listOf(paid, studio("P2").copy(ad = true)), now, 300)
+        feed.onLocation(lat, lon)
+        assertNull(feed.nextStudio(publishers = setOf("sg1a")))
+        val taking = newFeed(ads = true).also { it.onLocation(lat, lon) }
+        assertEquals("広告です。谷中銀座商店会からのお知らせです。お知らせP1", taking.nextStudio(publishers = setOf("sg1a"))!!.spoken)
+        // P2 names nobody: it isn't read at all.
+        assertNull(taking.nextStudio(publishers = setOf("sg1a")))
+        val first = mapOf(AppLanguage.EN to "This is an advertisement.", AppLanguage.ZH_HANS to "以下是广告。", AppLanguage.KO to "광고입니다.")
+        try {
+            for ((language, words) in first) {
+                Languages.current = language
+                assertTrue(Reading.OfStudio(paid, null, silent = true).spoken.startsWith(words))
+            }
+        } finally {
+            Languages.current = AppLanguage.JA
+        }
+    }
+
+    @Test
+    fun `paid and unpaid studios share the hour's two, in an order that doesn't look at the money (AC-23)`() = runBlocking {
+        val mine = setOf("sg1a")
+        api.list = CellList(
+            emptyList(),
+            listOf(
+                studio("PAID", endsIn = Duration.ofDays(3)).copy(publishers = mine, ad = true),
+                studio("FREE", endsIn = Duration.ofDays(2)),
+                studio("LATER", endsIn = Duration.ofDays(4)),
+            ),
+            now, 300,
+        )
+        val feed = newFeed(ads = true).also { it.onLocation(lat, lon) }
+        assertEquals(listOf("FREE", "PAID", null), List(3) { feed.nextStudio(publishers = mine)?.studio?.id })
+    }
+
+    @Test
+    fun `fetches the audio of studios the channel can't read too (V-14)`() = runBlocking {
+        val clip = StudioAudio("https://a/p.m4a", 10.0, 1000, "audio/mp4", "ab")
+        api.list = CellList(emptyList(), listOf(studio("P1", audio = clip).copy(publishers = setOf("sg1b"))), now, 300)
+        val fetched = mutableListOf<StudioAudio>()
+        val feed = newFeed { fetched += it; null }
+        feed.onLocation(lat, lon)
+        assertNull(feed.nextStudio(publishers = setOf("sg1a")))
+        assertEquals(listOf(clip), fetched)
     }
 
     @Test

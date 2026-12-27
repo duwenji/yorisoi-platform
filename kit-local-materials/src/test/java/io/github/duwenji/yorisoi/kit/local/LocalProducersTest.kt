@@ -33,7 +33,7 @@ class LocalProducersTest {
     private val now = Instant.parse("2026-10-31T03:00:00Z")
 
     private class Fixed(val list: CellList) : LocalApi {
-        override suspend fun cells(cells: List<String>, notes: Boolean, studios: Boolean) = list
+        override suspend fun cells(cells: List<String>, notes: Boolean, studios: Set<StudioKind>) = list
         override suspend fun reactions(heard: List<Ref>, opened: List<Ref>, liked: List<String>) = Unit
     }
 
@@ -42,7 +42,7 @@ class LocalProducersTest {
 
     private fun feed(vararg studios: Studio, notes: List<Note> = emptyList()) = LocalFeed(
         Fixed(CellList(notes, studios.toList(), now, 300)), LocalMemory(File(tmp.root, "m.json")), null,
-        { LocalSettings(listenNotes = true, listenStudios = true, explained = true, termsVersion = 1) }, { now },
+        { LocalSettings(listenNotes = true, listenStudios = true, explained = true, termsVersion = 1) }, { now }, ads = true,
     ).also { runBlocking { it.onLocation(lat, lon) } }
 
     private object TestChannels : ResourceChannels("test-channels", "standard", listOf("standard"))
@@ -84,6 +84,20 @@ class LocalProducersTest {
         assertEquals(Ref.BUILTIN, StudioProducer.channelOf(station))
         assertEquals("sc1x/tokyo-guide", StudioProducer.channelOf(third(trial = false)))
         assertNull(StudioProducer.channelOf(third(trial = true)))
+    }
+
+    @Test
+    fun `a paid studio comes in its publisher's channel, without the channel's prelude (REQ-STUDIO D-29, AC-21)`() {
+        val producer = feed(studio("P1", "food").copy(publishers = setOf("sg1a"), ad = true)).let { f -> StudioProducer { f } }
+        val params = CueParams(prelude = Prelude.BY_THE_WAY)
+        // A built-in channel has no publisher.
+        assertEquals(MaterialResult.None, ask(producer, params))
+        val channel = Station(
+            TestChannels.standard(), TestChannels.standard(), "k@1", id = "sc1x/tokyo-guide",
+            source = StationSource("sc1x", "list", "publisher", publisherIds = setOf("sg1a")),
+        )
+        val r = runBlocking { producer.produce(MaterialRequest(Subject.None, MaterialType.TEXT, MaterialContext(channel), params = params)) }
+        assertEquals("広告です。谷中銀座商店会からのお知らせです。お知らせP1", text(r))
     }
 
     @Test

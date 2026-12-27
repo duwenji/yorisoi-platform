@@ -23,7 +23,7 @@ data class LocalReading(val reading: Reading, val text: String) : Content
 /** `builtin:studio`: the studios around the cue's place, or the phone's (MATERIALS D-44〜D-46). */
 class StudioProducer(feed: () -> LocalFeed?) : LocalProducer(BuiltInProducers.STUDIO, feed) {
     override suspend fun next(feed: LocalFeed, request: MaterialRequest, near: LocalFeed.Near?): Reading? =
-        feed.nextStudio(request.params.categories?.map { it.json }?.toSet(), near, channelOf(request.context.station))
+        feed.nextStudio(request.params.categories?.map { it.json }?.toSet(), near, channelOf(request.context.station), request.context.station.source?.publisherIds.orEmpty())
 
     companion object {
         /** What a studio's count says of the channel (REQ-STUDIO D-26): nothing of one on trial, which isn't public. */
@@ -56,7 +56,9 @@ abstract class LocalProducer(override val descriptor: ProducerDescriptor, privat
         }
         val reading = next(feed, request, near) ?: return MaterialResult.None
         val credit = (reading as? Reading.OfStudio)?.let { Credit(it.studio.providerName, null) }
-        val text = (request.params.prelude ?: Prelude.NONE).spoken + reading.spoken
+        // A paid studio starts by saying it is one, whatever the channel would put first (REQ-STUDIO D-29).
+        val prelude = if ((reading as? Reading.OfStudio)?.studio?.ad == true) Prelude.NONE else request.params.prelude ?: Prelude.NONE
+        val text = prelude.spoken + reading.spoken
         return MaterialResult.Ready(Material(MaterialType.TEXT, LocalReading(reading, text), descriptor.id, credit))
     }
 }

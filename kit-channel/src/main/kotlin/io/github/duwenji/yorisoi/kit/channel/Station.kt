@@ -177,4 +177,9 @@ data class StationSource(
     val contact: String? = null,
     /** The list's `channels[].regions` (geohash prefixes); empty for a channel of anywhere (REQ-CHANNEL-CONTROLS D-1). */
     val regions: List<String> = emptyList(),
+    /**
+     * The publisher's account ids (`sg1…`): the one it signs with now, and those it used before moving to a new
+     * key. A studio names them as who may read it out (REQ-STUDIO D-27).
+     */
+    val publisherIds: Set<String> = emptySet(),
 )
