@@ -38,6 +38,7 @@
 |---|---|---|
 | P-5 | 読みの表は、次の 2 つを合わせたもの。同じ名前は ① を先にする。① 周りのスポットの `SpotFacts.reading`（OSM の `name:ja-Hira`・`name:ja_kana`・`name:ja-Kana`、Wikidata の P1814）を、そのスポットの名前に。② 周りのタイル（スポットの検索で取った 1〜4 枚）の `places`。スポットの読みは、空白を除いてかなだけのものを使い、名前が 1 字・名前がかなだけ・同じ名前に読みが 2 つあるものは入れない。タイルの `places` は、タイルをまたいで同じ名前に読みが 2 つあれば入れない（API-SPOT-TILES AP-13） | ① は名前そのものの読みなので確か。② は町名なので、スポットの名前の一部にも効く |
 | P-6 | アプリは、スポットを探すたびに読みの表を作り直して `Speaker` に渡す（`SpotRepository.readings`）。周りのタイルが変われば、表も変わる | 同じ漢字の町名が、遠くでは別の読みのことがある。今いるあたりの読みだけを使う |
+| P-13 | 駅・停留場のスポットの読みは、名前に「駅」「停留場」などがないのに読みが「えき」「ていりゅうじょう」で終わるとき、その部分を外して名前の読みにする（`SpotFacts.reading`。カードの名前の下の読みも同じ）。駅でないスポットは変えない | 地図の駅の名前は「大塚」で、Wikidata の読みは「おおつかえき」のことが多い。外さないと、「大塚駅周辺」や町名の「大塚」が「おおつかえき」と読まれる |
 
 ## 確かめ方
 
@@ -47,7 +48,7 @@
 
 | 方法 | 中身 |
 |---|---|
-| テスト | kit-voice の `ReadingsTest`（P-1・P-3・P-4・P-7〜P-9）、kit-geo の `NameReadingsTest`・`SpotTilesTest`（P-5）、yorisoi-console の `tiles/test/test_places.py`（タイルの `places`） |
+| テスト | kit-voice の `ReadingsTest`（P-1・P-3・P-4・P-7〜P-9）、kit-geo の `NameReadingsTest`・`SpotTilesTest`（P-5・P-13）、yorisoi-console の `tiles/test/test_places.py`（タイルの `places`） |
 | 記録 | 記録の `readings` と、同じ時刻の `said` の文を並べて、置き換えた所が地名として正しいかを見る |
 | エミュレータ | 北綾瀬・大谷田のあたりを歩き・走り（`adb emu geo fix`）、`readings` に大谷田＝おおやたが出ることを確かめる |
 
