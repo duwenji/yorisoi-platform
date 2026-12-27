@@ -79,6 +79,7 @@ import io.github.duwenji.yorisoi.kit.walk.companion.SpotChooser
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkDecision
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkEvent
 import io.github.duwenji.yorisoi.kit.walk.companion.TalkSituation
+import io.github.duwenji.yorisoi.kit.walk.companion.TalkTurn
 import io.github.duwenji.yorisoi.kit.walk.companion.Utterance
 import io.github.duwenji.yorisoi.kit.walk.companion.WalkCompanion
 import io.github.duwenji.yorisoi.kit.walk.companion.WalkPlan
@@ -107,7 +108,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
 import org.json.JSONException
 import org.json.JSONObject
 import io.github.duwenji.yorisoi.kit.companion.ChatTopic
@@ -153,7 +153,7 @@ class WalkService : LifecycleService() {
     private var local: LocalFeed? = null
 
     /** One line at a time; events that arrive while the companion is talking wait for the next tick. */
-    private val talking = Mutex()
+    private val talking = TalkTurn(onBusy = { app.diagnostics.event("talk_busy") })
 
     /** Whether a studio's audio is playing (REQ-STUDIO D-10); on air, as speech and songs are. */
     @Volatile
@@ -833,21 +833,22 @@ class WalkService : LifecycleService() {
         val since = now - s.lastSpokeAt
         val silent = s.silentMs(now)
         if (held(s, now) || silent == null || silent < TalkLevel.of(station.talkLevel).silenceMs || s.justSwitched(now)) return false
-        for (fire in app.cueFinder.events(station.id, station.cueMedia, CueEvent.TICK, Subject.None, s.shownCues, now, sinceSpokeMs = since)) {
-            val shown = present(s, fire, station)
-            if (shown.isEmpty()) {
-                // Counted even when it came to nothing, so it isn't tried (nor the AI asked) again on every tick.
-                app.cueFinder.record(fire, s.shownCues, now)
-                continue
-            }
-            show(s, fire, shown, spotName = null)
-            return true
-        }
-        return false
+        return talking.firstShown(
+            fires = { app.cueFinder.events(station.id, station.cueMedia, CueEvent.TICK, Subject.None, s.shownCues, now, sinceSpokeMs = since) },
+            present = { present(s, it, station) },
+            // Counted even when it came to nothing, so it isn't tried (nor the AI asked) again on every tick.
+            nothing = { app.cueFinder.record(it, s.shownCues, now) },
+            show = { fire, shown -> show(s, fire, shown, spotName = null) },
+        )
     }
 
-    /** People's own words from a cue, read out as they are with the source first, then a studio's audio (API-MATERIALS P-8). */
-    private suspend fun speakLocal(reading: LocalReading) {
+    /**
+     * People's own words from a cue, read out as they are with the source first, then a studio's audio (API-MATERIALS P-8).
+     * Called with the turn to talk, as [show] is.
+     */
+    private fun speakLocal(reading: LocalReading) {
+        // The walk ended while it was being chosen: no words, so no audio either.
+        if (session == null) return
         val r = reading.reading
         app.diagnostics.event("local", "kind" to if (r is Reading.OfNote) "note" else "studio", "silent" to r.silent)
         // In another language than the app's: only its card, no voice (platform REQ-LANGUAGES D-9).
@@ -857,7 +858,7 @@ class WalkService : LifecycleService() {
             session?.silentCardShown(now)
             return
         }
-        talk { speakLine(Utterance(System.currentTimeMillis(), reading.text, local = r)) }
+        speakLine(Utterance(System.currentTimeMillis(), reading.text, local = r))
         val audio = (r as? Reading.OfStudio)?.audio ?: return
         clipPlaying = true
         lifecycleScope.launch {
@@ -1357,7 +1358,7 @@ class WalkService : LifecycleService() {
     /**
      * Shows what a cue came to, in its order ([CueShow]); its spoken lines go in the queue the
      * companion speaks from (API-CHANNEL-PACKAGE F-13). The cue counts as shown even when it came to
-     * nothing, so it isn't tried again on every tick.
+     * nothing, so it isn't tried again on every tick. Called with the turn to talk ([talk], [TalkTurn.firstShown]).
      */
     private fun show(s: WalkSession, fire: CueFire, shown: List<Shown>, spotName: String?) {
         val now = System.currentTimeMillis()
@@ -1365,7 +1366,7 @@ class WalkService : LifecycleService() {
         app.cueFinder.record(fire, s.shownCues, now)
         val local = shown.flatMap { it.items }.mapNotNull { it.content as? LocalReading }
         val rest = shown.map { it.copy(items = it.items.filter { m -> m.content !is LocalReading }) }.filter { it.items.isNotEmpty() }
-        local.forEach { lifecycleScope.launch { speakLocal(it) } }
+        local.forEach(::speakLocal)
         if (rest.isNotEmpty()) app.cueShow.show(CueLayout.of("${fire.key}@$now", rest), app.stations.current.value.name, spotName, ::speakLine)
     }
 
@@ -1410,18 +1411,7 @@ class WalkService : LifecycleService() {
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, walkingNotification(line.text))
     }
 
-    private inline fun talk(block: () -> Unit) {
-        if (!talking.tryLock()) {
-            // The decision is dropped; it comes up again on a later tick if it still holds.
-            app.diagnostics.event("talk_busy")
-            return
-        }
-        try {
-            block()
-        } finally {
-            talking.unlock()
-        }
-    }
+    private inline fun talk(block: () -> Unit) = talking.take(block)
 
     private suspend fun refreshWeather(location: Location) {
         val now = System.currentTimeMillis()
