@@ -138,6 +138,19 @@ class WalkSession(
     /** How long it has been quiet, or null while something is on air (or about to be). */
     fun silentMs(now: Long): Long? = if (airBusy) null else now - airFreeAt
 
+    /** When a card without a voice was last shown (platform REQ-LANGUAGES D-9); null when none was. */
+    private var silentCardAt: Long? = null
+
+    fun silentCardShown(now: Long) {
+        silentCardAt = now
+    }
+
+    /**
+     * Whether such a card is still to be read: no small talk (a chat, a song, a topic's next part, a tick cue)
+     * takes its place yet. What can't wait (a spot, the weather, a facility) does. The silence counts on meanwhile.
+     */
+    fun silentCardUp(now: Long): Boolean = silentCardAt?.let { now - it < SILENT_CARD_MS } == true
+
     /**
      * A chat made ahead (platform REQ-NEARBY-TALK D-22・F-36), with its credit and when it was made: a topic's first
      * part, and the [rest] said after it with a short gap (platform TALK-QUALITY S-2・S-3).
@@ -406,6 +419,9 @@ class WalkSession(
     companion object {
         /** The short gap between the parts of one topic or a narration and its more (platform TALK-QUALITY S-3). */
         const val PART_GAP_MS = 5_000L
+
+        /** How long a card without a voice is left to be read before the next small talk. */
+        const val SILENT_CARD_MS = 10_000L
 
         private const val MAX_ACCURACY_M = 50f
         private const val MIN_STEP_M = 8f

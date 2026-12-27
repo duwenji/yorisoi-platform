@@ -488,7 +488,7 @@ class WalkService : LifecycleService() {
         }
         // The next part of a topic or a spot's more, a short gap after the last line, before another chat (platform
         // TALK-QUALITY S-3・S-4); what comes first (a spot, the weather, a facility) still does.
-        if ((decision == TalkDecision.Nothing || decision is TalkDecision.Chat) && s.hasMore && !onAir() &&
+        if ((decision == TalkDecision.Nothing || decision is TalkDecision.Chat) && s.hasMore && !held(s, now) &&
             (s.silentMs(now) ?: -1L) >= WalkSession.PART_GAP_MS
         ) {
             talk { sayMore(s, location, now) }
@@ -572,7 +572,7 @@ class WalkService : LifecycleService() {
             }
             // While something is on air nothing comes between; else the channel's tick cues first, then a
             // chat or a season's song: a word before it, then its melody (platform REQ-NEARBY-TALK D-10, F-23, F-24).
-            is TalkDecision.Chat -> if (onAir() || tickCues(s, station, now)) Unit else if (decision.topic == ChatTopic.SONG) talk { playSong(s, now) } else talk {
+            is TalkDecision.Chat -> if (held(s, now) || tickCues(s, station, now)) Unit else if (decision.topic == ChatTopic.SONG) talk { playSong(s, now) } else talk {
                 logSongBlock(s, station, now)
                 // The last spot's more first, then a chat made ahead (platform REQ-NEARBY-TALK D-23・F-38・D-22・F-36).
                 if (sayMore(s, location, now)) return@talk
@@ -820,6 +820,9 @@ class WalkService : LifecycleService() {
     /** Speech, a season's song or a studio's audio: nothing comes between while one plays (API-CHANNEL-PACKAGE「語りの合間のきっかけ」). */
     private fun onAir(): Boolean = app.speaker.speaking.value || app.speaker.isSpeaking || app.songPlayer.isPlaying || clipPlaying
 
+    /** Small talk waits: something is on air, or a card without a voice is still to be read (platform REQ-LANGUAGES D-9). */
+    private fun held(s: WalkSession, now: Long): Boolean = onAir() || s.silentCardUp(now)
+
     /**
      * Between the companion's lines (API-CHANNEL-PACKAGE「語りの合間のきっかけ」): with nothing on air and
      * the talk level's silence since the air went free (each cue's `gapMin` on top, since the last line), the channel's tick cues in
@@ -829,7 +832,7 @@ class WalkService : LifecycleService() {
     private suspend fun tickCues(s: WalkSession, station: Station, now: Long): Boolean {
         val since = now - s.lastSpokeAt
         val silent = s.silentMs(now)
-        if (onAir() || silent == null || silent < TalkLevel.of(station.talkLevel).silenceMs || s.justSwitched(now)) return false
+        if (held(s, now) || silent == null || silent < TalkLevel.of(station.talkLevel).silenceMs || s.justSwitched(now)) return false
         for (fire in app.cueFinder.events(station.id, station.cueMedia, CueEvent.TICK, Subject.None, s.shownCues, now, sinceSpokeMs = since)) {
             val shown = present(s, fire, station)
             if (shown.isEmpty()) {
@@ -849,7 +852,9 @@ class WalkService : LifecycleService() {
         app.diagnostics.event("local", "kind" to if (r is Reading.OfNote) "note" else "studio", "silent" to r.silent)
         // In another language than the app's: only its card, no voice (platform REQ-LANGUAGES D-9).
         if (r.silent) {
-            app.feed.add(Utterance(System.currentTimeMillis(), reading.text, local = r))
+            val now = System.currentTimeMillis()
+            app.feed.add(Utterance(now, reading.text, local = r))
+            session?.silentCardShown(now)
             return
         }
         talk { speakLine(Utterance(System.currentTimeMillis(), reading.text, local = r)) }
