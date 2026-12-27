@@ -10,6 +10,8 @@ import io.github.duwenji.yorisoi.kit.channel.material.MaterialRequest
 import io.github.duwenji.yorisoi.kit.channel.material.MaterialResult
 import io.github.duwenji.yorisoi.kit.channel.material.Subject
 import io.github.duwenji.yorisoi.kit.channel.ResourceChannels
+import io.github.duwenji.yorisoi.kit.channel.Station
+import io.github.duwenji.yorisoi.kit.channel.StationSource
 import io.github.duwenji.yorisoi.kit.geo.Geohash
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -71,6 +73,17 @@ class LocalProducersTest {
         // Nothing of those categories is left; a cue naming none takes what there is.
         assertEquals(MaterialResult.None, ask(producer, CueParams(categories = listOf(StudioCategory.SHRINE_TEMPLE))))
         assertEquals("谷中銀座商店会からのお知らせです。お知らせFOOD", text(ask(producer)))
+    }
+
+    @Test
+    fun `a studio is counted with the channel, but not one on trial (REQ-STUDIO D-26)`() {
+        fun third(trial: Boolean) = Station(
+            TestChannels.standard(), TestChannels.standard(), "k@1", id = "sc1x/tokyo-guide",
+            source = StationSource("sc1x", "list", "publisher", trial),
+        )
+        assertEquals(Ref.BUILTIN, StudioProducer.channelOf(station))
+        assertEquals("sc1x/tokyo-guide", StudioProducer.channelOf(third(trial = false)))
+        assertNull(StudioProducer.channelOf(third(trial = true)))
     }
 
     @Test

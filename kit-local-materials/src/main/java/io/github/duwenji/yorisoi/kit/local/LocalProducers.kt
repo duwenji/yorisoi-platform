@@ -4,6 +4,7 @@ import io.github.duwenji.yorisoi.core.format.material.BuiltInProducers
 import io.github.duwenji.yorisoi.core.format.material.MaterialType
 import io.github.duwenji.yorisoi.core.format.material.Prelude
 import io.github.duwenji.yorisoi.core.format.material.ProducerDescriptor
+import io.github.duwenji.yorisoi.kit.channel.Station
 import io.github.duwenji.yorisoi.kit.channel.material.Content
 import io.github.duwenji.yorisoi.kit.channel.material.Credit
 import io.github.duwenji.yorisoi.kit.channel.material.Material
@@ -22,7 +23,16 @@ data class LocalReading(val reading: Reading, val text: String) : Content
 /** `builtin:studio`: the studios around the cue's place, or the phone's (MATERIALS D-44〜D-46). */
 class StudioProducer(feed: () -> LocalFeed?) : LocalProducer(BuiltInProducers.STUDIO, feed) {
     override suspend fun next(feed: LocalFeed, request: MaterialRequest, near: LocalFeed.Near?): Reading? =
-        feed.nextStudio(request.params.categories?.map { it.json }?.toSet(), near)
+        feed.nextStudio(request.params.categories?.map { it.json }?.toSet(), near, channelOf(request.context.station))
+
+    companion object {
+        /** What a studio's count says of the channel (REQ-STUDIO D-26): nothing of one on trial, which isn't public. */
+        internal fun channelOf(station: Station): String? = when {
+            station.source == null -> Ref.BUILTIN
+            station.source!!.trial -> null
+            else -> station.id
+        }
+    }
 }
 
 /** `builtin:note`: the notes around the cue's place, or the phone's. */

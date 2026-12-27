@@ -181,6 +181,25 @@ class LocalFeedTest {
     }
 
     @Test
+    fun `counts a studio with the channel that read it, once a request, across restarts`() = runBlocking {
+        api.list = CellList(emptyList(), listOf(studio("P1", endsIn = Duration.ofDays(5))), now, 300)
+        feed.onLocation(lat, lon)
+        feed.nextStudio(channel = "sc1x/tokyo-guide")
+        pass(24 * 60) // still unsent the next day, when another channel reads it
+        feed.nextStudio(channel = Ref.BUILTIN)
+        newFeed().start()
+        assertEquals(listOf(Ref.studio("P1", Ref.BUILTIN)), api.sent.single().first)
+
+        feed = newFeed()
+        feed.onLocation(lat, lon)
+        pass(24 * 60)
+        feed.nextStudio(channel = "sc1x/tokyo-guide")
+        val later = LocalFeed(api, LocalMemory(File(tmp.root, "studio.json")), null, { settings }, { now })
+        later.start()
+        assertEquals(listOf(Ref.studio("P1", "sc1x/tokyo-guide")), api.sent.last().first)
+    }
+
+    @Test
     fun `fetches a studio's audio with the list and hands it out`() = runBlocking {
         val clip = File(tmp.root, "ab.m4a").apply { writeText("x") }
         val audio = StudioAudio("https://a/p.m4a", 24.0, 196000, "audio/mp4", "ab")
