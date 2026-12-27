@@ -245,7 +245,9 @@ class ContentReviewTest {
     @Test
     fun `reads the reviewer's JSON, or nothing`() {
         assertEquals(listOf(Issue("A。", "env", "夜")), ContentReview.parseIssues("""結果: {"issues": [{"text": "A。", "kind": "env", "why": "夜"}]}"""))
-        assertTrue(ContentReview.parseIssues("問題はありません").isEmpty())
+        assertEquals(null, ContentReview.parseIssues("問題はありません"))
+        assertEquals(emptyList<Issue>(), ContentReview.parseIssues("""{"issues": []}"""))
+        assertEquals(emptyList<Issue>(), ContentReview.parseIssues("""{"issues": []"""))
     }
 
     /** Seen on 2026-12-22: the reviewer took out «講道館柔道の発祥の地» as only in the 参考の文章 (TALK-QUALITY C-2). */
@@ -273,5 +275,36 @@ class ContentReviewTest {
         r.make(Purpose.CHAT, "s", user)
         assertEquals(listOf("法立寺です。昔は池がありました。", "法立寺です。"), record!!.drafts)
         assertEquals(listOf(1, 0), record!!.issues.map { it.size })
+    }
+
+    /** Seen on 2026-12-27 (TabiGuide 1.8.1): the reviewer found «煎じて飲んだ», and it was read out all the same. */
+    @Test
+    fun `a reply with a brace too many or a colon lost is still read`() {
+        assertEquals(
+            listOf(Issue("古い寺です。", "fact", "資料と食い違う"), Issue("御影を煎じて飲んだ", "fact", "資料にない", "御影を飲ませた"), Issue("評判です。", "eval", "評価")),
+            ContentReview.parseIssues(
+                """{"issues": [{"text": "古い寺です。", "kind": "fact", "quote": "", "why": "資料と食い違う"}}, {"text": "御影を煎じて飲んだ", "kind": "fact", "quote": "御影を飲ませた", "why": "資料にない"}, {"text": "評判です。", "kind": "eval", "why": "評価"}]}""",
+            ),
+        )
+        assertEquals(
+            listOf(Issue("A。", "fact", "由来は資料にない"), Issue("B。", "fact", "渡していない")),
+            ContentReview.parseIssues("""{"issues": [{"text": "A。", "kind": "fact", "why", "由来は資料にない"}, {"text": "B。", "kind": "fact", "why", "why": "渡していない"}]}"""),
+        )
+        assertEquals(
+            listOf(Issue("a site named \"Panda Bridge,\" here.", "fact", "ない")),
+            ContentReview.parseIssues("""{"issues": [{"text": "a site named \"Panda Bridge,\" here.", "kind": "fact", "why": "ない"}}]}"""),
+        )
+        // A reply cut off in the middle keeps what was whole.
+        assertEquals(listOf(Issue("A。", "fact", "ない")), ContentReview.parseIssues("""{"issues": [{"text": "A。", "kind": "fact", "why": "ない"}, {"text": "B"""))
+    }
+
+    @Test
+    fun `what a broken reply found is rewritten, and a reply that can't be read isn't taken as nothing found`() = runBlocking {
+        val broken = """{"issues": [{"text": "昔は大きな池があったそうです。", "kind": "fact", "why": "渡していない"}}]}"""
+        val r = review(3, "法立寺です。昔は大きな池があったそうです。", broken, "法立寺です。", """{"issues": []}""").make(Purpose.GUIDE, "s", user)
+        assertEquals(Reviewed("法立寺です。", 1, true, emptyList()), r)
+        calls.clear()
+        val unread = review(3, "法立寺です。", "確かめました。").make(Purpose.GUIDE, "s", user)
+        assertEquals(Reviewed("法立寺です。", 0, false, emptyList()), unread)
     }
 }
