@@ -45,4 +45,14 @@ class WalkSessionSilenceTest {
         assertTrue(s.noteAir(onAir = false, now = start + 120_000))
         assertEquals(0L, s.silentMs(start + 120_000))
     }
+
+    @Test
+    fun `a card without a voice is left ten seconds, and the silence counts on`() {
+        val s = WalkSession(startedAt = start)
+        assertFalse(s.silentCardUp(start + 30_000))
+        s.silentCardShown(start + 30_000)
+        assertTrue(s.silentCardUp(start + 39_999))
+        assertFalse(s.silentCardUp(start + 40_000))
+        assertEquals(40_000L, s.silentMs(start + 40_000))
+    }
 }
