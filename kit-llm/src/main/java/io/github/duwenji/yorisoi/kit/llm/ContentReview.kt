@@ -63,7 +63,7 @@ class ContentReview(
 
     /**
      * The narration for [system] and [user], reviewed. The first call is the one that counts; reviews and rewrites
-     * carry its number (C-10). A failing review or rewrite ends the rounds with what was found so far.
+     * carry its number (C-10). A failing review, one whose reply can't be read (C-14) or a failing rewrite ends the rounds with what was found so far.
      *
      * @param rewrite whether what the reviewer finds is rewritten (C-3); when not, it is looked at once and the
      * sentences found are taken out (C-5 ④). With no rounds (C-12) it isn't looked at either way.
@@ -105,7 +105,7 @@ class ContentReview(
                     throw e
                 } catch (e: Exception) {
                     break
-                }
+                } ?: break
                 reviewed = true
                 issues += found
                 if (found.isEmpty() || issues.size > rounds || !rewrite) break
@@ -142,10 +142,11 @@ class ContentReview(
         return text.ifBlank { GroundingCheck.remove(drafts[0], issues[0].map { it.text }) }
     }
 
-    private suspend fun review(given: String, draft: String, reviewOf: String?): List<Issue> {
+    /** What the reviewer finds in [draft], or null when its reply can't be read (C-14). */
+    private suspend fun review(given: String, draft: String, reviewOf: String?): List<Issue>? {
         val user = templates.render(CommonPrompts.Review.USER, mapOf("given" to given, "draft" to draft))
         val reply = narrator.generate(Purpose.REVIEW, templates.render(CommonPrompts.Review.SYSTEM), user, reviewOf).text
-        return parseIssues(reply).filter { it.text.isNotBlank() && it.text.trim() in draft && !given(it, given) }
+        return parseIssues(reply)?.filter { it.text.isNotBlank() && it.text.trim() in draft && !given(it, given) }
     }
 
     private fun rewriteRequest(user: String, draft: String, found: List<Issue>): String =
@@ -174,19 +175,93 @@ class ContentReview(
         /** The shortest quote taken as one: a word or two would be found anywhere. */
         private const val MIN_QUOTE = 4
 
-        /** The reviewer's JSON (C-2), or nothing found when it isn't JSON: the narration then stands as the machine left it. */
-        fun parseIssues(reply: String): List<Issue> {
+        /**
+         * What the reviewer found (C-2), or null when its reply can't be read: that isn't "nothing found" (C-14). A
+         * reply whose JSON is slightly broken is read field by field: Qwen3 now and then writes a brace too many
+         * (`"why": "…"}}, {`) or loses a colon (`"why", "…"`), about one reply in twenty on 2026-12-27.
+         */
+        fun parseIssues(reply: String): List<Issue>? {
             val start = reply.indexOf('{')
+            if (start < 0) return null
             val end = reply.lastIndexOf('}')
-            if (start < 0 || end <= start) return emptyList()
-            return try {
-                val list = JSONObject(reply.substring(start, end + 1)).optJSONArray("issues") ?: return emptyList()
-                (0 until list.length()).mapNotNull { i ->
-                    list.optJSONObject(i)?.let { Issue(it.optString("text").trim(), it.optString("kind"), it.optString("why"), it.optString("quote").trim()) }
+            if (end > start) {
+                try {
+                    val list = JSONObject(reply.substring(start, end + 1)).optJSONArray("issues") ?: return null
+                    return (0 until list.length()).mapNotNull { i ->
+                        list.optJSONObject(i)?.let { issue(it.optString("text"), it.optString("kind"), it.optString("why"), it.optString("quote")) }
+                    }
+                } catch (e: JSONException) {
+                    // Read below.
                 }
-            } catch (e: JSONException) {
-                emptyList()
             }
+            val body = reply.substring(start)
+            return salvage(body).ifEmpty { if (NOTHING_FOUND.containsMatchIn(body)) emptyList() else null }
+        }
+
+        private val NOTHING_FOUND = Regex("\"issues\"\\s*:\\s*\\[\\s*]")
+
+        private val FIELDS = setOf("text", "kind", "quote", "why")
+
+        private fun issue(text: String, kind: String, why: String, quote: String) = Issue(text.trim(), kind, why, quote.trim())
+
+        /** The issues in [json] by its strings alone: a field's name, then its value; each `text` starts another issue. */
+        private fun salvage(json: String): List<Issue> {
+            val found = mutableListOf<MutableMap<String, String>>()
+            var field: String? = null
+            for (s in strings(json)) {
+                val name = field
+                when {
+                    // The name again (`"why", "why": "…"`) is still the name.
+                    name == null || s == name -> if (s in FIELDS) {
+                        if (name == null && s == "text") found += mutableMapOf<String, String>()
+                        field = s
+                    }
+                    else -> {
+                        found.lastOrNull()?.putIfAbsent(name, s)
+                        field = null
+                    }
+                }
+            }
+            return found.filter { !it["text"].isNullOrBlank() }
+                .map { issue(it.getValue("text"), it["kind"].orEmpty(), it["why"].orEmpty(), it["quote"].orEmpty()) }
+        }
+
+        /** The strings in [json], unescaped. A quote mark ends one only before `,` `:` `}` `]` or the end; one cut off is left out. */
+        private fun strings(json: String): List<String> {
+            val out = mutableListOf<String>()
+            var i = json.indexOf('"')
+            while (i >= 0) {
+                val s = StringBuilder()
+                var at = i + 1
+                var closed = false
+                while (at < json.length && !closed) {
+                    val c = json[at]
+                    when {
+                        c == '\\' && at + 1 < json.length -> {
+                            val e = json[at + 1]
+                            val code = if (e == 'u' && at + 6 <= json.length) json.substring(at + 2, at + 6).toIntOrNull(16) else null
+                            when {
+                                code != null -> { s.append(code.toChar()); at += 4 }
+                                e == 'n' -> s.append('\n')
+                                e == 't' -> s.append('\t')
+                                e == 'r' -> s.append('\r')
+                                else -> s.append(e)
+                            }
+                            at += 2
+                        }
+                        c == '"' && endsString(json, at + 1) -> { closed = true; at++ }
+                        else -> { s.append(c); at++ }
+                    }
+                }
+                if (closed) out += s.toString()
+                i = json.indexOf('"', at)
+            }
+            return out
+        }
+
+        private fun endsString(json: String, from: Int): Boolean {
+            val next = (from until json.length).firstOrNull { !json[it].isWhitespace() } ?: return true
+            return json[next] in ",:}]"
         }
     }
 }
