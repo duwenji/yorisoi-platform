@@ -73,11 +73,15 @@ enum class NoteTtl(val wire: String) { HOUR("1h"), DAY("24h"), WEEK("7d") }
 
 enum class ReportReason(val wire: String) { DANGER("danger"), HARASSMENT("harassment"), AD("ad"), RIGHTS("rights"), INAPPROPRIATE("inappropriate"), OTHER("other") }
 
-/** One heard or opened note or studio (API-LOCAL-MATERIALS `reactions`). */
-data class Ref(val type: String, val id: String) {
+/**
+ * One heard or opened note or studio (API-LOCAL-MATERIALS `reactions`). [channel] is the one that read a studio
+ * out: [BUILTIN], or `{list id}/{channel id}`; null when it isn't sent (REQ-STUDIO D-26).
+ */
+data class Ref(val type: String, val id: String, val channel: String? = null) {
     companion object {
+        const val BUILTIN = "builtin"
         fun note(id: String) = Ref("note", id)
-        fun studio(id: String) = Ref("studio", id)
+        fun studio(id: String, channel: String? = null) = Ref("studio", id, channel)
     }
 }
 
@@ -152,7 +156,7 @@ class LocalClient(
     }
 
     override suspend fun reactions(heard: List<Ref>, opened: List<Ref>, liked: List<String>) {
-        val refs = { list: List<Ref> -> JSONArray(list.map { JSONObject().put("type", it.type).put("id", it.id) }) }
+        val refs = { list: List<Ref> -> JSONArray(list.map { JSONObject().put("type", it.type).put("id", it.id).putOpt("channel", it.channel) }) }
         val body = JSONObject().put("heard", refs(heard)).put("opened", refs(opened)).put("liked", JSONArray(liked))
         authorized { token -> call("POST", "$base/v1/local/reactions", body, token) }
     }

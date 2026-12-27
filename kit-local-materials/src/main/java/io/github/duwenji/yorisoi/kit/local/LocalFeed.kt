@@ -143,9 +143,10 @@ class LocalFeed(
      * The next studio in the cell of [near] (or of the phone), of [categories] when given, or null
      * (kit-local-materials README「選ぶ」): within its period and hours, once a day, at most
      * [STUDIOS_PER_HOUR] in the last hour. It counts as read once returned. One in another language than the
-     * app's comes only when none can be read, as a [Reading.silent] card.
+     * app's comes only when none can be read, as a [Reading.silent] card. [channel] is counted as the one that
+     * read it ([Ref.channel]).
      */
-    suspend fun nextStudio(categories: Set<String>? = null, near: Near? = null): Reading.OfStudio? = lock.withLock {
+    suspend fun nextStudio(categories: Set<String>? = null, near: Near? = null, channel: String? = null): Reading.OfStudio? = lock.withLock {
         val (lat, lon) = near?.let { it.lat to it.lon } ?: (this.lat to this.lon)
         if (lat.isNaN() || !settings().listenStudios) return@withLock null
         val t = now()
@@ -159,7 +160,7 @@ class LocalFeed(
             .sortedWith(compareBy<Studio> { it.cells.size }.thenBy { it.endsAt })
         val studio = if (readStudios.size < STUDIOS_PER_HOUR) waiting.firstOrNull { !foreign(it.text) } else null
         if (studio != null) {
-            memory.markStudioHeard(studio.id, day, t)
+            memory.markStudioHeard(studio.id, day, t, channel)
             readStudios.addLast(t)
             return@withLock Reading.OfStudio(studio, audio[studio.id]).also(::record)
         }

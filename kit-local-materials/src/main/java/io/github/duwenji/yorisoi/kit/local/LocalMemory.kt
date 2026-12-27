@@ -39,11 +39,13 @@ class LocalMemory(private val file: File) {
         save(now)
     }
 
-    /** A studio read on [day] (in Japan): not again that day. */
+    /** A studio read on [day] (in Japan) by [channel]: not again that day. */
     @Synchronized
-    fun markStudioHeard(id: String, day: String, now: Instant) {
+    fun markStudioHeard(id: String, day: String, now: Instant, channel: String? = null) {
         heardStudios[id] = day
-        pendingHeard += Ref.studio(id)
+        // Once a request (API-LOCAL-MATERIALS), even when an earlier day's, on another channel, still waits.
+        pendingHeard.removeAll { it.type == "studio" && it.id == id }
+        pendingHeard += Ref.studio(id, channel)
         save(now)
     }
 
@@ -121,7 +123,7 @@ class LocalMemory(private val file: File) {
             val o = JSONObject(file.readText())
             o.optJSONObject("heardNotes")?.let { m -> m.keys().forEach { heardNotes[it] = m.getLong(it) } }
             o.optJSONObject("heardStudios")?.let { m -> m.keys().forEach { heardStudios[it] = m.getString(it) } }
-            o.optJSONArray("pendingHeard")?.objects()?.forEach { pendingHeard += Ref(it.getString("type"), it.getString("id")) }
+            o.optJSONArray("pendingHeard")?.objects()?.forEach { pendingHeard += Ref(it.getString("type"), it.getString("id"), it.optString("channel").ifEmpty { null }) }
             o.optJSONArray("pendingOpened")?.objects()?.forEach { pendingOpened += Ref(it.getString("type"), it.getString("id")) }
             o.optJSONArray("pendingLiked")?.let { a -> (0 until a.length()).forEach { pendingLiked += a.getString(it) } }
             o.optJSONArray("liked")?.let { a -> (0 until a.length()).forEach { liked += a.getString(it) } }
@@ -138,7 +140,7 @@ class LocalMemory(private val file: File) {
         heardNotes.values.removeAll { it < keepFrom }
         val today = LocalFeed.dayOf(now)
         heardStudios.values.removeAll { it < LocalFeed.dayOf(now.minusMillis(KEEP_MS)) || it > today }
-        val refs = { set: Set<Ref> -> JSONArray(set.map { JSONObject().put("type", it.type).put("id", it.id) }) }
+        val refs = { set: Set<Ref> -> JSONArray(set.map { JSONObject().put("type", it.type).put("id", it.id).putOpt("channel", it.channel) }) }
         val o = JSONObject()
             .put("heardNotes", JSONObject(heardNotes as Map<*, *>))
             .put("heardStudios", JSONObject(heardStudios as Map<*, *>))

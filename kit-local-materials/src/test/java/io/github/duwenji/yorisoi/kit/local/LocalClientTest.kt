@@ -98,10 +98,14 @@ class LocalClientTest {
     @Test
     fun `sends reactions and reads my notes with their approximate counts`() = runBlocking {
         server.enqueue(MockResponse().setResponseCode(202))
-        client.reactions(listOf(Ref.note("N1"), Ref.studio("P1")), listOf(Ref.studio("P1")), listOf("N1"))
+        client.reactions(listOf(Ref.note("N1"), Ref.studio("P1", "sc1x/tokyo-guide")), listOf(Ref.studio("P1")), listOf("N1"))
         val sent = JSONObject(server.takeRequest().body.readUtf8())
         assertEquals("studio", sent.getJSONArray("heard").getJSONObject(1).getString("type"))
         assertEquals("N1", sent.getJSONArray("liked").getString(0))
+        // The channel goes with a studio heard, and nothing in its place without one (REQ-STUDIO D-26).
+        assertEquals("sc1x/tokyo-guide", sent.getJSONArray("heard").getJSONObject(1).getString("channel"))
+        assertFalse(sent.getJSONArray("heard").getJSONObject(0).has("channel"))
+        assertFalse(sent.getJSONArray("opened").getJSONObject(0).has("channel"))
 
         server.enqueue(
             json(200, """{"notes":[{"id":"N1","text":"x","cell":"xn77h2b","expiresAt":"2026-11-01T03:00:00Z","state":"active","heard":{"atLeast":3},"likes":null}],"remainingToday":7}"""),
