@@ -28,9 +28,9 @@ class OverpassErrorPageTest {
 
     @Test
     fun `an error page with 200 falls through to the next server`() = runBlocking {
-        val found = client(jsonFrom = setOf("maps.mail.ru")).search(35.0, 139.0)
+        val found = client(jsonFrom = setOf("overpass.private.coffee")).search(35.0, 139.0)
         assertEquals(listOf("浅草寺"), found.spots.map { it.name })
-        assertEquals(3, asked.size)
+        assertEquals(2, asked.size)
     }
 
     @Test

@@ -100,24 +100,24 @@ class SpotRepositoryTest {
     fun `after a failure the next search waits, longer each time`() {
         up = false
         searchFails(35.0, 139.0)
-        assertEquals(3, asked)
+        assertEquals(2, asked)
 
         // The next locations, right after: Overpass is given a rest.
         runBlocking { spots.search(35.0001, 139.0) }
-        assertEquals(3, asked)
+        assertEquals(2, asked)
 
         clock += SpotRepository.RETRY_DELAYS_MS[0]
         searchFails(35.0002, 139.0)
-        assertEquals(6, asked)
+        assertEquals(4, asked)
 
         clock += SpotRepository.RETRY_DELAYS_MS[0]
         runBlocking { spots.search(35.0003, 139.0) }
-        assertEquals(6, asked)
+        assertEquals(4, asked)
 
         clock += SpotRepository.RETRY_DELAYS_MS[1] - SpotRepository.RETRY_DELAYS_MS[0]
         up = true
         runBlocking { spots.search(35.0004, 139.0) }
-        assertEquals(7, asked)
+        assertEquals(5, asked)
         assertEquals(SpotSource.NETWORK, spots.source)
     }
 
@@ -135,7 +135,7 @@ class SpotRepositoryTest {
             clock += 20_000
         }
         // Asked again every 20 seconds, where a walker would wait 30 seconds, then a minute.
-        assertEquals(9, asked)
+        assertEquals(6, asked)
     }
 
     @Test
@@ -146,7 +146,7 @@ class SpotRepositoryTest {
             fail("the search should have failed")
         } catch (e: IOException) {
             assertTrue(e.message!!, e.message!!.contains("overpass-api.de HTTP 504"))
-            assertTrue(e.message!!, e.message!!.contains("maps.mail.ru HTTP 504"))
+            assertTrue(e.message!!, e.message!!.contains("overpass.private.coffee HTTP 504"))
         }
         assertEquals(LatLon(35.0, 139.0), spots.searchedAt)
     }
@@ -193,8 +193,8 @@ class SpotRepositoryTest {
         up = false
         asked = 0
         assertEquals(1, spots.prefetch(listOf(way), pauseMs = 0))
-        // The three servers, once.
-        assertEquals(3, asked)
+        // The two servers, once.
+        assertEquals(2, asked)
     }
 
     @Test

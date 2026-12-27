@@ -4,7 +4,7 @@
 
 ## スポット検索のキャッシュ
 
-スポットと施設は、運営のタイル（[`SpotTiles`](#運営のタイルspottiles)）を渡していればそれを先に使い、なければ OpenStreetMap の公開の Overpass サーバーに問い合わせて探します（`OverpassClient`）。公開のサーバーはよく混んでいて、成功しても 20〜30 秒かかり、3 つのサーバーすべてで失敗することもあります。そこで `SpotRepository` に `SpotCache` を渡すと、近くで取った答えを端末に残して使い回します。OpenStreetMap のデータはゆっくりとしか変わらないので、数日前の答えでも散歩には十分です。
+スポットと施設は、運営のタイル（[`SpotTiles`](#運営のタイルspottiles)）を渡していればそれを先に使い、なければ OpenStreetMap の公開の Overpass サーバーに問い合わせて探します（`OverpassClient`）。公開のサーバーはよく混んでいて、成功しても 20〜30 秒かかり、2 つのサーバーの両方で失敗することもあります。そこで `SpotRepository` に `SpotCache` を渡すと、近くで取った答えを端末に残して使い回します。OpenStreetMap のデータはゆっくりとしか変わらないので、数日前の答えでも散歩には十分です。
 
 ```kotlin
 val spots = SpotRepository(

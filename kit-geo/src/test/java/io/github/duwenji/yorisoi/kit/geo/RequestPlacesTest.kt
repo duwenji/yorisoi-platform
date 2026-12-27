@@ -36,7 +36,7 @@ class RequestPlacesTest {
     private val http = OkHttpClient.Builder().addInterceptor { chain ->
         val request = chain.request()
         val builder = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
-        if ("overpass" in request.url.host || "mail.ru" in request.url.host) {
+        if ("overpass" in request.url.host) {
             val body = Buffer().also { request.body!!.writeTo(it) }.readUtf8()
             overpassQueries += URLDecoder.decode(body.removePrefix("data="), "UTF-8")
             if (overpassFails) return@addInterceptor builder.code(504).message("Timeout").body("".toResponseBody(null)).build()

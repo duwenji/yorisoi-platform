@@ -160,10 +160,10 @@ enum class DataSent(
         false,
         Words("スポットの検索の予備（Overpass API）", "Spots, as a fallback (Overpass API)", "景点搜索的备用服务（Overpass API）", "스폿 검색 예비(Overpass API)"),
         Words(
-            "FOSSGIS e.V.（ドイツ）。つながらないときは順に Private.coffee、VK（ロシア）",
-            "FOSSGIS e.V. (Germany); if it can't be reached, Private.coffee, then VK (Russia)",
-            "FOSSGIS e.V.（德国）。无法连接时依次为 Private.coffee、VK（俄罗斯）",
-            "FOSSGIS e.V.(독일). 연결되지 않으면 차례로 Private.coffee, VK(러시아)",
+            "FOSSGIS e.V.（ドイツ）。つながらないときは Private.coffee",
+            "FOSSGIS e.V. (Germany); if it can't be reached, Private.coffee",
+            "FOSSGIS e.V.（德国）。无法连接时为 Private.coffee",
+            "FOSSGIS e.V.(독일). 연결되지 않으면 Private.coffee",
         ),
         Words(
             "運営のスポットのデータが取れないときだけ、周りのスポットと施設を探すとき",
