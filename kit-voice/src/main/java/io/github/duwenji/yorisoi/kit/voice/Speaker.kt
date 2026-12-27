@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger
  *
  * With a Japanese voice, the names in [readings] are read as given there (PLACE-READINGS P-1・P-2),
  * and so are the words of one kanji in [Readings.ALONE] when they stand alone (P-7) and those in
- * [Readings.AFTER_KANA] right after kana (P-8);
+ * [Readings.AFTER_KANA] right after kana (P-8) and [Readings.IN_PHRASE] in the phrases given there (P-9);
  * [onReplaced] hears what was put in, for the developer mode's record (P-12).
  *
  * @param locale the voice's language at first; [use] changes it (for Simplified Chinese, [Locale.CHINA])

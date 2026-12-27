@@ -65,4 +65,16 @@ class ReadingsTest {
         assertEquals("分だけ", spoken("分だけ"))
         assertEquals("のぶん", spoken("の分"))
     }
+
+    @Test
+    fun `a word of one kanji with two readings is read as given only in the phrases that tell it`() {
+        val applied = Readings.NONE.apply("次の角を曲がってみませんか。")
+        assertEquals("次のかどを曲がってみませんか。", applied.text)
+        assertEquals(listOf(Readings.Replaced("角", "かど", "word")), applied.replaced)
+        assertEquals("町のかどに昔の面影。2つ目のかどまで。", spoken("町の角に昔の面影。2つ目の角まで。"))
+        assertEquals("そのかどを左に。かどの店。このかどを曲がると", spoken("その角を左に。角の店。この角を曲がると"))
+        assertEquals("大鹿の角が落ちるころ。鹿の角を拾う。角が生える", spoken("大鹿の角が落ちるころ。鹿の角を拾う。角が生える"))
+        assertEquals("街角を曲がる。町の角度。三角と四角", spoken("街角を曲がる。町の角度。三角と四角"))
+        assertEquals("次のかど", spoken("次の角"))
+    }
 }
