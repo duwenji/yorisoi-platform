@@ -17,6 +17,8 @@ tools/local-ci/check.sh cycleguide main     # main の最新
 ```
 
 - 作業ツリーには触れない。改行は LF のまま出す（Windows の `autocrlf` で CRLF にならない）
+- 同時に 2 つ流さない。始めに、前の回の一時のフォルダを消すため
+- 途中で止めると、Gradle の daemon が残って一時のフォルダを消せないことがある。次の回は知らせを出して、そのまま流れる
 - 印は PR の画面の「checks」に `local-ci` として出る。マージは印が成功のときにする
 - PR に新しいコミットを足したら、流し直す（印はコミットごと）
 - ログは `$TEMP/local-ci-<アプリ>-<コミット>.log`

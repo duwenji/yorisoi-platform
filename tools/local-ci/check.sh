@@ -30,7 +30,11 @@ fi
 # 一時の worktree は決まった場所に作る。消せなかったものは次に流すときに消す。
 base="${LOCALAPPDATA:-${TMPDIR:-/tmp}}/yorisoi-local-ci"
 mkdir -p "$base"
-for old in "$base"/run-*; do [ -e "$old" ] && rm -rf "$old" 2>/dev/null; done
+for old in "$base"/run-*; do
+  [ -e "$old" ] || continue
+  # 途中で止めた回の Gradle の daemon がつかんでいると消せない。新しいフォルダで流すので、知らせて続ける。
+  rm -rf "$old" 2>/dev/null || echo "前の回のフォルダを消せなかった（そのまま続ける）: $old" >&2
+done
 git -C "$repo_dir" worktree prune
 tmp=$(mktemp -d "$base/run-XXXXXX")
 work="$tmp/yorisoi-$app"
