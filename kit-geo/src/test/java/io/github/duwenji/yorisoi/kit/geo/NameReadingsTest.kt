@@ -64,4 +64,31 @@ class NameReadingsTest {
         )
         assertEquals(emptyMap<String, NameReading>(), result.readings())
     }
+
+    @Test
+    fun `a station's reading leaves out the word for the stop when its name doesn't have it`() {
+        val station = mapOf("railway" to "station")
+        val result = NearbyResult(
+            spots = listOf(
+                poi("大塚", station, SpotWikidata("Q801696", reading = "おおつかえき")),
+                poi("四ツ谷", station + ("name:ja-Hira" to "よつや えき")),
+                poi("荒川遊園地前", station, SpotWikidata("Q1", reading = "あらかわゆうえんちまえていりゅうじょう")),
+                poi("東京駅", station, SpotWikidata("Q2", reading = "とうきょうえき")),
+                poi("吉祥寺", station + ("name:ja-Hira" to "きちじょうじ")),
+                poi("意識驛", mapOf("name:ja-Hira" to "いしきえき")),
+            ),
+            facilities = emptyList(),
+        )
+        assertEquals(
+            mapOf(
+                "大塚" to "おおつか",
+                "四ツ谷" to "よつや",
+                "荒川遊園地前" to "あらかわゆうえんちまえ",
+                "東京駅" to "とうきょうえき",
+                "吉祥寺" to "きちじょうじ",
+                "意識驛" to "いしきえき",
+            ),
+            result.readings().mapValues { it.value.reading },
+        )
+    }
 }

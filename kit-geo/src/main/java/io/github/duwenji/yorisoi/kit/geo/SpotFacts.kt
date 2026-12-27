@@ -23,7 +23,7 @@ data class SpotLink(val label: String, val url: String)
  * the app's language for the screen (D-4). In another language than Japanese, a description in that language comes
  * first; the values that come as they are (a Wikidata kind, an inscription, an era name) stay in Japanese.
  *
- * - [reading]: the name's reading, for under the name
+ * - [reading]: the name's reading, for under the name; a station's without the えき its name doesn't have
  * - [summary]: a few words for a one-line card (religion, period or founding, heritage)
  * - [details]: the lines for a sheet, most telling first
  * - [links]: Wikipedia and the official site
@@ -45,12 +45,12 @@ data class SpotFacts(
             "description:en", "description:zh", "description:ko", "name:en", "name:zh", "name:zh-Hans", "name:ko",
             "religion", "denomination", "start_date", "historic:period", "heritage", "heritage:type",
             "heritage:operator", "artist_name", "architect", "opening_hours", "fee", "charge",
-            "inscription", "wikipedia", "website", "contact:website",
+            "inscription", "wikipedia", "website", "contact:website", "railway", "public_transport",
         )
 
         /** The spot's facts from its tags and its Wikidata values, with its texts from [references], in [language]. */
         fun of(poi: Poi, references: SpotReferences = SpotReferences.NONE, language: AppLanguage = AppLanguage.JA): SpotFacts =
-            of(poi.tags, poi.wikidata, poi.category, language).copy(refs = references.of(poi))
+            of(poi.tags, poi.wikidata, poi.category, language, poi.name).copy(refs = references.of(poi))
 
         /** [category] is the spot's kind as shown ([Poi.category]); a Wikidata kind that says the same is left out. */
         fun of(
@@ -58,6 +58,7 @@ data class SpotFacts(
             wikidata: SpotWikidata? = null,
             category: String? = null,
             language: AppLanguage = AppLanguage.JA,
+            name: String? = tags["name"],
         ): SpotFacts {
             val l = language
             val wd = wikidata
@@ -83,7 +84,7 @@ data class SpotFacts(
                 tags["inscription"]?.let { add(L_INSCRIPTION, it.trim()) }
             }
             return SpotFacts(
-                reading = tags["name:ja-Hira"] ?: tags["name:ja_kana"] ?: tags["name:ja-Kana"] ?: wd?.reading,
+                reading = (tags["name:ja-Hira"] ?: tags["name:ja_kana"] ?: tags["name:ja-Kana"] ?: wd?.reading)?.let { ofName(it, name, tags) },
                 summary = listOfNotNull(religion, period ?: start?.let { Words("創建 $it", "Founded $it", "创建 $it", "창건 $it").of(l) }, heritage),
                 details = details,
                 links = listOfNotNull(
@@ -92,6 +93,19 @@ data class SpotFacts(
                 ),
             )
         }
+
+        /**
+         * [reading] as the reading of [name]: a station is 大塚 on the map, but its reading is often that of 大塚駅
+         * (おおつかえき), so the word for the stop is taken off where the name doesn't have it (PLACE-READINGS P-13).
+         */
+        private fun ofName(reading: String, name: String?, tags: Map<String, String>): String {
+            if ("railway" !in tags && "public_transport" !in tags) return reading
+            if (name == null || STOP_NAME.containsMatchIn(name)) return reading
+            return reading.trim().replace(STOP_READING, "").trim().ifEmpty { reading }
+        }
+
+        private val STOP_NAME = Regex("(?:駅|驛|停留場|停留所|電停|えき|エキ)$")
+        private val STOP_READING = Regex("(?:えき|エキ|ていりゅうじょう|ていりゅうじょ|テイリュウジョウ|テイリュウジョ)$")
 
         private fun hasJapanese(s: String) = s.any { it in '぀'..'ヿ' || it in '一'..'鿿' }
 
