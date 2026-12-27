@@ -69,7 +69,8 @@ fun CompanionCard(
         modifier = modifier,
         header = scene?.let { { MoodSceneHeader(it, status) } },
         waiting = stringResource(R.string.card_waiting),
-        onReplay = { onReplay(lines.first()) },
+        // A card in another language has no voice to read it again (platform REQ-LANGUAGES D-9).
+        onReplay = if (lines.firstOrNull()?.local?.silent == true) null else ({ onReplay(lines.first()) }),
         onDismiss = onDismiss.takeIf { live == null },
         above = { i -> lines[i].local?.let { StudioLabel(it) } },
         media = { i ->

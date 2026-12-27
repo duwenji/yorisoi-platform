@@ -846,7 +846,12 @@ class WalkService : LifecycleService() {
     /** People's own words from a cue, read out as they are with the source first, then a studio's audio (API-MATERIALS P-8). */
     private suspend fun speakLocal(reading: LocalReading) {
         val r = reading.reading
-        app.diagnostics.event("local", "kind" to if (r is Reading.OfNote) "note" else "studio")
+        app.diagnostics.event("local", "kind" to if (r is Reading.OfNote) "note" else "studio", "silent" to r.silent)
+        // In another language than the app's: only its card, no voice (platform REQ-LANGUAGES D-9).
+        if (r.silent) {
+            app.feed.add(Utterance(System.currentTimeMillis(), reading.text, local = r))
+            return
+        }
         talk { speakLine(Utterance(System.currentTimeMillis(), reading.text, local = r)) }
         val audio = (r as? Reading.OfStudio)?.audio ?: return
         clipPlaying = true
