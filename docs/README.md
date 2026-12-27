@@ -9,7 +9,7 @@
 | yorisoi とリポジトリの役割を知る | [エコシステム概要](overview/yorisoi-ecosystem.md) |
 | 関係者の呼び方、役割、共通用語を確認する | [関係者と共通用語](overview/roles-and-vocabulary.md) |
 | 関係者の課題と未承認の対応案を確認する | [関係者の課題と対応案](overview/stakeholder-needs.md) |
-| だれに何を提供し、費用をだれが持つかの検討を読む | [提供価値と事業の検討](overview/value-proposition.md) |
+| だれに何を提供するかの検討を読む | [提供価値の検討](overview/value-proposition.md) |
 | エコシステム・チャンネル・素材・生成 AI の決まりを読む | [エコシステム](overview/yorisoi-ecosystem.md#決まり)、[チャンネル](overview/channels.md)、[素材](overview/materials.md)、[生成 AI の役割](overview/ai-roles.md)、[準備役](overview/agent.md)、[話の中身と流れ方](overview/talk-quality.md)、[地名の読み](overview/place-readings.md)、[乗り物での移動](overview/riding.md) |
 | 複数のアプリにまたがる機能の要件を読む | [よく通る道](requirements/REQ-FREQUENT-WAYS.md)、[スタジオ](requirements/REQ-STUDIO.md)、[一言](requirements/REQ-NOTES.md)、[周りの見どころと雑談](requirements/REQ-NEARBY-TALK.md)、[スポットの Wikidata の情報](requirements/REQ-WIKIDATA.md)、[暦の雑談](requirements/REQ-KOYOMI.md)、[地域の催し](requirements/REQ-LOCAL-EVENTS.md)、[語り手の型](requirements/REQ-NARRATOR-STYLE.md)、[スポットの参考の文章](requirements/REQ-SPOT-REFERENCES.md)、[話の中身を豊かにする](requirements/REQ-RICH-TALK.md)、[多言語](requirements/REQ-LANGUAGES.md)、[地域のチャンネルの知らせ](requirements/REQ-REGIONAL-CHANNELS.md)、[チャンネル提供者が仕組みで決められること](requirements/REQ-CHANNEL-CONTROLS.md)、[観光のチャンネルが見どころを推し、反応を知る（検討中）](requirements/REQ-TOURISM-CONTROLS.md)、[環境の情報](requirements/REQ-ENVIRONMENT.md)、[アプリ利用者の要望](requirements/REQ-REQUESTS.md) |
 | システム境界の形式・動作を確認する | [API 契約一覧](contracts/README.md) |
@@ -37,6 +37,7 @@
 | 各アプリ（[yorisoi-sanpoguide](https://github.com/duwenji/yorisoi-sanpoguide) など） | アプリ固有の設計、画面、プロンプト、公開の手続き。ストアに出す公開のページ（紹介・プライバシーポリシー・申告の動画）だけは、このリポジトリの `site/` に置く |
 | [yorisoi-console](https://github.com/duwenji/yorisoi-console) | 管理システムの実装・運用、管理 API、データモデル、配備 |
 | [yorisoi-tutorial](https://github.com/duwenji/yorisoi-tutorial) | 学習用の説明。決まりは定めず、正本へ案内する |
+| yorisoi-business（非公開） | 収益の計画、値段、採算、協賛、営業。このリポジトリは公開なので、それらの中身を文書・PR・Issue に書かない |
 
 複数のリポジトリが従う決まりはこのリポジトリに置きます。アプリや管理システム固有の説明は、それぞれのリポジトリを正本とし、ここからは参考情報としてリンクします。
 
