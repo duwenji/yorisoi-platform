@@ -58,7 +58,7 @@ fun StudioLabel(reading: Reading) {
     Text(
         when (reading) {
             is Reading.OfNote -> stringResource(R.string.local_note_label)
-            is Reading.OfStudio -> stringResource(R.string.local_studio_label, reading.studio.providerName)
+            is Reading.OfStudio -> stringResource(if (reading.studio.ad) R.string.local_studio_ad_label else R.string.local_studio_label, reading.studio.providerName)
         },
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.tertiary,

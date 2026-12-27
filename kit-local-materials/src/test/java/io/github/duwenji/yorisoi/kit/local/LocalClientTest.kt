@@ -50,13 +50,27 @@ class LocalClientTest {
                    "fetchedAt":"2026-10-31T05:00:00Z","refetchAfterSec":300}""",
             ),
         )
-        val list = client.cells(listOf("xn77h2", "xn77h3"), notes = true, studios = false)
+        val list = client.cells(listOf("xn77h2", "xn77h3"), notes = true, studios = emptySet())
         val request = server.takeRequest()
         assertEquals("/api/v1/local/cells?cells=xn77h2%2Cxn77h3&kinds=note", request.path)
         assertEquals("Bearer t1", request.getHeader("Authorization"))
         assertEquals(Note("N1", "夕日がきれい", "xn77h2b", "夕やけだんだん", Instant.parse("2026-11-01T03:00:00Z"), false), list.notes.single())
         assertEquals(Hours("10:00", "18:00"), list.studios.single().hours)
         assertEquals(24.0, list.studios.single().audio!!.durationSec, 0.0)
+        assertNull(list.studios.single().publishers)
+        assertFalse(list.studios.single().ad)
+    }
+
+    @Test
+    fun `asks for the new kinds without saying the channel, and reads who may read a studio out`() = runBlocking {
+        fun studio(id: String, more: String) = """{"id":"$id","providerName":"谷中銀座商店会","category":"event","text":"豆まき",
+            "cells":["xn77h2"],"startsAt":"2026-10-31T00:00:00Z","endsAt":"2026-11-02T00:00:00Z",$more}"""
+        val list = listOf(studio("P1", """"publishers":["sg1a"]"""), studio("P2", """"publishers":["sg1a"],"ad":true"""), studio("P3", """"publishers":"*","ad":"yes""""))
+        server.enqueue(json(200, """{"notes":[],"studios":[${list.joinToString(",")}],"fetchedAt":"2026-10-31T05:00:00Z"}"""))
+        val studios = client.cells(listOf("xn77h2"), notes = true, studios = StudioKind.entries.toSet()).studios
+        assertEquals("/api/v1/local/cells?cells=xn77h2&kinds=note%2Cstudio%2Cstudio-designated%2Cstudio-ad", server.takeRequest().path!!.replace(",", "%2C"))
+        assertEquals(listOf(setOf("sg1a"), setOf("sg1a"), emptySet()), studios.map { it.publishers })
+        assertEquals(listOf(false, true, true), studios.map { it.ad })
     }
 
     @Test
@@ -88,7 +102,7 @@ class LocalClientTest {
         // WAF's 429 has no problem body.
         server.enqueue(MockResponse().setResponseCode(429).setBody("Too Many Requests"))
         try {
-            client.cells(listOf("xn77h2"), notes = true, studios = true)
+            client.cells(listOf("xn77h2"), notes = true, studios = setOf(StudioKind.OPEN))
             fail()
         } catch (e: LocalException) {
             assertEquals("too_many_requests", e.code)

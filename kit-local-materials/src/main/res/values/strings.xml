@@ -4,6 +4,7 @@
     <string name="sep">・</string>
     <string name="local_note_label">一言（この辺りを通った人）</string>
     <string name="local_studio_label">お知らせ（%1$s）</string>
+    <string name="local_studio_ad_label">広告・お知らせ（%1$s）</string>
     <string name="report_danger">安全を損なう</string>
     <string name="report_harassment">人を傷つける・つきまとい</string>
     <string name="report_ad">宣伝・勧誘</string>

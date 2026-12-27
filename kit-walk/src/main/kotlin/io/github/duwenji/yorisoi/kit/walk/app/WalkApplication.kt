@@ -597,7 +597,7 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
                 if (on) SongFetchWorker.schedule(this@WalkApplication, songsKept.value, mobileData)
             }
         }
-        local = LocalHub(this, relay, profile.urls.localMaterials, speaker.speaking)
+        local = LocalHub(this, relay, profile.urls.localMaterials, speaker.speaking, ads = profile.studioAds)
         photos = SpotPhotos(this)
         history = HistoryStore(this)
         ways = FrequentWayStore(File(filesDir, "ways.json"), WAY_FINDER) { Log.w("FrequentWayStore", "Could not keep the ways", it) }

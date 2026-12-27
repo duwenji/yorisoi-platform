@@ -8,6 +8,7 @@ import io.github.duwenji.yorisoi.kit.local.LocalMemory
 import io.github.duwenji.yorisoi.kit.local.LocalSettings
 import io.github.duwenji.yorisoi.kit.local.Ref
 import io.github.duwenji.yorisoi.kit.local.Studio
+import io.github.duwenji.yorisoi.kit.local.StudioKind
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
@@ -33,7 +34,7 @@ class TalkTurnTest {
     private val said = mutableListOf<String>()
 
     private val api = object : LocalApi {
-        override suspend fun cells(cells: List<String>, notes: Boolean, studios: Boolean) = CellList(
+        override suspend fun cells(cells: List<String>, notes: Boolean, studios: Set<StudioKind>) = CellList(
             emptyList(),
             listOf(Studio("P1", "谷中銀座商店会", "event", "豆まきをします", null, listOf(Geohash.encode(lat, lon, 6)), now.minus(Duration.ofHours(1)), now.plus(Duration.ofDays(1)), null)),
             now, 300,

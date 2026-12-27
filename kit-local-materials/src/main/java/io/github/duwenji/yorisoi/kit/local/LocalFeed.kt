@@ -40,7 +40,10 @@ sealed interface Reading {
         override val spoken: String get() = localized(
             "${studio.providerName}からのお知らせです。", "A notice from ${studio.providerName}. ",
             "这是来自${studio.providerName}的通知。", "${studio.providerName}의 알림입니다. ",
-        ) + studio.text
+        ).let { from ->
+            // A paid one says so before anything else (REQ-STUDIO D-29).
+            if (studio.ad) localized("広告です。", "This is an advertisement. ", "以下是广告。", "광고입니다. ") + from else from
+        } + studio.text
     }
 }
 
@@ -53,7 +56,7 @@ fun interface ClipFetcher {
 /**
  * The studio for one walk or ride (kit-studio README「散歩・走行の間の流れ」): fetches the cells
  * around the user, keeps what is near, and hands out one thing at a time within the hourly limits.
- * Reactions wait in [memory] until [finish].
+ * Reactions wait in [memory] until [finish]. Paid studios are asked for only with [ads] (REQ-STUDIO D-35・D-36).
  */
 class LocalFeed(
     private val api: LocalApi,
@@ -61,7 +64,9 @@ class LocalFeed(
     private val clips: ClipFetcher? = null,
     private val settings: () -> LocalSettings,
     private val now: () -> Instant = Instant::now,
+    ads: Boolean = false,
 ) {
+    private val studioKinds = if (ads) StudioKind.entries.toSet() else setOf(StudioKind.OPEN, StudioKind.DESIGNATED)
     private val lock = Mutex()
     private var cellsKey: String? = null
     private var fetchedAt: Instant? = null
@@ -117,10 +122,11 @@ class LocalFeed(
         val due = fetchedAt?.let { Duration.between(it, t) >= refetchAfter } ?: true
         if (key == cellsKey && !due) return@withLock
         try {
-            val list = api.cells(cells, s.listenNotes, s.listenStudios)
+            val list = api.cells(cells, s.listenNotes, if (s.listenStudios) studioKinds else emptySet())
             notes = list.notes
             studios = list.studios
             refetchAfter = Duration.ofSeconds(list.refetchAfterSec.toLong().coerceAtLeast(60))
+            // Also those the channel in use can't read: fetching only its own would tell the server whose it is.
             for (p in list.studios) {
                 val a = p.audio ?: continue
                 if (p.id !in audio) clips?.fetch(a)?.let { audio[p.id] = it }
@@ -144,9 +150,12 @@ class LocalFeed(
      * (kit-local-materials README「選ぶ」): within its period and hours, once a day, at most
      * [STUDIOS_PER_HOUR] in the last hour. It counts as read once returned. One in another language than the
      * app's comes only when none can be read, as a [Reading.silent] card. [channel] is counted as the one that
-     * read it ([Ref.channel]).
+     * read it ([Ref.channel]). One that names its publishers comes only when one of [publishers], the ids of the
+     * channel in use, is among them (REQ-STUDIO D-27).
      */
-    suspend fun nextStudio(categories: Set<String>? = null, near: Near? = null, channel: String? = null): Reading.OfStudio? = lock.withLock {
+    suspend fun nextStudio(
+        categories: Set<String>? = null, near: Near? = null, channel: String? = null, publishers: Set<String> = emptySet(),
+    ): Reading.OfStudio? = lock.withLock {
         val (lat, lon) = near?.let { it.lat to it.lon } ?: (this.lat to this.lon)
         if (lat.isNaN() || !settings().listenStudios) return@withLock null
         val t = now()
@@ -156,6 +165,7 @@ class LocalFeed(
         val waiting = studios
             .filter { here6 in it.cells && !it.startsAt.isAfter(t) && it.endsAt.isAfter(t) && withinHours(it.hours, t) }
             .filter { categories == null || it.category in categories }
+            .filter { mayRead(it, publishers) }
             .filter { !memory.studioHeardOn(it.id, day) }
             .sortedWith(compareBy<Studio> { it.cells.size }.thenBy { it.endsAt })
         val studio = if (readStudios.size < STUDIOS_PER_HOUR) waiting.firstOrNull { !foreign(it.text) } else null
@@ -194,6 +204,13 @@ class LocalFeed(
         memory.markNoteShown(card.id, t)
         cardAt = t
         Reading.OfNote(card, silent = true).also(::record)
+    }
+
+    /** Whether a channel of [publishers] may read [studio] out: a paid one always names who may (REQ-STUDIO D-28). */
+    private fun mayRead(studio: Studio, publishers: Set<String>): Boolean {
+        if (studio.ad && StudioKind.AD !in studioKinds) return false
+        val named = studio.publishers ?: return !studio.ad
+        return named.any { it in publishers }
     }
 
     private fun foreign(text: String) = LanguageCheck.isForeign(text, Languages.current)

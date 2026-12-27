@@ -337,7 +337,9 @@ class ChannelSync(
         val opened = open(c.sha256, ListedAs(c.id, c.version, c.publisher)) ?: return@mapNotNull null
         Station(
             opened.pkg, standard, key = "${c.provider}/${c.id}@${c.version}", id = "${c.provider}/${c.id}",
-            source = StationSource(provider.id, info.name, entry.publisherName, contact = info.contact, regions = entry.regions),
+            source = StationSource(provider.id, info.name, entry.publisherName, contact = info.contact, regions = entry.regions,
+                // The one the device took the package from: the list may name another it hasn't accounted for.
+                publisherIds = setOf(c.publisher) + list.formerPublisherIds(c.publisher)),
             materials = materials(c.provider, list, opened, c.publisher),
         )
     }.sortedBy { it.name }
@@ -434,7 +436,8 @@ class ChannelSync(
         val opened = open(t.sha256, null) ?: return@mapNotNull null
         Station(
             opened.pkg, standard, key = "${trialId(t)}@${t.version}#${t.sha256.take(8)}", id = trialId(t),
-            source = StationSource(provider.id, provider.name ?: provider.id, t.publisher, trial = true),
+            source = StationSource(provider.id, provider.name ?: provider.id, t.publisher, trial = true,
+                publisherIds = setOf(t.publisher) + validList(t.provider)?.second?.formerPublisherIds(t.publisher).orEmpty()),
             materials = materials(t.provider, validList(t.provider)?.second, opened, t.publisher),
         )
     }

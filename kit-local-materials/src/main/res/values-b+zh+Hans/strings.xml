@@ -4,6 +4,7 @@
     <string name="sep">・</string>
     <string name="local_note_label">一句话（路过这里的人）</string>
     <string name="local_studio_label">通知（%1$s）</string>
+    <string name="local_studio_ad_label">广告・通知（%1$s）</string>
     <string name="report_danger">危害安全</string>
     <string name="report_harassment">伤害他人・纠缠</string>
     <string name="report_ad">广告・招揽</string>

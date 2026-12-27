@@ -180,6 +180,7 @@ class ChannelSyncTest {
         assertThrows(ChannelSyncException::class.java) { sync.install(provider.id, "kamakura-history") }
         assertEquals(ListedStatus.BLOCKED, sync.providers().single().channels.single().status)
         assertEquals(1, sync.stations(standard).single().manifest.version)
+        assertEquals(setOf(alice.accountId), sync.stations(standard).single().source!!.publisherIds)
 
         // With it: taken, and the user is told why.
         val change = JSONObject().put("from", alice.accountId).put("at", clock.toString()).put("reason", "配信元の鍵の紛失")
@@ -188,6 +189,8 @@ class ChannelSyncTest {
         sync.install(provider.id, "kamakura-history")
         assertEquals(bob.accountId, sync.state.installed.single().publisher)
         assertNull(sync.state.installed.single().blocked)
+        // A studio made for the publisher's old id still finds it (REQ-STUDIO D-27).
+        assertEquals(setOf(alice.accountId, bob.accountId), sync.stations(standard).single().source!!.publisherIds)
         assertTrue(sync.state.notices.last().text.contains("配信元の鍵の紛失"))
     }
 
