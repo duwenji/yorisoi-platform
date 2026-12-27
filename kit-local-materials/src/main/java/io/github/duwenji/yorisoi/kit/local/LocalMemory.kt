@@ -47,6 +47,20 @@ class LocalMemory(private val file: File) {
         save(now)
     }
 
+    /** A note shown but not read out (another language): never again, and not counted as heard. */
+    @Synchronized
+    fun markNoteShown(id: String, now: Instant) {
+        heardNotes[id] = now.toEpochMilli()
+        save(now)
+    }
+
+    /** A studio shown on [day] but not read out: not again that day, and not counted as heard. */
+    @Synchronized
+    fun markStudioShown(id: String, day: String, now: Instant) {
+        heardStudios[id] = day
+        save(now)
+    }
+
     @Synchronized
     fun markOpened(ref: Ref, now: Instant) {
         pendingOpened += ref

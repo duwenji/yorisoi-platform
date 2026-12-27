@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.kit.local
 
+import io.github.duwenji.yorisoi.core.text.LanguageCheck
+import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
 import io.github.duwenji.yorisoi.kit.geo.Geohash
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -13,12 +15,18 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** What to read out next: a note, or a studio with its audio when it has some. */
+/** What to give next: a note, or a studio with its audio when it has some. */
 sealed interface Reading {
     /** What the companion says, the source first (REQ-STUDIO D-10). */
     val spoken: String
 
-    data class OfNote(val note: Note) : Reading {
+    /**
+     * Written in another language than the app's (REQ-LANGUAGES D-9): shown on a card as it is, never read out
+     * (nor its audio played), and not counted as heard.
+     */
+    val silent: Boolean
+
+    data class OfNote(val note: Note, override val silent: Boolean = false) : Reading {
         override val spoken: String
             get() = localized(
                 (note.spotName?.let { "${it}のそばで、" }.orEmpty()) + "この辺りを通った人の一言です。",
@@ -28,7 +36,7 @@ sealed interface Reading {
             ) + note.text
     }
 
-    data class OfStudio(val studio: Studio, val audio: File?) : Reading {
+    data class OfStudio(val studio: Studio, val audio: File?, override val silent: Boolean = false) : Reading {
         override val spoken: String get() = localized(
             "${studio.providerName}からのお知らせです。", "A notice from ${studio.providerName}. ",
             "这是来自${studio.providerName}的通知。", "${studio.providerName}의 알림입니다. ",
@@ -63,11 +71,12 @@ class LocalFeed(
     private val audio = mutableMapOf<String, File>()
     private val readNotes = ArrayDeque<Instant>()
     private val readStudios = ArrayDeque<Instant>()
+    private var cardAt: Instant? = null
     private var lat = Double.NaN
     private var lon = Double.NaN
 
     private val _heard = MutableStateFlow<List<Reading>>(emptyList())
-    /** What was read out on this walk or ride, newest last, for the screen. */
+    /** What was read out or shown on this walk or ride, newest last, for the screen. */
     val heard: StateFlow<List<Reading>> = _heard.asStateFlow()
 
     /** Sends what an earlier walk couldn't (API-LOCAL-MATERIALS ST-5). */
@@ -133,44 +142,67 @@ class LocalFeed(
     /**
      * The next studio in the cell of [near] (or of the phone), of [categories] when given, or null
      * (kit-local-materials README「選ぶ」): within its period and hours, once a day, at most
-     * [STUDIOS_PER_HOUR] in the last hour. It counts as read once returned.
+     * [STUDIOS_PER_HOUR] in the last hour. It counts as read once returned. One in another language than the
+     * app's comes only when none can be read, as a [Reading.silent] card.
      */
     suspend fun nextStudio(categories: Set<String>? = null, near: Near? = null): Reading.OfStudio? = lock.withLock {
         val (lat, lon) = near?.let { it.lat to it.lon } ?: (this.lat to this.lon)
         if (lat.isNaN() || !settings().listenStudios) return@withLock null
         val t = now()
         trim(readStudios, t)
-        if (readStudios.size >= STUDIOS_PER_HOUR) return@withLock null
         val here6 = Geohash.encode(lat, lon, 6)
         val day = dayOf(t)
-        val studio = studios
+        val waiting = studios
             .filter { here6 in it.cells && !it.startsAt.isAfter(t) && it.endsAt.isAfter(t) && withinHours(it.hours, t) }
             .filter { categories == null || it.category in categories }
             .filter { !memory.studioHeardOn(it.id, day) }
             .sortedWith(compareBy<Studio> { it.cells.size }.thenBy { it.endsAt })
-            .firstOrNull() ?: return@withLock null
-        memory.markStudioHeard(studio.id, day, t)
-        readStudios.addLast(t)
-        Reading.OfStudio(studio, audio[studio.id]).also(::record)
+        val studio = if (readStudios.size < STUDIOS_PER_HOUR) waiting.firstOrNull { !foreign(it.text) } else null
+        if (studio != null) {
+            memory.markStudioHeard(studio.id, day, t)
+            readStudios.addLast(t)
+            return@withLock Reading.OfStudio(studio, audio[studio.id]).also(::record)
+        }
+        if (!cardDue(near, t)) return@withLock null
+        val card = waiting.firstOrNull { foreign(it.text) } ?: return@withLock null
+        memory.markStudioShown(card.id, day, t)
+        cardAt = t
+        Reading.OfStudio(card, audio = null, silent = true).also(::record)
     }
 
     /**
      * The next note in the cells around [near] (or the phone), or null: not one of mine, not read
-     * before, at most [NOTES_PER_HOUR] in the last hour. It counts as read once returned.
+     * before, at most [NOTES_PER_HOUR] in the last hour. It counts as read once returned. One in another
+     * language comes as [nextStudio]'s do.
      */
     suspend fun nextNote(near: Near? = null): Reading.OfNote? = lock.withLock {
         val (lat, lon) = near?.let { it.lat to it.lon } ?: (this.lat to this.lon)
         if (lat.isNaN() || !settings().listenNotes) return@withLock null
         val t = now()
         trim(readNotes, t)
-        if (readNotes.size >= NOTES_PER_HOUR) return@withLock null
         val near7 = around(lat, lon, 7).toSet()
-        val note = notes.firstOrNull { it.cell in near7 && !it.mine && it.expiresAt.isAfter(t) && !memory.noteHeard(it.id) }
-            ?: return@withLock null
-        memory.markNoteHeard(note.id, t)
-        readNotes.addLast(t)
-        Reading.OfNote(note).also(::record)
+        val waiting = notes.filter { it.cell in near7 && !it.mine && it.expiresAt.isAfter(t) && !memory.noteHeard(it.id) }
+        val note = if (readNotes.size < NOTES_PER_HOUR) waiting.firstOrNull { !foreign(it.text) } else null
+        if (note != null) {
+            memory.markNoteHeard(note.id, t)
+            readNotes.addLast(t)
+            return@withLock Reading.OfNote(note).also(::record)
+        }
+        if (!cardDue(near, t)) return@withLock null
+        val card = waiting.firstOrNull { foreign(it.text) } ?: return@withLock null
+        memory.markNoteShown(card.id, t)
+        cardAt = t
+        Reading.OfNote(card, silent = true).also(::record)
     }
+
+    private fun foreign(text: String) = LanguageCheck.isForeign(text, Languages.current)
+
+    /**
+     * Whether a card without a voice may come: one in [CARD_GAP], as no speech paces them, and never for a
+     * spot's or a point's cue, whose next candidate speaks instead.
+     */
+    private fun cardDue(near: Near?, t: Instant): Boolean =
+        near == null && cardAt?.let { Duration.between(it, t) < CARD_GAP } != true
 
     private fun trim(read: ArrayDeque<Instant>, t: Instant) {
         val hourAgo = t.minus(Duration.ofHours(1))
@@ -192,6 +224,7 @@ class LocalFeed(
     companion object {
         const val NOTES_PER_HOUR = 10
         const val STUDIOS_PER_HOUR = 2
+        val CARD_GAP: Duration = Duration.ofMinutes(10)
         private const val DEFAULT_REFETCH_SEC = 300L
         private val JAPAN: ZoneId = ZoneId.of("Asia/Tokyo")
 

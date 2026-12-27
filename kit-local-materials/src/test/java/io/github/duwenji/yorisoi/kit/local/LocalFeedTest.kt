@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.kit.local
 
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.kit.geo.Geohash
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -212,5 +214,70 @@ class LocalFeedTest {
         assertTrue(LocalFeed.withinHours(Hours("10:00", "18:00"), Instant.parse("2026-10-31T01:00:00Z")))
         assertTrue(!LocalFeed.withinHours(Hours("10:00", "18:00"), Instant.parse("2026-10-31T09:00:00Z")))
         assertTrue(LocalFeed.withinHours(null, Instant.parse("2026-10-31T20:00:00Z")))
+    }
+
+    // ---- another language than the app's (REQ-LANGUAGES D-9) ----
+
+    private fun english(id: String) = studio(id).copy(text = "The evening market opens at five today.")
+
+    private fun inEnglish(test: suspend () -> Unit) {
+        Languages.current = AppLanguage.EN
+        try {
+            runBlocking { test() }
+        } finally {
+            Languages.current = AppLanguage.JA
+        }
+    }
+
+    @Test
+    fun `a studio in another language is a card without voice or audio, and isn't counted as heard`() = inEnglish {
+        val a = StudioAudio("https://x/a.m4a", 10.0, 1000, "audio/mp4", "00")
+        api.list = CellList(emptyList(), listOf(studio("JA", audio = a)), now, 300)
+        feed = newFeed { File(tmp.root, "a.m4a") }
+        feed.onLocation(lat, lon)
+        val card = feed.nextStudio()!!
+        assertTrue(card.silent)
+        assertNull(card.audio)
+        pass(11)
+        assertNull(feed.nextStudio()) // Once a day, as one read out.
+        feed.opened(card)
+        feed.finish()
+        val (heard, opened, _) = api.sent.single()
+        assertTrue(heard.isEmpty())
+        assertEquals(listOf(Ref.studio("JA")), opened)
+    }
+
+    @Test
+    fun `one that can be read goes first, and cards don't use up the hour's readings`() = inEnglish {
+        api.list = CellList(emptyList(), listOf(studio("JA1"), studio("JA2"), english("EN1"), english("EN2"), english("EN3")), now, 300)
+        feed.onLocation(lat, lon)
+        assertEquals("EN1" to false, feed.nextStudio()!!.let { it.studio.id to it.silent })
+        assertEquals("EN2" to false, feed.nextStudio()!!.let { it.studio.id to it.silent })
+        assertEquals("JA1" to true, feed.nextStudio()!!.let { it.studio.id to it.silent })
+        assertNull(feed.nextStudio()) // The next card waits.
+        pass(11)
+        assertEquals("JA2" to true, feed.nextStudio()!!.let { it.studio.id to it.silent })
+        pass(50)
+        assertEquals("EN3" to false, feed.nextStudio()!!.let { it.studio.id to it.silent })
+    }
+
+    @Test
+    fun `notes in another language are cards too, one in ten minutes with the studios'`() = inEnglish {
+        api.list = CellList(listOf(note("N1"), note("N2")), emptyList(), now, 300)
+        feed.onLocation(lat, lon)
+        assertTrue(feed.nextNote()!!.silent)
+        assertNull(feed.nextNote())
+        pass(11)
+        assertEquals("N2", feed.nextNote()!!.note.id)
+        feed.finish()
+        assertTrue(api.sent.isEmpty())
+    }
+
+    @Test
+    fun `a spot's cue gets no card, so its next candidate speaks`() = inEnglish {
+        api.list = CellList(listOf(note("N1")), listOf(studio("JA")), now, 300)
+        feed.onLocation(lat, lon)
+        assertNull(feed.nextStudio(near = LocalFeed.Near(lat, lon)))
+        assertNull(feed.nextNote(near = LocalFeed.Near(lat, lon)))
     }
 }
