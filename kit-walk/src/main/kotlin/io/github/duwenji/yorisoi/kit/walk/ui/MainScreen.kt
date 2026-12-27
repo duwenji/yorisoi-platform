@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.ui
 
+import io.github.duwenji.yorisoi.kit.walk.app.WalkProfile
 import androidx.compose.ui.res.stringResource
 import io.github.duwenji.yorisoi.kit.llm.AiRoute
 import io.github.duwenji.yorisoi.kit.geo.map.RequestPill
@@ -16,6 +17,7 @@ import io.github.duwenji.yorisoi.kit.geo.map.RouteLabel
 import io.github.duwenji.yorisoi.kit.geo.map.rememberMapUp
 import io.github.duwenji.yorisoi.kit.ui.BackToLocationButton
 import io.github.duwenji.yorisoi.kit.ui.BarMenuItem
+import io.github.duwenji.yorisoi.kit.ui.DataSentLink
 import io.github.duwenji.yorisoi.kit.ui.MainBar
 import io.github.duwenji.yorisoi.kit.ui.MainFrame
 import io.github.duwenji.yorisoi.kit.ui.MapNotice
@@ -150,7 +152,7 @@ fun MainScreen(
     }
     if (!hasLocationPermission) {
         Scaffold(topBar = topBar) { padding ->
-            Box(Modifier.padding(padding)) { PermissionPrompt(onRequestPermission) }
+            Box(Modifier.padding(padding)) { PermissionPrompt(viewModel.profile, onRequestPermission) }
         }
         return
     }
@@ -248,7 +250,12 @@ fun MainScreen(
                 }
             }
         },
-        corner = { route?.let { RouteLabel(it, onClear = viewModel::clearRoute) } },
+        corner = {
+            val way = route
+            // What is sent, one tap from the first screen (platform REQ-STUDIO F-31); out of the way on a walk.
+            if (way != null) RouteLabel(way, onClear = viewModel::clearRoute)
+            else if (!walking) DataSentLink(viewModel.profile.dataSent, viewModel.profile.privacyPolicy, overMap = true)
+        },
         buttons = {
             if (walking) NoteMicButton(studio)
             MapUpButton(
@@ -409,12 +416,13 @@ private fun SpotPhotoView(state: PhotoState) {
 }
 
 @Composable
-private fun PermissionPrompt(onRequest: () -> Unit) {
+private fun PermissionPrompt(profile: WalkProfile, onRequest: () -> Unit) {
     Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.permission_location_needed))
             Spacer(Modifier.height(16.dp))
             Button(onClick = onRequest) { Text(stringResource(R.string.permission_location_allow)) }
+            DataSentLink(profile.dataSent, profile.privacyPolicy)
         }
     }
 }

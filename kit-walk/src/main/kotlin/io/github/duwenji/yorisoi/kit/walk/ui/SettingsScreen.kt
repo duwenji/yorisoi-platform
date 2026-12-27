@@ -5,6 +5,7 @@ import io.github.duwenji.yorisoi.core.format.NarratorStyle
 import io.github.duwenji.yorisoi.kit.llm.AiConnection
 import io.github.duwenji.yorisoi.kit.walk.R
 import androidx.compose.ui.res.stringResource
+import io.github.duwenji.yorisoi.kit.ui.DataSentLink
 import io.github.duwenji.yorisoi.kit.ui.LanguageChoice
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.clickable
@@ -708,6 +709,7 @@ private fun AboutSection(viewModel: SettingsViewModel) {
     val developerMode by viewModel.developerMode.collectAsStateWithLifecycle()
     var taps by remember { mutableIntStateOf(0) }
     SettingsSection(stringResource(R.string.set_about)) {
+        DataSentLink(viewModel.profile.dataSent, viewModel.profile.privacyPolicy)
         SettingsNote(
             stringResource(R.string.set_credits) +
                 stringResource(R.string.set_credits_photos),

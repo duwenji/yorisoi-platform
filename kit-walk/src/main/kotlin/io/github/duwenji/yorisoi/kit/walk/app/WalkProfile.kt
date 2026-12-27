@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.app
 
+import io.github.duwenji.yorisoi.kit.ui.DataSent
 import android.app.Activity
 import androidx.annotation.DrawableRes
 import io.github.duwenji.yorisoi.core.format.AppProfile
@@ -33,6 +34,8 @@ class WalkProfile(
     @DrawableRes val notificationIcon: Int,
     /** Where the app's reports go (kit-channel). */
     val report: Report,
+    /** The app's privacy policy, on the web. */
+    val privacyPolicy: String,
     /** The facilities searched, shown on the map and told of. */
     val facilities: Set<FacilityKind> = FacilityKind.WALK,
     /**
@@ -61,6 +64,9 @@ class WalkProfile(
      */
     val requestKinds: List<RequestKind> = if (FacilityKind.TOURIST_INFO in facilities) RequestKind.TRAVEL else RequestKind.WALK,
 ) {
+    /** What the app sends from the device, and where (platform REQ-STUDIO F-31): everything, but the ways it doesn't keep. */
+    val dataSent: Set<DataSent> get() = DataSent.entries.filterTo(mutableSetOf()) { it != DataSent.FREQUENT_WAYS || frequentWays }
+
     /** The name and version the app gives the servers it calls. */
     val userAgent: String get() = "$name/$versionName"
 }

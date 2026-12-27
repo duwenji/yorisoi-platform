@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.ui
 
+import io.github.duwenji.yorisoi.kit.walk.app.WalkProfile
 import io.github.duwenji.yorisoi.kit.walk.R
 import io.github.duwenji.yorisoi.kit.channel.remote.RegionalChannel
 import io.github.duwenji.yorisoi.kit.channel.remote.ChannelPlace
@@ -212,6 +213,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Whether the plan offers how the user goes about the walk (platform RIDING R-11). */
     val transports: Boolean get() = app.profile.transports
+
+    val profile: WalkProfile get() = app.profile
 
     fun updatePlan(transform: (WalkPlan) -> WalkPlan) {
         planTouched = true
