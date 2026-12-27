@@ -17,6 +17,10 @@ package io.github.duwenji.yorisoi.kit.voice
  * その分. Those in [AFTER_KANA] are read as given there when kana comes before them and neither a
  * kanji nor the kana of a verb (分かる・分ける・分かれ) comes after (P-8); after a digit or a kanji
  * (5分・自分・半分) they are left as they are.
+ *
+ * A few have two readings, and the engine always takes one: 角 is つの to it, also in 次の角を曲がる.
+ * Those in [IN_PHRASE] are read as given there only where the words around them tell which it is
+ * (P-9); elsewhere (鹿の角が落ちる) they are left as they are.
  */
 class Readings(entries: Map<String, Entry>) {
     /** A name's reading, and where it came from ([from]: for the developer mode's record, P-12). */
@@ -51,6 +55,9 @@ class Readings(entries: Map<String, Entry>) {
                 ?: AFTER_KANA[text[i]]
                     ?.takeIf { i > 0 && isKana(text[i - 1]) && (i + 1 == text.length || (!isKanji(text[i + 1]) && text[i + 1] !in VERB_KANA)) }
                     ?.let { text[i].toString() to it }
+                ?: IN_PHRASE[text[i]]
+                    ?.takeIf { it.fits(text, i) }
+                    ?.let { text[i].toString() to it.entry }
             if (hit == null) {
                 out.append(text[i])
                 i++
@@ -64,6 +71,20 @@ class Readings(entries: Map<String, Entry>) {
         return Applied(out.toString(), replaced)
     }
 
+    /** A word of one kanji read as [entry] when what is before it matches [before] or what is after it matches [after]. */
+    class Phrase(val entry: Entry, private val before: Regex, private val after: Regex) {
+        internal fun fits(text: String, at: Int): Boolean {
+            if (at > 0 && isKanji(text[at - 1])) return false
+            if (at + 1 < text.length && isKanji(text[at + 1])) return false
+            return before.containsMatchIn(text.substring(maxOf(0, at - LOOK_BACK), at)) ||
+                after.matchesAt(text, at + 1)
+        }
+
+        private companion object {
+            const val LOOK_BACK = 8
+        }
+    }
+
     companion object {
         val NONE = Readings(emptyMap())
 
@@ -72,6 +93,15 @@ class Readings(entries: Map<String, Entry>) {
 
         /** Words of one kanji and how they are read right after kana (P-8). */
         val AFTER_KANA: Map<Char, Entry> = mapOf('分' to Entry("ぶん", "word"))
+
+        /** Words of one kanji with two readings, and the words around them that tell the one given here (P-9). */
+        val IN_PHRASE: Map<Char, Phrase> = mapOf(
+            '角' to Phrase(
+                Entry("かど", "word"),
+                before = Regex("(?:次|つぎ|先|隣|となり|手前|最初|目|道|通り|路地|交差点|町|街|建物|ビル|塀|公園|敷地)の$"),
+                after = Regex("を(?:(?:右|左)(?:に|へ|折)|曲が|曲っ|まが|折れ|過ぎ)|の(?:店|家|建物|ビル|交番)"),
+            ),
+        )
 
         /** The kana right after the kanji of a verb (分かる・分ける・分かつ・分れる), where [AFTER_KANA] is left as it is. */
         private const val VERB_KANA = "かけちられりる"
