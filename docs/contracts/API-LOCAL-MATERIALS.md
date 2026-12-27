@@ -49,7 +49,7 @@
 | REQ-NOTES D-24・F-22・F-23 | 利用規約の同意、ブロック | `termsVersion`、[ブロック](#post-v1localblocks) |
 | REQ-NOTES F-5 | 自分の一言の一覧と、期限の前に消す | [GET /v1/local/notes/mine](#get-v1localnotesmine)、[DELETE](#delete-v1localnotesid) |
 | REQ-STUDIO・REQ-NOTES F-12・F-13 | 通報、3 台以上で届けない | [POST /v1/local/reports](#post-v1localreports) |
-| REQ-STUDIO・REQ-NOTES F-14・F-15 | 締め出し、置けない区画 | エラー `author_banned`・`area_closed` |
+| REQ-NOTES F-14・F-15 | 締め出し、一言を置けない区画 | エラー `author_banned`・`area_closed` |
 | REQ-STUDIO・REQ-NOTES N-1・N-2 | 送るもの・残すもの | [サーバーが残すもの](#サーバーが残すもの) |
 | REQ-NOTES N-5 | 中継が予算で止まっている間は一言を置けない | エラー `relay_paused` |
 
@@ -301,7 +301,7 @@ GET /v1/local/cells?cells=xn76ur,xn76us,…（geohash6 を 1〜9 個、カンマ
 | 401 | `token_invalid` | トークンの期限切れ・不明 | 中継のセッションを作り直して 1 回だけ再送 |
 | 403 | `terms_not_accepted` | `termsVersion` がない、または今の版より古い | 利用規約を見せ、同意を得てから置き直す |
 | 403 | `author_banned` | この端末は締め出されている（応答に `until` を付ける） | 一言を置けないことと、その期限を出す。聞くことは続ける |
-| 403 | `area_closed` | 運営が置けないようにした区画（F-15） | 「この辺りには置けません」と出す |
+| 403 | `area_closed` | 運営が一言を置けないようにした区画（REQ-NOTES F-15） | 「この辺りには置けません」と出す |
 | 404 | `not_found` | 消す・解く対象がない、自分のものでない | 一覧を取り直す |
 | 413 | `text_too_long` | 一言が 60 字を超えた | 送る前に止めているはずなので、不具合として記録する |
 | 422 | `note_rejected` | 置く前の確認に当たった | 「置けませんでした」と出す。理由は出さない |
