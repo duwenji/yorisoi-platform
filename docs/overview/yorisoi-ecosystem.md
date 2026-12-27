@@ -18,6 +18,7 @@
 | **アプリ** | 共通基盤を使い、対象の過ごし方に合った体験を提供する | 各アプリのリポジトリ（[yorisoi-sanpoguide](https://github.com/duwenji/yorisoi-sanpoguide)・[yorisoi-cycleguide](https://github.com/duwenji/yorisoi-cycleguide)・[yorisoi-tabiguide](https://github.com/duwenji/yorisoi-tabiguide)）。SanpoGuide は[アプリ別手引き](https://github.com/duwenji/yorisoi-sanpoguide/blob/main/docs/manual/README.md)も参照 |
 | **yorisoi-console** | チャンネルや素材集の申請・審査・配信を扱う管理システム。運営の AI の中継、スポットのタイルの配信、その場の素材（スタジオと一言）の配信も置く | [yorisoi-console の文書](https://github.com/duwenji/yorisoi-console/tree/main/docs) |
 | **yorisoi-tutorial** | 仕組みを学ぶための説明を提供する。規範や契約の正本にはしない | [yorisoi-tutorial](https://github.com/duwenji/yorisoi-tutorial) |
+| **yorisoi-business** | 収益の計画、値段、採算、協賛、営業を扱う | 非公開のリポジトリ |
 
 ## 決まり
 
@@ -66,7 +67,7 @@
 
 | No. | 論点 | 決定 |
 |---|---|---|
-| E-19 | リポジトリ | 共通パッケージ（コアとキット）は `yorisoi-platform`、アプリはアプリごとのリポジトリ（SanpoGuide は `yorisoi-sanpoguide`）、管理システムは `yorisoi-console` に置く。アプリと管理システムは、`yorisoi-platform` が GitHub Packages に公開した版と、アプリが公開するプロンプト・パックを版で固定して使う。コアとアプリを同時に直すときは、手元の Gradle の設定で `yorisoi-platform` のソースに差し替える（composite build）。エコシステム全体の文書（方針・要件・契約・規程・共通用語・関係者の課題。[docs の案内](../README.md#文書の置き場所)）は `yorisoi-platform` に置く。理由: アプリごとに出す時期・権限・Play の設定が変わり、1 つのアプリの変更がほかのアプリの CI を壊すのを避ける。アプリが自分の都合で共通パッケージの版を上げられる |
+| E-19 | リポジトリ | 共通パッケージ（コアとキット）は `yorisoi-platform`、アプリはアプリごとのリポジトリ（SanpoGuide は `yorisoi-sanpoguide`）、管理システムは `yorisoi-console` に置く。アプリと管理システムは、`yorisoi-platform` が GitHub Packages に公開した版と、アプリが公開するプロンプト・パックを版で固定して使う。コアとアプリを同時に直すときは、手元の Gradle の設定で `yorisoi-platform` のソースに差し替える（composite build）。エコシステム全体の文書（方針・要件・契約・規程・共通用語・関係者の課題。[docs の案内](../README.md#文書の置き場所)）は `yorisoi-platform` に置く。収益の文書だけは、非公開の `yorisoi-business` に置く。理由: アプリごとに出す時期・権限・Play の設定が変わり、1 つのアプリの変更がほかのアプリの CI を壊すのを避ける。アプリが自分の都合で共通パッケージの版を上げられる |
 | E-20 | 進め方 | 共通部分は、2 本目のアプリ（E-23）を作りながら直す。散歩だけに合わせた抽象を先に固めない |
 
 ### 名前・アプリ・語彙
