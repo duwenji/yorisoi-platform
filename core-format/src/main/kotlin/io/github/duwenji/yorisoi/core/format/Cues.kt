@@ -97,7 +97,11 @@ sealed interface Reference {
  * One way of showing in a cue: candidates in order for each item (a sheet may show several items),
  * and what the cue tells the built-in producers among them (API-CHANNEL-PACKAGE `present[].params`).
  */
-data class Presentation(val presentAs: PresentAs, val items: List<List<Reference>>, val params: CueParams = CueParams.NONE)
+data class Presentation(val presentAs: PresentAs, val items: List<List<Reference>>, val params: CueParams = CueParams.NONE) {
+    /** Whether every candidate is a producer fetched by area (`builtin:studio`, `builtin:note`): people's own words. */
+    val areaOnly: Boolean
+        get() = items.flatten().all { ref -> (ref as? Reference.BuiltIn)?.let { BuiltInProducers.byId(it.id)?.fetch } == Fetch.AREA }
+}
 
 data class Cue(
     val id: String,
@@ -118,10 +122,7 @@ data class Cue(
     val isTick: Boolean get() = trigger == Trigger.Event(CueEvent.TICK)
 
     /** Whether every candidate is a producer fetched by area (`builtin:studio`, `builtin:note`): counted by its own kind's rule, not [repeat]. */
-    val areaOnly: Boolean
-        get() = present.flatMap { it.items.flatten() }.all { ref ->
-            (ref as? Reference.BuiltIn)?.let { BuiltInProducers.byId(it.id)?.fetch } == Fetch.AREA
-        }
+    val areaOnly: Boolean get() = present.all { it.areaOnly }
 }
 
 /**
