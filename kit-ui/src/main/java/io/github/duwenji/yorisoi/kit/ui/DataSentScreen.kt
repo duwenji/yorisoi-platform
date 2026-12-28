@@ -87,10 +87,10 @@ private fun DataSentScreen(title: String, entries: Set<DataSent>, policyUrl: Str
             item {
                 Text(
                     localized(
-                        "このアプリが端末から送る情報と、受け取る相手、その目的です。名前・メールアドレス・端末の識別子は送りません。どの相手にも、通信のしくみのうえで IP アドレスが伝わります。",
-                        "What this app sends from your device, who receives it, and what for. It never sends your name, your email address or an identifier of the device. Every receiver sees your IP address, as any connection shows it.",
-                        "以下是本应用从设备发送的信息、接收方及其目的。不发送姓名、电子邮件地址和设备标识符。由于通信机制，各接收方都会获知您的 IP 地址。",
-                        "이 앱이 기기에서 보내는 정보와 받는 곳, 그 목적입니다. 이름·이메일 주소·기기 식별자는 보내지 않습니다. 통신의 원리상 모든 받는 곳에 IP 주소가 전달됩니다.",
+                        "このアプリが端末から送る情報と、受け取る相手、その目的です。名前・メールアドレスと、広告 ID など端末そのものの番号は送りません。運営者のサーバーには、このアプリが作るランダムな ID を使います（アプリを入れ直すと変わります）。どの相手にも、通信のしくみのうえで IP アドレスが伝わります。",
+                        "What this app sends from your device, who receives it, and what for. It never sends your name, your email address, or a number of the device itself such as the advertising ID. With the operator's servers it uses a random ID made by this app, which changes if you reinstall it. Every receiver sees your IP address, as any connection shows it.",
+                        "以下是本应用从设备发送的信息、接收方及其目的。不发送姓名、电子邮件地址，也不发送广告 ID 等设备本身的编号。与运营者的服务器通信时，使用本应用生成的随机 ID（重新安装应用后会改变）。由于通信机制，各接收方都会获知您的 IP 地址。",
+                        "이 앱이 기기에서 보내는 정보와 받는 곳, 그 목적입니다. 이름·이메일 주소와 광고 ID 등 기기 자체의 번호는 보내지 않습니다. 운영자의 서버에는 이 앱이 만드는 임의의 ID를 씁니다(앱을 다시 설치하면 바뀝니다). 통신의 원리상 모든 받는 곳에 IP 주소가 전달됩니다.",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )
