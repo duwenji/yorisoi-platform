@@ -63,6 +63,25 @@ object NearbyHighlights {
         return picked.map { h -> if (h.poi.id in chosen) h.copy(oneLine = lines.getValue(h.poi.id)) else h }
     }
 
+    /**
+     * The ids of the [spots] within [radiusM] of [here] that [text] names, so that they aren't picked again to talk of
+     * (REQ-NEARBY-TALK F-6). Of spots with the same name, the nearest; a name within a longer one named isn't one.
+     */
+    fun named(text: String, spots: List<Poi>, here: LatLon, radiusM: Double = OverpassClient.SPOT_RADIUS_M.toDouble()): Set<String> {
+        var left = text
+        return spots.filter { it.name.length >= 2 && it.name in text }
+            .map { it to it.distanceM(here) }
+            .filter { (_, d) -> d <= radiusM }
+            .groupBy { (p, _) -> p.name }
+            .entries.sortedByDescending { it.key.length }
+            .mapNotNull { (name, same) ->
+                if (name !in left) return@mapNotNull null
+                left = left.replace(name, "\n")
+                same.minBy { it.second }.first.id
+            }
+            .toSet()
+    }
+
     /** To 50m, and no less than 50m: "0m away" isn't how anyone says it. */
     internal fun rounded(distanceM: Double): Int = maxOf(STEP_M, (distanceM / STEP_M).roundToInt() * STEP_M)
 

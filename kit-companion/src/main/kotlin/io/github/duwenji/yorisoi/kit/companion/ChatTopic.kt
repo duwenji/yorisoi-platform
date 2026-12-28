@@ -43,8 +43,11 @@ enum class ChatTopic(private val fixedLabel: String?) {
         /** None of the last this many again. */
         const val NOT_AGAIN = 2
 
-        /** The topics whose chats are made a few at a time and kept for later (platform REQ-NEARBY-TALK D-22・F-36); the rest are made when said. */
-        val KEPT: Set<ChatTopic> = setOf(SEASON_WEATHER, TIME_OF_DAY, ROUTE, NEARBY, PLACE, BODY, CHANNEL)
+        /**
+         * The topics whose chats are made a few at a time and kept for later (platform REQ-NEARBY-TALK D-22・F-36); the rest are made when said:
+         * the [ROUTE]'s minutes and distance would be old by the time a kept one is said.
+         */
+        val KEPT: Set<ChatTopic> = setOf(SEASON_WEATHER, TIME_OF_DAY, NEARBY, PLACE, BODY, CHANNEL)
 
         /** How many chats are made at a time. */
         const val KEPT_COUNT = 3
@@ -83,7 +86,7 @@ enum class ChatTopic(private val fixedLabel: String?) {
 
         /**
          * The next topic after [recent] (oldest first), in the order above: not one of the last
-         * [NOT_AGAIN], nor one there is nothing for ([nearbyKnown]: spots around; the body before
+         * [NOT_AGAIN] (only not the very last when that leaves none: better than falling silent), nor one there is nothing for ([nearbyKnown]: spots around; the body before
          * [BODY_AFTER_MS]; a song unless [songReady]; the calendar unless [calendarKnown], REQ-KOYOMI F-10). Null when none is left. The walk's or ride's first song
          * ([songFirst]) doesn't wait its turn (platform REQ-KOYOMI F-42). A local event not yet talked of ([localEventKnown]) comes
          * before any other topic; each is talked of once a walk or ride, and the turn then goes on from the topic before it (platform REQ-LOCAL-EVENTS F-26).
@@ -96,7 +99,8 @@ enum class ChatTopic(private val fixedLabel: String?) {
         ): ChatTopic? {
             if (localEventKnown) return LOCAL_EVENT
             if (songFirst && songReady && SONG !in recent.takeLast(NOT_AGAIN)) return SONG
-            val usable = usable(recent, elapsedMs, nearbyKnown, songReady, calendarKnown, researchedKnown, saidAgoMs, placeKnown)
+            fun usable(notAgain: Int) = usable(recent, elapsedMs, nearbyKnown, songReady, calendarKnown, researchedKnown, saidAgoMs, placeKnown, notAgain)
+            val usable = usable(NOT_AGAIN).ifEmpty { usable(1) }
             return RICH.firstOrNull { it in usable } ?: inTurn(usable, recent)
         }
 
@@ -106,10 +110,10 @@ enum class ChatTopic(private val fixedLabel: String?) {
         private fun usable(
             recent: List<ChatTopic>, elapsedMs: Long, nearbyKnown: Boolean, songReady: Boolean = false,
             calendarKnown: Boolean = false, researchedKnown: Boolean = false, saidAgoMs: Map<ChatTopic, Long> = emptyMap(),
-            placeKnown: Boolean = false,
+            placeKnown: Boolean = false, notAgain: Int = NOT_AGAIN,
         ): List<ChatTopic> = entries.filter {
             (it != NEARBY || nearbyKnown) && (it != PLACE || placeKnown) && (it != BODY || elapsedMs >= BODY_AFTER_MS) && (it != SONG || songReady) && (it != CALENDAR || calendarKnown) && it != LOCAL_EVENT && (it != RESEARCHED || researchedKnown) &&
-                it !in recent.takeLast(NOT_AGAIN) && !capped(it, saidAgoMs)
+                it !in recent.takeLast(notAgain) && !capped(it, saidAgoMs)
         }
 
         /** The first of [usable] after the last of [recent] in the order above, round again from the start. */

@@ -20,16 +20,23 @@ class Surroundings(
     private val station: () -> Station,
     /** The 参考の文章 around, for the nearest spots' 一言 (platform REQ-RICH-TALK F-14). */
     private val references: () -> SpotReferences = { SpotReferences.NONE },
+    /** The spots the lines of this walk have named, for [untold]. */
+    private val named: () -> Set<String> = { emptySet() },
 ) {
     /** Around the user now, leaving out [except] too (the spot being told about); empty before a location. */
-    fun now(except: String? = null): List<NearbyHighlight> {
+    fun now(except: String? = null): List<NearbyHighlight> = pick(talkedAbout() + listOfNotNull(except))
+
+    /** Around the user now, for a chat: those a line of this walk has already named are left out too (F-6). */
+    fun untold(): List<NearbyHighlight> = pick(talkedAbout() + named())
+
+    private fun pick(exclude: Set<String>): List<NearbyHighlight> {
         val here = location() ?: return emptyList()
         val st = station()
         val picked = NearbyHighlights.pick(
             spots(),
             LatLon(here.latitude, here.longitude),
             headingDeg = heading(here),
-            exclude = talkedAbout() + listOfNotNull(except),
+            exclude = exclude,
             prefer = st.prefer,
             skip = st.skip,
         )
