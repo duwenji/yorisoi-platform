@@ -47,7 +47,7 @@ sequenceDiagram
 - チャンネルが `cues` で `builtin:studio`・`builtin:note` を書いていなければ、kit-channel の `Station.cueMedia` が省略形の `idle` のきっかけを足す（スタジオ、一言の順）。`shorthands` で止めた種類は足さない（API-MATERIALS「省略形の展開」）
 - アプリは、語りの合間の 1 回の tick で、`idle` のきっかけを上から試し、最初に出せた 1 つだけを読み上げる
 - 選んだものは、選んだ時に読み上げたものとして数える。アプリは、ほかの話をしていない（話す番が取れた）ときだけ選び、選んだらそのまま読み上げる（kit-walk `TalkTurn`）
-- `spot`・`point` のきっかけに書かれていれば、そのスポット・地点の区画から選び、AI の解説の後に出す
+- `spot`・`point` のきっかけに書かれていれば、そのスポット・地点の区画から選び、AI の解説の後に出す（kit-walk `CueWords`）。解説を捨てることがあるアプリは、解説を話してから選ぶ（kit-channel `CuePart`）。先に選ぶと、読まないまま数えてしまうため
 
 ### 取る（API-LOCAL-MATERIALS）
 

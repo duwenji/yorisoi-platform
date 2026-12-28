@@ -88,6 +88,7 @@ import io.github.duwenji.yorisoi.kit.walk.companion.WalkSession
 import io.github.duwenji.yorisoi.kit.walk.diagnostics.DiagnosticFields
 import io.github.duwenji.yorisoi.kit.walk.history.SpotVisit
 import io.github.duwenji.yorisoi.kit.walk.material.CueLayout
+import io.github.duwenji.yorisoi.kit.walk.material.CueWords
 import io.github.duwenji.yorisoi.kit.walk.material.EventSubject
 import io.github.duwenji.yorisoi.kit.walk.material.PoiSubject
 import io.github.duwenji.yorisoi.kit.walk.material.creditLine
@@ -1374,10 +1375,11 @@ class WalkService : LifecycleService() {
         val now = System.currentTimeMillis()
         app.diagnostics.event("cue", "cue" to fire.key, "spot" to spotName, "items" to shown.size)
         app.cueFinder.record(fire, s.shownCues, now)
-        val local = shown.flatMap { it.items }.mapNotNull { it.content as? LocalReading }
-        val rest = shown.map { it.copy(items = it.items.filter { m -> m.content !is LocalReading }) }.filter { it.items.isNotEmpty() }
-        local.forEach(::speakLocal)
-        if (rest.isNotEmpty()) app.cueShow.show(CueLayout.of("${fire.key}@$now", rest), app.stations.current.value.name, spotName, ::speakLine)
+        CueWords.inOrder(
+            shown,
+            rest = { app.cueShow.show(CueLayout.of("${fire.key}@$now", it), app.stations.current.value.name, spotName, ::speakLine) },
+            words = ::speakLocal,
+        )
     }
 
     /** The cues of the current channel for [event], each after the other. */

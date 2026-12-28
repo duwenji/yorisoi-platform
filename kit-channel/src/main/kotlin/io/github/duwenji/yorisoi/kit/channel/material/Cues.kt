@@ -118,6 +118,24 @@ class CueFinder(
     private val Cue.uncounted: Boolean get() = isTick && areaOnly
 }
 
+/**
+ * Which of a cue's presentations to make. A studio or a note counts as heard once chosen (kit-local-materials),
+ * so an app that may yet drop the narration makes [NARRATION] first, and [WORDS] only once it has been said.
+ */
+enum class CuePart {
+    ALL,
+    /** Everything but presentations of people's own words only ([Presentation.areaOnly]). */
+    NARRATION,
+    /** Only presentations of people's own words. */
+    WORDS;
+
+    internal fun has(p: Presentation): Boolean = when (this) {
+        ALL -> true
+        NARRATION -> !p.areaOnly
+        WORDS -> p.areaOnly
+    }
+}
+
 /** One presentation of a cue as it came out: how it's shown, and its material (a sheet may hold several). */
 data class Shown(val presentAs: PresentAs, val items: List<Material>)
 
@@ -136,10 +154,10 @@ class CuePresenter(
     private val log: MaterialLog = { _, _ -> },
     private val shows: Set<PresentAs> = PresentAs.entries.toSet(),
 ) {
-    suspend fun present(fire: CueFire, station: Station, context: MaterialContext): List<Shown> {
+    suspend fun present(fire: CueFire, station: Station, context: MaterialContext, part: CuePart = CuePart.ALL): List<Shown> {
         val own = station.materials?.let { producersOf(station, it) }.orEmpty()
         return expand(fire.cue).mapNotNull { p ->
-            if (p.presentAs !in shows) return@mapNotNull null
+            if (p.presentAs !in shows || !part.has(p)) return@mapNotNull null
             val accepts = p.presentAs.types.filter { p.presentAs.stageOf(it) <= stage }.toSet()
             if (accepts.isEmpty()) return@mapNotNull null
             val items = p.items.mapNotNull { candidates -> first(candidates, p, accepts, fire.subject, context, own) }

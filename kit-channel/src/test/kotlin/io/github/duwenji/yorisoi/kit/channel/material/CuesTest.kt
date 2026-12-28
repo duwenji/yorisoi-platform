@@ -298,6 +298,26 @@ class CuesTest {
     }
 
     @Test
+    fun `people's words are asked for apart from the narration, as asking counts them as heard`() {
+        val station = station(JSONArray().put(cue("hachimangu", spotTrigger, speak("builtin:studio"), speak("self#intro"))))
+        val asked = mutableListOf<String>()
+        val studio = object : Producer {
+            override val descriptor = BuiltInProducers.STUDIO
+            override suspend fun produce(request: MaterialRequest): MaterialResult {
+                asked += descriptor.id
+                return MaterialResult.Ready(Material(MaterialType.TEXT, Content.Text("お知らせ"), descriptor.id))
+            }
+        }
+        val fire = CueFinder(Memory(), found).spot(station.id, station.materials!!.media, hachimangu, emptySet(), day1)!!
+        fun texts(part: CuePart) = runBlocking { CuePresenter(Producers(listOf(studio)), stage = 1).present(fire, station, MaterialContext(station), part) }
+            .map { text(it.items.single()) }
+        assertEquals(listOf("源頼朝が今の場所に移しました。"), texts(CuePart.NARRATION))
+        assertEquals(emptyList<String>(), asked)
+        assertEquals(listOf("お知らせ"), texts(CuePart.WORDS))
+        assertEquals(listOf("お知らせ", "源頼朝が今の場所に移しました。"), texts(CuePart.ALL))
+    }
+
+    @Test
     fun `a tick cue of the channel's own material counts by repeat and waits its gap`() {
         val station = station(JSONArray().put(
             cue("chime", JSONObject().put("type", "event").put("event", "tick"), speak("builtin:ai-guide")).put("gapMin", 10),
