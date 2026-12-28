@@ -147,11 +147,7 @@ class LocalViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Opens a studio: its audio again, counted as opened (API-LOCAL-MATERIALS `opened`). */
-    fun open(reading: Reading) {
-        hub.opened(reading)
-        val audio = (reading as? Reading.OfStudio)?.audio ?: return
-        viewModelScope.launch { hub.player.play(audio) }
-    }
+    fun open(reading: Reading) = hub.open(reading)
 
     fun report(reading: Reading, reason: ReportReason) = viewModelScope.launch {
         try {

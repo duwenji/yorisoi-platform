@@ -156,10 +156,6 @@ class WalkService : LifecycleService() {
     /** One line at a time; events that arrive while the companion is talking wait for the next tick. */
     private val talking = TalkTurn(onBusy = { app.diagnostics.event("talk_busy") })
 
-    /** Whether a studio's audio is playing (REQ-STUDIO D-10); on air, as speech and songs are. */
-    @Volatile
-    private var clipPlaying = false
-
     /** The last reason recorded for no song, so the record says it once until it changes (platform REQ-NEARBY-TALK F-35). */
     private var songBlockLogged: SongBlock? = null
 
@@ -828,8 +824,8 @@ class WalkService : LifecycleService() {
         return out[0].toDouble()
     }
 
-    /** Speech, a season's song or a studio's audio: nothing comes between while one plays (API-CHANNEL-PACKAGE「語りの合間のきっかけ」). */
-    private fun onAir(): Boolean = app.speaker.speaking.value || app.speaker.isSpeaking || app.songPlayer.isPlaying || clipPlaying
+    /** Speech, a studio's audio (in the speaker's queue) or a season's song: nothing comes between while one plays (API-CHANNEL-PACKAGE「語りの合間のきっかけ」). */
+    private fun onAir(): Boolean = app.speaker.speaking.value || app.speaker.isSpeaking || app.songPlayer.isPlaying
 
     /** Small talk waits: something is on air, or a card without a voice is still to be read (platform REQ-LANGUAGES D-9). */
     private fun held(s: WalkSession, now: Long): Boolean = onAir() || s.silentCardUp(now)
@@ -870,15 +866,8 @@ class WalkService : LifecycleService() {
             return
         }
         speakLine(Utterance(System.currentTimeMillis(), reading.text, local = r))
-        val audio = (r as? Reading.OfStudio)?.audio ?: return
-        clipPlaying = true
-        lifecycleScope.launch {
-            try {
-                app.local.player.play(audio)
-            } finally {
-                clipPlaying = false
-            }
-        }
+        // Right after its words, and before whatever is said next.
+        (r as? Reading.OfStudio)?.audio?.let(app.speaker::play)
     }
 
     /**

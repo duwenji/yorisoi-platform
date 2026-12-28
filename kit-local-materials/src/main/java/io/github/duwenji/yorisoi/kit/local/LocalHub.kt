@@ -13,14 +13,14 @@ import java.time.Instant
  * The studio in the apps (kit-local-materials): its settings, what the device keeps, the feed of
  * the walk or ride in progress, and what the screens do with notes and placements. Without the operator's
  * relay there is no studio ([available] is false). With [ads] the app also takes the paid studios: it then
- * declares ads on Google Play (REQ-STUDIO D-36).
+ * declares ads on Google Play (REQ-STUDIO D-36). [play] plays a studio's audio again when its card is opened, in
+ * its turn among what the app says (kit-voice `Speaker.play`).
  */
-class LocalHub(context: Context, relay: RelayClient?, baseUrl: String, speaking: StateFlow<Boolean>, private val ads: Boolean = false) {
+class LocalHub(context: Context, relay: RelayClient?, baseUrl: String, private val play: (File) -> Unit, private val ads: Boolean = false) {
     val settings = LocalSettingsStore(context)
     private val memory = LocalMemory(File(context.filesDir, "studio.json"))
     private val client: LocalClient? = relay?.let { LocalClient(baseUrl, RelayTokens(it)) }
     private val clips = ClipCache(File(context.cacheDir, "studio-clips"))
-    val player = ClipPlayer(speaking)
     val recognizer = NoteRecognizer(context)
 
     private val _feed = MutableStateFlow<LocalFeed?>(null)
@@ -60,8 +60,10 @@ class LocalHub(context: Context, relay: RelayClient?, baseUrl: String, speaking:
         _feed.value?.like(note) ?: memory.like(note.id, Instant.now())
     }
 
-    fun opened(reading: Reading) {
+    /** A card was opened: counted, and a studio's audio is played again. */
+    fun open(reading: Reading) {
         _feed.value?.opened(reading) ?: memory.markOpened(LocalFeed.refOf(reading), Instant.now())
+        (reading as? Reading.OfStudio)?.audio?.let(play)
     }
 
     suspend fun report(reading: Reading, reason: ReportReason) = client!!.report(LocalFeed.refOf(reading), reason)
