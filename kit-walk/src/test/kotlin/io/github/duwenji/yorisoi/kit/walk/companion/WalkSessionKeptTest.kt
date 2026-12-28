@@ -69,15 +69,16 @@ class WalkSessionKeptTest {
     @Test
     fun `topics made ahead are the ordinary ones, in turn, each once`() {
         assertEquals(
-            listOf(ChatTopic.SEASON_WEATHER, ChatTopic.TIME_OF_DAY, ChatTopic.ROUTE),
+            listOf(ChatTopic.SEASON_WEATHER, ChatTopic.TIME_OF_DAY, ChatTopic.CHANNEL),
             ChatTopic.batch(ChatTopic.SEASON_WEATHER, emptyList(), 10 * minute, nearbyKnown = false),
         )
         assertEquals(
             listOf(ChatTopic.NEARBY, ChatTopic.CHANNEL, ChatTopic.SEASON_WEATHER),
             ChatTopic.batch(null, listOf(ChatTopic.TIME_OF_DAY, ChatTopic.ROUTE), 10 * minute, nearbyKnown = true),
         )
-        // A calendar, a song or a local event is made when said, not ahead.
-        assertEquals(listOf(ChatTopic.SEASON_WEATHER, ChatTopic.TIME_OF_DAY, ChatTopic.ROUTE), ChatTopic.batch(ChatTopic.CALENDAR, emptyList(), 10 * minute, false))
+        // A calendar, a song, a local event or the way come (its minutes would be old) is made when said, not ahead.
+        assertEquals(listOf(ChatTopic.SEASON_WEATHER, ChatTopic.TIME_OF_DAY, ChatTopic.CHANNEL), ChatTopic.batch(ChatTopic.ROUTE, emptyList(), 10 * minute, false))
+        assertEquals(listOf(ChatTopic.SEASON_WEATHER, ChatTopic.TIME_OF_DAY, ChatTopic.CHANNEL), ChatTopic.batch(ChatTopic.CALENDAR, emptyList(), 10 * minute, false))
     }
 
     @Test

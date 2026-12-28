@@ -100,6 +100,20 @@ class CoreAgentTest {
     }
 
     @Test
+    fun `a bridge that calls near what another town's page tells is emptied`() {
+        val book = book().apply {
+            add("read_page", listOf("12月31日まで TokyoBay Light Wish が開催される"), Origin("江東区観光協会の催し", "channel")) // R5
+        }
+        fun bridge(ref: String, bridge: String) = ThreadCheck.check(JSONObject("""{"threads":[{"path":"calendar>events","steps":[
+            {"topic":"小雪","refs":["R1"],"bridge":""},
+            {"topic":"催し","refs":["$ref"],"bridge":"$bridge"}]}]}"""), book, setOf("calendar", "events")).threads.single().steps[1].bridge
+        assertEquals("", bridge("R5", "そんな年の瀬に、近くでやっているのが"))
+        assertEquals("そんな年の瀬に", bridge("R5", "そんな年の瀬に"))
+        // The municipality's own page is of where the user is.
+        assertEquals("近くでは", bridge("R3", "近くでは"))
+    }
+
+    @Test
     fun `a bridge with a digit is emptied, and ordinary words stay`() {
         val c = submit("""{"threads":[{"path":"calendar>season","steps":[
             {"topic":"小雪","refs":["R1"],"bridge":"一緒に歩きながら"},

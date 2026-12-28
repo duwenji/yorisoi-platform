@@ -33,6 +33,14 @@ class ChatTopicRichTest {
     }
 
     @Test
+    fun `with little left to talk of, only the last topic waits, so the talk doesn't fall silent`() {
+        val capped = mapOf(ChatTopic.SEASON_WEATHER to minute, ChatTopic.TIME_OF_DAY to minute)
+        fun next(vararg recent: ChatTopic) = ChatTopic.next(recent.toList(), 0, nearbyKnown = false, saidAgoMs = capped)
+        assertEquals(ChatTopic.ROUTE, next(ChatTopic.ROUTE, ChatTopic.CHANNEL))
+        assertEquals(ChatTopic.CHANNEL, next(ChatTopic.CHANNEL, ChatTopic.ROUTE))
+    }
+
+    @Test
     fun `chats made ahead leave out a capped topic and go on with the others`() {
         val topics = ChatTopic.batch(ChatTopic.SEASON_WEATHER, emptyList(), 40 * minute, nearbyKnown = true, saidAgoMs = mapOf(ChatTopic.SEASON_WEATHER to minute))
         assertFalse(ChatTopic.SEASON_WEATHER in topics)

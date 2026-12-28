@@ -110,4 +110,18 @@ class NearbySpotsTest {
         assertEquals("北", NearbyHighlights.compass(350.0))
         assertEquals("南西", NearbyHighlights.compass(225.0))
     }
+
+    @Test
+    fun `the spots a line names are found, the longer name first and the nearest of a name (F-6)`() {
+        val here = LatLon(35.0, 139.0)
+        fun poi(id: String, name: String, meters: Double) = RouteGeometry.destination(here, 0.0, meters).let { Poi(id, name, it.lat, it.lon, "神社", emptyMap()) }
+        val spots = listOf(
+            poi("far-tenso", "天祖神社", 700.0), poi("tenso", "天祖神社", 200.0), poi("park", "天祖神社公園", 300.0),
+            poi("away", "氷川神社", 1500.0), poi("short", "橋", 50.0),
+        )
+        assertEquals(setOf("tenso"), NearbyHighlights.named("この先の橋のそばに、天祖神社がありますね。氷川神社も。", spots, here))
+        assertEquals(setOf("park"), NearbyHighlights.named("天祖神社公園で、ひと休みできそうです。", spots, here))
+        assertEquals(setOf("tenso", "park"), NearbyHighlights.named("天祖神社公園の奥が天祖神社です。", spots, here))
+        assertEquals(emptySet<String>(), NearbyHighlights.named("風が気持ちいいですね。", spots, here))
+    }
 }

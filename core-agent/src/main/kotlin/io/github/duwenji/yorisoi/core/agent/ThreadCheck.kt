@@ -20,7 +20,8 @@ data class Checked(val threads: List<TalkThread>, val spot: SpotBundle?, val dro
  * and the speaker is given the results' own text. The steps go along the path, a scene holding one step or more in a
  * row ([sceneAt]). This takes out a number not in this preparation, a result
  * whose tool doesn't serve the step's scene, and a number a thread already used; empties a bridge longer than
- * [MAX_BRIDGE] characters or with a digit; cuts a topic to [MAX_TOPIC] characters. A step left with no result
+ * [MAX_BRIDGE] characters, with a digit, or calling near what a page tells of without its being the
+ * municipality's own ([NEAR]); cuts a topic to [MAX_TOPIC] characters. A step left with no result
  * goes, and a thread left with fewer than two steps goes. A path must be scenes joined by 「>」, only scenes the
  * channel lets the preparer use (A-7).
  */
@@ -43,6 +44,9 @@ object ThreadCheck {
     /** Scenes joined by 「>」, or `story` alone: a thread of 土地の物語 whose steps are all of that scene (A-56). */
     private val PATH = Regex("^(story|(calendar|season|livelihood|events)(>(calendar|season|livelihood|events)){1,3})$")
     private val DIGIT = Regex("[0-9０-９]")
+
+    /** Words that put what follows near the user: a page of a channel's or an association's may be of another town (A-29). */
+    private val NEAR = Regex("近く|近所|この辺|このあたり|すぐそこ|地元|この町|この街")
 
     /**
      * Checks [input] (the arguments of `submit_threads`, already checked against its schema) against [book].
@@ -81,7 +85,7 @@ object ThreadCheck {
                 if (results.isEmpty()) { dropped += "thread $i step $j: no result left"; continue }
                 at = k
                 val bridge = s.optString("bridge").trim()
-                val okBridge = if (bridge.codePointCount(0, bridge.length) > MAX_BRIDGE || DIGIT.containsMatchIn(bridge)) {
+                val okBridge = if (bridge.codePointCount(0, bridge.length) > MAX_BRIDGE || DIGIT.containsMatchIn(bridge) || (NEAR.containsMatchIn(bridge) && results.any(::elsewhere))) {
                     dropped += "thread $i step $j: bridge emptied"; ""
                 } else bridge
                 steps += Step(scene, ResultBook.cut(s.optString("topic").trim(), MAX_TOPIC), results, okBridge)
@@ -98,6 +102,9 @@ object ThreadCheck {
         }
         return Checked(threads, spot, dropped)
     }
+
+    /** Whether [r] may be of a town other than the user's: from a page, and not the municipality's. */
+    private fun elsewhere(r: Result) = r.tool == "read_page" && r.origin?.kind != "municipality"
 
     /**
      * The place in [path] of step [j]'s scene (A-29): the steps go along the path, and a scene may hold more than

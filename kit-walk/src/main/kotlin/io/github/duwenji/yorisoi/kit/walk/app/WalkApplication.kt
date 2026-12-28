@@ -611,12 +611,12 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
             onSun = { diagnostics.event("sun", DiagnosticFields.sun(it)) },
             onTurn = { diagnostics.event("time_of_day", "timeOfDay" to it.time.name, "daylight" to it.daylight.name) },
         )
-        surroundings = Surroundings({ stations.current.value.talkable(spots.spots.value) }, { spots.location.value }, { feed.talkedAbout.value }, { stations.current.value }, { references.current })
+        surroundings = Surroundings({ stations.current.value.talkable(spots.spots.value) }, { spots.location.value }, { feed.talkedAbout.value }, { stations.current.value }, { references.current }, { feed.named })
         companion = WalkCompanion(
             guides, history, profile.prompts, prompts,
             mood = { mood.mood.value.takeIf { stations.current.value.moodTone } },
             shareLocation = { settings.settings.value.shareLocationWithAi },
-            nearby = { surroundings.now() },
+            nearby = { surroundings.untold() },
             skies = skies,
             style = { settings.settings.value.narratorStyle },
         )

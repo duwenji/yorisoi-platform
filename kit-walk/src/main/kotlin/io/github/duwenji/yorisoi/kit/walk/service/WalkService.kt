@@ -737,7 +737,7 @@ class WalkService : LifecycleService() {
         val station = app.stations.current.value
         val area = placeFor(s, station)
         val topics = ChatTopic.batch(
-            first, s.chatTopics, s.elapsedMs(now), app.surroundings.now().any { it.oneLine != null }, saidAgoMs = s.chatSaidAgo(now), placeKnown = area != null,
+            first, s.chatTopics, s.elapsedMs(now), app.surroundings.untold().any { it.oneLine != null }, saidAgoMs = s.chatSaidAgo(now), placeKnown = area != null,
         )
         if (topics.isEmpty()) return
         val basis = area?.takeIf { ChatTopic.PLACE in topics }?.let { placeBasis(it, station) }
@@ -928,7 +928,7 @@ class WalkService : LifecycleService() {
             lastChatAt = s.lastChatAt,
             chatTopics = s.chatTopics.toList(),
             chatSaidAgo = s.chatSaidAgo(now),
-            nearbyKnown = app.surroundings.now().any { it.oneLine != null },
+            nearbyKnown = app.surroundings.untold().any { it.oneLine != null },
             placeKnown = placeFor(s, station) != null,
             songReady = songBlock == null,
             songFirst = s.songsPlayed == 0,
@@ -1406,6 +1406,8 @@ class WalkService : LifecycleService() {
         // How long it was quiet before this line (platform REQ-NEARBY-TALK F-41); null if it follows another on air.
         app.diagnostics.event("said", "text" to line.text, "spot" to line.spotName, "credit" to line.credit, "silenceMs" to s.silentMs(System.currentTimeMillis()))
         s.remember(line.text)
+        // A spot named, in a chat or ahead, isn't chatted of again on this walk (platform REQ-NEARBY-TALK F-6).
+        lastLocation?.let { app.feed.name(NearbyHighlights.named(line.text, app.spots.spots.value, LatLon(it.latitude, it.longitude))) }
         app.feed.add(line)
         app.speaker.speak(CueShow.spoken(line))
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, walkingNotification(line.text))

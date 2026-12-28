@@ -75,6 +75,16 @@ class CompanionFeed {
     /** The spots told of ahead on this walk (platform REQ-NEARBY-TALK F-11). */
     val previewed: StateFlow<Set<String>> = _previewed.asStateFlow()
 
+    /** The spots this walk's lines have named (platform REQ-NEARBY-TALK F-6): a chat doesn't pick them again. */
+    @Volatile
+    var named: Set<String> = emptySet()
+        private set
+
+    /** A line named [ids]. */
+    fun name(ids: Set<String>) {
+        named = named + ids
+    }
+
     private val _guiding = MutableStateFlow<Poi?>(null)
     /** The spot the current walk last introduced; the map shows the way to it. Null outside walk mode. */
     val guiding: StateFlow<Poi?> = _guiding.asStateFlow()
@@ -98,6 +108,7 @@ class CompanionFeed {
         trackRides = emptyList()
         _talkedAbout.value = emptySet()
         _previewed.value = emptySet()
+        named = emptySet()
         _guiding.value = null
         _bicycle.value = session.plan.transport == Transport.BICYCLE
         update(session)
