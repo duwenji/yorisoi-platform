@@ -15,6 +15,7 @@ import io.github.duwenji.yorisoi.kit.companion.RidingDetector
 import io.github.duwenji.yorisoi.kit.companion.RidingFix
 import io.github.duwenji.yorisoi.kit.walk.history.RouteSpan
 import io.github.duwenji.yorisoi.kit.companion.ChatTopic
+import io.github.duwenji.yorisoi.kit.companion.SaidLines
 
 /** Mutable state of the walk in progress. Owned and mutated by the walk service only. */
 class WalkSession(
@@ -188,13 +189,23 @@ class WalkSession(
 
     /**
      * The next chat kept, if one is still fresh; older ones are dropped. While [stopped], one told from 参考の文章
-     * ([ChatTopic.STOPPED_FIRST]) comes first (platform REQ-RICH-TALK F-25).
+     * ([ChatTopic.STOPPED_FIRST]) comes first (platform REQ-RICH-TALK F-25). Without what was said already on this
+     * walk ([unsaid]); a chat with nothing else is passed over.
      */
     fun takeChat(now: Long, stopped: Boolean = false): KeptChat? {
         keptChats.removeAll { now - it.at > KEPT_CHAT_MS }
-        val first = if (stopped) keptChats.indexOfFirst { it.topic in ChatTopic.STOPPED_FIRST } else -1
-        return if (first > 0) keptChats.removeAt(first) else keptChats.removeFirstOrNull()
+        while (true) {
+            val first = if (stopped) keptChats.indexOfFirst { it.topic in ChatTopic.STOPPED_FIRST } else -1
+            val chat = (if (first > 0) keptChats.removeAt(first) else keptChats.removeFirstOrNull()) ?: return null
+            val parts = (listOf(chat.text) + chat.rest).map(::unsaid).filter { it.isNotBlank() }
+            if (parts.isNotEmpty()) return chat.copy(text = parts.first(), rest = parts.drop(1))
+        }
     }
+
+    private val said = SaidLines()
+
+    /** [text] without the sentences said already on this walk (platform REQ-NEARBY-TALK F-16); empty when nothing is left. */
+    fun unsaid(text: String): String = said.unsaid(text)
 
     /** The areas talked of on this walk (platform REQ-RICH-TALK F-15): not chosen again. */
     val areasTalked: MutableSet<String> = mutableSetOf()
@@ -394,6 +405,7 @@ class WalkSession(
 
     fun remember(line: String) {
         recentLines.addLast(line)
+        said.add(line)
         while (recentLines.size > 4) recentLines.removeFirst()
         lastSpokeAt = System.currentTimeMillis()
         // On air from now: the silence starts over only once this line has ended.

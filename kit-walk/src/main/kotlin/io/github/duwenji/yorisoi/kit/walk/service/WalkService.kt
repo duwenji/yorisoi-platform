@@ -592,6 +592,15 @@ class WalkService : LifecycleService() {
                 val breakChars = WalkPrompts.lengthMaxChars(station.guideLength).takeIf { step?.step?.scene == STORY && s.breakSince(now) != null }
                 val event = TalkEvent.Chat(decision.topic, calendar = fact, localEvent = localEvent, researched = step, at = now, maxChars = breakChars)
                 val line = if (WalkCompanion.canTell(event)) app.narration.aiLine(event, s, weather) else null
+                // The way come has no fact to be told once: what the AI copied from its own lines goes, and with nothing
+                // else in it another chat is said instead (platform REQ-NEARBY-TALK F-16).
+                val text = line?.takeIf { decision.topic == ChatTopic.ROUTE }?.let(CueShow::textOf)
+                if (line != null && text != null) {
+                    val unsaid = s.unsaid(text)
+                    if (unsaid != text) app.diagnostics.event("repeat_dropped", "topic" to decision.topic.name, "text" to text)
+                    if (unsaid.isBlank()) sayKeptChat(s, location, null, now) else speakLine(Utterance(now, unsaid, credit = creditLine(line)))
+                    return@talk
+                }
                 if (line != null) {
                     // A researched line shows where its facts came from (platform AGENT A-31).
                     speakLine(line, step?.origins.orEmpty().map { LineSource(it.name, it.title, it.url, it.date) })
@@ -668,8 +677,9 @@ class WalkService : LifecycleService() {
     /**
      * A chat made ahead, made now (and two more) if none is kept; when the last kept one is said, the
      * next ones are made while it is on air, so the next silence doesn't wait on the AI (platform REQ-NEARBY-TALK D-22・F-36).
+     * No [topic]: whichever is next in turn.
      */
-    private suspend fun sayKeptChat(s: WalkSession, location: Location, topic: ChatTopic, now: Long) {
+    private suspend fun sayKeptChat(s: WalkSession, location: Location, topic: ChatTopic?, now: Long) {
         s.lastChatAt = now
         // Standing still, a place's story comes first (platform REQ-RICH-TALK F-25).
         val stopped = s.restMinutes(now) > 0
@@ -678,7 +688,7 @@ class WalkService : LifecycleService() {
             s.takeChat(now, stopped)
         }
         if (kept == null) {
-            app.diagnostics.event("chat_unsaid", "topic" to topic.name, "id" to null)
+            app.diagnostics.event("chat_unsaid", "topic" to topic?.name, "id" to null)
             return
         }
         s.chatSaid(kept.topic, now)
