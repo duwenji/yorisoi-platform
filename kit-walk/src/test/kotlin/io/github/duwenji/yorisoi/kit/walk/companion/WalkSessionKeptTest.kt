@@ -67,6 +67,18 @@ class WalkSessionKeptTest {
     }
 
     @Test
+    fun `what was said already goes from a kept chat, and a chat of nothing else is passed over`() {
+        val s = WalkSession(startedAt = start)
+        s.remember("灯りの数もだんだん増えて、夜の町は静かですね。")
+        val copied = "灯りの数もだんだん増えて夜の町は静かですね。"
+        s.keepChats(listOf(chat(copied, ChatTopic.CHANNEL, start), WalkSession.KeptChat(copied, ChatTopic.TIME_OF_DAY, null, start, listOf("二段目です。")), chat("三", ChatTopic.NEARBY, start)))
+        val taken = s.takeChat(start)
+        assertEquals("二段目です。", taken?.text)
+        assertEquals(emptyList<String>(), taken?.rest)
+        assertEquals("三", s.takeChat(start)?.text)
+    }
+
+    @Test
     fun `topics made ahead are the ordinary ones, in turn, each once`() {
         assertEquals(
             listOf(ChatTopic.SEASON_WEATHER, ChatTopic.TIME_OF_DAY, ChatTopic.CHANNEL),
