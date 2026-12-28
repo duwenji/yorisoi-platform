@@ -597,7 +597,15 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
                 if (on) SongFetchWorker.schedule(this@WalkApplication, songsKept.value, mobileData)
             }
         }
-        local = LocalHub(this, relay, profile.urls.localMaterials, speaker.speaking, ads = profile.studioAds)
+        // Opened from its card, a studio's audio takes the place of a song, as the companion's lines do.
+        val playAgain = { audio: File ->
+            appScope.launch(Dispatchers.Main) {
+                songPlayer.stop()
+                speaker.play(audio)
+            }
+            Unit
+        }
+        local = LocalHub(this, relay, profile.urls.localMaterials, playAgain, ads = profile.studioAds)
         photos = SpotPhotos(this)
         history = HistoryStore(this)
         ways = FrequentWayStore(File(filesDir, "ways.json"), WAY_FINDER) { Log.w("FrequentWayStore", "Could not keep the ways", it) }

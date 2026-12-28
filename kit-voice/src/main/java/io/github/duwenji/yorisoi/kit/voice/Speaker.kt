@@ -10,12 +10,14 @@ import android.speech.tts.UtteranceProgressListener
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Text-to-speech in the app's language (REQ-LANGUAGES F-7). Utterances queue up rather than cutting each other off.
+ *
+ * Recorded clips ([play]) go in the same queue: a clip starts once the lines before it have ended, and the lines
+ * after it wait for its end, so nothing is said over it. To the outside a clip counts as speech ([speaking]).
  *
  * While it talks it holds transient, "may duck" audio focus, so music the user is listening to
  * gets quieter instead of playing over the voice, and comes back when the queue is done.
@@ -35,7 +37,6 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
     private val tts = TextToSpeech(context.applicationContext, this)
     private val audio = context.getSystemService(AudioManager::class.java)
     private var ready = false
-    private val pending = mutableListOf<String>()
 
     private val attributes = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -45,12 +46,22 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
         .setAudioAttributes(attributes)
         .build()
 
-    /** Utterances handed to the engine and not finished yet; a late callback for a stopped one finds nothing. */
-    private val inFlight: MutableSet<String> = ConcurrentHashMap.newKeySet()
-    private val nextId = AtomicInteger(0)
+    private val queue: AirQueue = AirQueue(
+        say = { id, text -> tts.speak(spoken(text), TextToSpeech.QUEUE_ADD, null, id) == TextToSpeech.SUCCESS },
+        play = { id, file -> clips.play(id, file) },
+        onBusy = {
+            audio.requestAudioFocus(focus)
+            _speaking.value = true
+        },
+        onFree = {
+            audio.abandonAudioFocusRequest(focus)
+            _speaking.value = false
+        },
+    )
+    private val clips: ClipPlayer = ClipPlayer(attributes, queue::isCurrentClip, queue::ended)
 
     private val _speaking = MutableStateFlow(false)
-    /** True from the start of the first queued line until the last one ends (for ducking our own background sound). */
+    /** True from the start of the first queued line until the last one, or the last clip, ends (for ducking our own background sound). */
     val speaking: StateFlow<Boolean> = _speaking.asStateFlow()
 
     private val _voiceMissing = MutableStateFlow(false)
@@ -75,14 +86,13 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
         tts.setAudioAttributes(attributes)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) = finished(utteranceId)
+            override fun onDone(utteranceId: String?) = queue.ended(utteranceId)
             @Deprecated("Deprecated in Java")
-            override fun onError(utteranceId: String?) = finished(utteranceId)
-            override fun onStop(utteranceId: String?, interrupted: Boolean) = finished(utteranceId)
+            override fun onError(utteranceId: String?) = queue.ended(utteranceId)
+            override fun onStop(utteranceId: String?, interrupted: Boolean) = queue.ended(utteranceId)
         })
         ready = true
-        pending.forEach { enqueue(it) }
-        pending.clear()
+        queue.start()
     }
 
     /** Checks the voice again, e.g. back from installing it. */
@@ -101,43 +111,26 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) : TextToSpeech.On
         _voiceMissing.value = tts.setLanguage(locale) < TextToSpeech.LANG_AVAILABLE
     }
 
-    fun speak(text: String) {
-        if (ready) enqueue(text) else pending += text
-    }
+    fun speak(text: String) = queue.line(text)
 
-    val isSpeaking: Boolean get() = pending.isNotEmpty() || tts.isSpeaking
+    /** Plays a recorded clip in its turn: after the lines before it, and before the lines after it. */
+    fun play(file: File) = queue.clip(file)
 
+    /** Whether a line or a clip is on air, or waits for its turn. */
+    val isSpeaking: Boolean get() = queue.isBusy || tts.isSpeaking
+
+    /** Stops the line or the clip on air and drops the rest. */
     fun stop() {
-        pending.clear()
+        queue.clear()
         tts.stop()
-        release()
-    }
-
-    private fun enqueue(line: String) {
-        val text = if (locale.language == Locale.JAPANESE.language) spoken(line) else line
-        val id = nextId.incrementAndGet().toString()
-        if (inFlight.isEmpty()) {
-            audio.requestAudioFocus(focus)
-            _speaking.value = true
-        }
-        inFlight += id
-        if (tts.speak(text, TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) finished(id)
+        clips.stop()
     }
 
     private fun spoken(line: String): String {
+        if (locale.language != Locale.JAPANESE.language) return line
         val applied = readings.apply(line)
         if (applied.replaced.isNotEmpty()) onReplaced?.invoke(applied.replaced)
         return applied.text
-    }
-
-    private fun finished(id: String?) {
-        if (inFlight.remove(id) && inFlight.isEmpty()) release()
-    }
-
-    private fun release() {
-        inFlight.clear()
-        audio.abandonAudioFocusRequest(focus)
-        _speaking.value = false
     }
 
     companion object {

@@ -7,8 +7,8 @@ import io.github.duwenji.yorisoi.kit.local.LocalReading
 object CueWords {
     /**
      * Hands out what a cue came to in the order it is said: the [rest] (the AI's narration, cards), then people's
-     * [words] (API-MATERIALS「組み込みの素材提供者」), so a studio's audio, which waits for the speech to end,
-     * follows its own words.
+     * [words] (API-MATERIALS「組み込みの素材提供者」), each studio's
+     * audio right after its own words.
      */
     fun inOrder(shown: List<Shown>, rest: (List<Shown>) -> Unit, words: (LocalReading) -> Unit) {
         val others = shown.map { it.copy(items = it.items.filter { m -> m.content !is LocalReading }) }.filter { it.items.isNotEmpty() }

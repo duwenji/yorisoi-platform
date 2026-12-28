@@ -1,18 +1,12 @@
 package io.github.duwenji.yorisoi.kit.local
 
-import android.media.AudioAttributes
-import android.media.MediaPlayer
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
-import kotlin.coroutines.resume
 
 /**
  * Studios' audio kept in the app's cache, named by its SHA-256 (API-LOCAL-MATERIALS D-22): fetched with
@@ -55,33 +49,5 @@ class ClipCache(private val dir: File, private val http: OkHttpClient = OkHttpCl
         private const val MAX_TOTAL = 20L * 1024 * 1024
 
         fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-    }
-}
-
-/** Plays a studio's audio once the companion has finished speaking (REQ-STUDIO D-10). */
-class ClipPlayer(private val speaking: StateFlow<Boolean>) {
-    /** Waits for the speech to end, then plays [file] to its end. A file that can't be played is skipped. */
-    suspend fun play(file: File) {
-        speaking.first { !it }
-        suspendCancellableCoroutine { cont ->
-            val player = MediaPlayer()
-            val done = {
-                player.release()
-                if (cont.isActive) cont.resume(Unit)
-            }
-            try {
-                player.setAudioAttributes(
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
-                )
-                player.setDataSource(file.path)
-                player.setOnCompletionListener { done() }
-                player.setOnErrorListener { _, _, _ -> done(); true }
-                player.setOnPreparedListener { it.start() }
-                player.prepareAsync()
-            } catch (e: Exception) {
-                done()
-            }
-            cont.invokeOnCancellation { player.release() }
-        }
     }
 }
