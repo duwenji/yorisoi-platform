@@ -25,10 +25,10 @@ enum class DataSent(
         Words("運営の AI", "The operator's AI", "运营方的 AI", "운영자의 AI"),
         OPERATOR_ON_AWS,
         Words(
-            "設定で「運営の AI」を選んでいて、解説・話しかけ・言葉での「さがす」・その場の調べものをするとき",
-            "With the operator's AI chosen in the settings: when a guide or a remark is written, when you ask for a place in words, and when something is looked up on the spot",
-            "在设置中选择“运营方的 AI”时：生成解说和搭话、用文字查找地点、现场查资料时",
-            "설정에서 ‘운영자의 AI’를 고른 경우: 해설과 말 걸기를 만들 때, 말로 장소를 찾을 때, 그 자리에서 조사할 때",
+            "設定で「運営の AI」を選んでいて、解説・話しかけ・言葉での「さがす」・その場の調べものをするとき。ランダムな ID と端末の判定だけは、AI の設定にかかわらず、案内を始めるときなどにも送ります",
+            "With the operator's AI chosen in the settings: when a guide or a remark is written, when you ask for a place in words, and when something is looked up on the spot. Whatever AI is chosen, the random ID and the check of the device are also sent when a trip starts, among others",
+            "在设置中选择“运营方的 AI”时：生成解说和搭话、用文字查找地点、现场查资料时。无论选择哪种 AI，开始导览等时候也会发送随机 ID 和设备判定",
+            "설정에서 ‘운영자의 AI’를 고른 경우: 해설과 말 걸기를 만들 때, 말로 장소를 찾을 때, 그 자리에서 조사할 때. 임의의 ID와 기기 판정만은 AI 설정과 관계없이 안내를 시작할 때 등에도 보냅니다",
         ),
         Words(
             "スポットの名前・種類・距離・説明、日時・天気・市区町村の名前、移動の距離と時間、訪れた回数、前に話した内容、さがすときに書いた文（声は送りません）、読んだウェブのページの本文。このアプリが作るランダムな ID、Google Play による端末の判定。たっぷりプランを買ったときは購入の番号",
@@ -54,10 +54,10 @@ enum class DataSent(
             "안내 중 근처의 한마디와 알림을 가져올 때, 한마디를 남기거나 신고·차단할 때, 안내가 끝날 때",
         ),
         Words(
-            "周りの区画の名前（約 1.2 km × 0.6 km）。置いた一言の文と、その区画（約 150 m）・近くのスポットの名前・期限。聞いた・開いた・いいねしたものの番号と、そのとき使っていたチャンネル。緯度経度と声は送りません",
-            "The names of the areas around you (about 1.2 km × 0.6 km). For a note you place: its text, its area (about 150 m), a spot nearby and how long it stays. The numbers of what you heard, opened or liked, and the channel in use then. Never your coordinates or voice",
-            "周围区块的名称（约 1.2 公里 × 0.6 公里）。您放置的留言文字及其区块（约 150 米）、附近景点名称、期限。您听过、打开过、点赞过的内容编号，以及当时使用的频道。不发送经纬度和声音",
-            "주변 구획의 이름(약 1.2km × 0.6km). 남긴 한마디의 글과 그 구획(약 150m)·근처 스폿 이름·기한. 듣거나 열거나 좋아요를 누른 것의 번호와 그때 쓰던 채널. 위도·경도와 목소리는 보내지 않습니다",
+            "周りの区画の名前（約 1.2 km × 0.6 km）。置いた一言の文と、その区画（約 150 m）・近くのスポットの名前・期限。聞いた・開いた・いいねしたものの番号と、そのとき使っていたチャンネル。どれにも、ランダムな ID と端末の判定で受け取る一時的な鍵を付けます。緯度経度と声は送りません",
+            "The names of the areas around you (about 1.2 km × 0.6 km). For a note you place: its text, its area (about 150 m), a spot nearby and how long it stays. The numbers of what you heard, opened or liked, and the channel in use then. Each goes with a temporary key, given for the random ID and the check of the device. Never your coordinates or voice",
+            "周围区块的名称（约 1.2 公里 × 0.6 公里）。您放置的留言文字及其区块（约 150 米）、附近景点名称、期限。您听过、打开过、点赞过的内容编号，以及当时使用的频道。以上均附带凭随机 ID 和设备判定获得的临时密钥。不发送经纬度和声音",
+            "주변 구획의 이름(약 1.2km × 0.6km). 남긴 한마디의 글과 그 구획(약 150m)·근처 스폿 이름·기한. 듣거나 열거나 좋아요를 누른 것의 번호와 그때 쓰던 채널. 모두 임의의 ID와 기기 판정으로 받는 임시 키를 붙입니다. 위도·경도와 목소리는 보내지 않습니다",
         ),
         Words(
             "近くの一言とお知らせを返すため。だれのものか残さない合計で、聞かれた数を数えて、置いた人とお知らせの提供者に見せるため。困った一言を止めるため",
@@ -90,6 +90,29 @@ enum class DataSent(
         ),
     ),
     /** Of an app that searches ahead along the frequent ways (platform REQ-FREQUENT-WAYS). */
+    SPOT_TEXTS(
+        true,
+        Words("スポットの参考の文章", "Texts about spots", "景点的参考文章", "스폿의 참고 글"),
+        OPERATOR_ON_AWS,
+        Words(
+            "解説するスポットに、Wikipedia の文がまだないとき（AI の設定にかかわらず。同じスポットは 1 日 1 回まで）",
+            "When a spot to be told of has no Wikipedia text yet (whatever AI is chosen; once a day for each spot)",
+            "要解说的景点还没有维基百科文章时（与 AI 设置无关；同一景点每天最多一次）",
+            "해설할 스폿에 아직 위키백과 글이 없을 때(AI 설정과 관계없이. 같은 스폿은 하루 한 번까지)",
+        ),
+        Words(
+            "スポットの番号と、約 4 km × 5 km の範囲の名前。ランダムな ID と端末の判定で受け取る一時的な鍵を付けます。緯度経度は送りません",
+            "The number of the spot and the name of its area of about 4 km × 5 km, with a temporary key given for the random ID and the check of the device. Never your coordinates",
+            "景点的编号，以及约 4 公里 × 5 公里范围的名称。附带凭随机 ID 和设备判定获得的临时密钥。不发送经纬度",
+            "스폿의 번호와 약 4km × 5km 범위의 이름. 임의의 ID와 기기 판정으로 받는 임시 키를 붙입니다. 위도·경도는 보내지 않습니다",
+        ),
+        Words(
+            "そのスポットの Wikipedia の文を探して返すため。1 日に調べる数を数え、使いすぎを防ぐため。だれが頼んだスポットかは残しません",
+            "To find the spot's Wikipedia text and send it back; to count the day's look-ups and keep out overuse. Who asked about which spot is not kept",
+            "用于查找并返回该景点的维基百科文章；统计每天的查询次数，防止过度使用。不保留是谁查询了哪个景点",
+            "그 스폿의 위키백과 글을 찾아 돌려주기 위해. 하루에 찾는 수를 세어 지나친 이용을 막기 위해. 누가 어느 스폿을 물었는지는 남기지 않습니다",
+        ),
+    ),
     FREQUENT_WAYS(
         true,
         Words("よく通る道の前もっての検索", "Searching ahead along your frequent ways", "沿常走的路预先搜索", "자주 다니는 길을 따라 미리 찾기"),
@@ -231,18 +254,18 @@ enum class DataSent(
         Words("Google Play", "Google Play", "Google Play", "Google Play"),
         Words("Google LLC", "Google LLC", "Google LLC", "Google LLC"),
         Words(
-            "運営の AI を使い始めるとき（多くて 1 日 1 回）、たっぷりプランを見る・買うとき", "When the operator's AI is first used in a day; when the Plus plan is viewed or bought",
-            "当天首次使用运营方的 AI 时（每天最多一次）；查看或购买 Plus 套餐时", "운영자의 AI를 쓰기 시작할 때(하루 한 번까지), 플러스 플랜을 보거나 구매할 때",
+            "運営者のサーバー（運営の AI・スタジオなど）を使い始めるとき（多くて 1 日 1 回）、たっぷりプランを見る・買うとき", "When the operator's servers (its AI, the studio and others) are first used in a day; when the Plus plan is viewed or bought",
+            "当天首次使用运营者的服务器（运营方的 AI、工作室等）时（每天最多一次）；查看或购买 Plus 套餐时", "운영자의 서버(운영자의 AI·스튜디오 등)를 쓰기 시작할 때(하루 한 번까지), 플러스 플랜을 보거나 구매할 때",
         ),
         Words(
             "このアプリの名前・版・署名、Google Play のライセンスの状態、端末の証明。買うときは購入の内容", "This app's name, version and signature, its Google Play licence and a proof of the device; when buying, the purchase",
             "本应用的名称、版本和签名、Google Play 许可状态、设备证明。购买时还有购买内容", "이 앱의 이름·버전·서명, Google Play 라이선스 상태, 기기 증명. 구매할 때는 구매 내용",
         ),
         Words(
-            "改造されていないアプリと端末かを確かめて、運営の AI の不正な利用を防ぐため。購入の手続きのため",
-            "To check that the app and the device are not tampered with, keeping misuse out of the operator's AI; to handle the purchase",
-            "用于确认应用和设备未被篡改，防止滥用运营方的 AI；办理购买手续",
-            "앱과 기기가 변조되지 않았는지 확인해 운영자의 AI 부정 이용을 막기 위해. 구매 절차를 위해",
+            "改造されていないアプリと端末かを確かめて、運営者のサーバーの不正な利用を防ぐため。購入の手続きのため",
+            "To check that the app and the device are not tampered with, keeping misuse out of the operator's servers; to handle the purchase",
+            "用于确认应用和设备未被篡改，防止滥用运营者的服务器；办理购买手续",
+            "앱과 기기가 변조되지 않았는지 확인해 운영자의 서버 부정 이용을 막기 위해. 구매 절차를 위해",
         ),
         "https://policies.google.com/privacy",
     ),
