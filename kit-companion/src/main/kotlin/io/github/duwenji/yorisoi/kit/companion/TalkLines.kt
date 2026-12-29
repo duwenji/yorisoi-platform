@@ -23,14 +23,15 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
     fun bundle(reply: String, count: Int): List<Topic> {
         val topics = linkedMapOf<Int, MutableMap<Int, StringBuilder>>()
         var current: StringBuilder? = null
-        for (line in reply.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+        for (line in markedLines(reply).map { it.trim() }.filter { it.isNotEmpty() }) {
             val mark = PART.find(line)
             if (mark != null) {
                 val (t, p) = mark.destructured
                 current = StringBuilder(line.substring(mark.range.last + 1).trim())
                 topics.getOrPut(digits(t)) { sortedMapOf() }[digits(p)] = current
             } else {
-                current?.append(line)
+                // 「続き：」 among parts asked for in 「1-1：」: a mark to take off, as in a chat.
+                current?.append(if (MORE_MARK.containsMatchIn(line)) MORE.replace(line, "") else line)
             }
         }
         if (topics.isEmpty()) return numberedWithMore(reply)?.take(count) ?: chats(reply, count).map { Topic(listOf(it)) }
@@ -49,7 +50,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
      * keep to the form: platform REQ-NEARBY-TALK AC-23).
      */
     fun chats(reply: String, count: Int): List<String> {
-        val all = reply.lines().map { it.trim() }
+        val all = markedLines(reply).map { it.trim() }
         val byParagraph = all.count { NUMBER.containsMatchIn(it) } in 1 until count
         val parts = mutableListOf<StringBuilder>()
         var blank = false
@@ -81,7 +82,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
     private fun numberedWithMore(reply: String): List<Topic>? {
         val topics = mutableListOf<MutableList<StringBuilder>>()
         var more = false
-        for (line in reply.lines().map { it.trim() }.filter { it.isNotEmpty() }) {
+        for (line in markedLines(reply).map { it.trim() }.filter { it.isNotEmpty() }) {
             val current = topics.lastOrNull()
             when {
                 NUMBER.containsMatchIn(line) -> topics += mutableListOf(StringBuilder(NUMBER.replace(line, "")))
@@ -99,7 +100,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
 
     /** [reply] cut at its first 「続き」: the narration before it, and each 「続き」 after, at most [MAX_MORE]. */
     fun guide(reply: String): Guide {
-        val lines = reply.trim().lines()
+        val lines = markedLines(reply.trim())
         val first = lines.indexOfFirst { isMore(it) }
         if (first < 0) return unmarked(reply)
         val more = mutableListOf<StringBuilder>()
@@ -136,6 +137,12 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
         .mapNotNull { line -> if (NUMBER.containsMatchIn(line)) NUMBER.replace(line, "").takeIf { it.isNotBlank() } else line }
         .joinToString("\n").replace(BLANKS, "\n\n").trim()
 
+    /**
+     * The lines of [reply], a 「続き：」 written on in a line after a sentence opening a line of its own: the AI left out
+     * the line break, and the mark was read out («…大切にされています。続き：環境省の…», seen on 2026-12-29).
+     */
+    private fun markedLines(reply: String): List<String> = MORE_INLINE.replace(reply, "\n").lines()
+
     /** 「続き」, also as the AI wrote it in Chinese characters (「续き」「續き」, seen on 2026-12-01), with the brackets AIs add. */
     private fun isMore(line: String): Boolean = MORE_START.containsMatchIn(line)
 
@@ -161,6 +168,10 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
 
         /** 「続き：」 with its colon: in a chat, where 「続きの…」 may open a line as words. */
         private val MORE_MARK = Regex("^[ 　]*[【\\[（(]?(?:[続续續]き[】\\]）)]?[ 　]*[：:]|$MORE_TRANSLATED)")
+
+        /** Where 「続き：」 with its colon comes on in a line, right after a sentence's end. */
+        private val MORE_INLINE =
+            Regex("(?<=[。．.！？!?」』）)])[ 　]*(?=[【\\[（(]?(?:[続续續]き[】\\]）)]?[ 　]*[：:]|$MORE_TRANSLATED))")
 
         private val BLANKS = Regex("\n{3,}")
         private val PARAGRAPH = Regex("\n[ 　]*\n")
