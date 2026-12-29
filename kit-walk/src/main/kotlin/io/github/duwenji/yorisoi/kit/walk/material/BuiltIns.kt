@@ -37,8 +37,8 @@ import io.github.duwenji.yorisoi.core.walk.prompts.WalkPrompts
 // The producers built into the app (API-MATERIALS「組み込みの素材提供者」). Each wraps the code that made
 // this material before producers existed, so what the user sees and hears stays the same.
 
-private fun ready(type: MaterialType, content: Content, producer: String, credit: Credit? = null, basedOn: List<String> = emptyList()) =
-    MaterialResult.Ready(Material(type, content, producer, credit, basedOn = basedOn))
+private fun ready(type: MaterialType, content: Content, producer: String, credit: Credit? = null) =
+    MaterialResult.Ready(Material(type, content, producer, credit))
 
 /** The AI names itself as the author of what it writes (API-MATERIALS P-3). */
 /** Who wrote it: the operator's AI, or the AI service and model of the user's own key. */
@@ -100,7 +100,9 @@ class AiGuideProducer(
                 if (guides.limitReached()) return MaterialResult.Unavailable(Reason.LIMIT) else throw e
             }
             val basedOn = request.grounding.map { it.producerName }.distinct()
-            ready(MaterialType.TEXT, Content.Text(text), descriptor.id, aiCredit(s), basedOn)
+            MaterialResult.Ready(
+                Material(MaterialType.TEXT, Content.Text(text), descriptor.id, aiCredit(s), basedOn = basedOn, more = guides.moreAbout(spot.poi.id)),
+            )
         }
     }
 

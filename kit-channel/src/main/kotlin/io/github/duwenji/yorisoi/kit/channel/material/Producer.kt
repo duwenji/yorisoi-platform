@@ -87,10 +87,11 @@ data class Credit(val author: String?, val license: String?, val source: String?
 /**
  * One piece of material with where it came from (API-MATERIALS「素材」); [alt] describes an image in words (API-CHANNEL-PACKAGE F-11).
  * [basedOn] names the producers whose texts the AI wrote it from (API-MATERIALS `basedOn`).
+ * [more]: the lines a narration has to say a little later, near the spot (REQ-NEARBY-TALK D-23・F-38).
  */
 data class Material(
     val type: MaterialType, val content: Content, val producer: String, val credit: Credit? = null, val alt: String? = null,
-    val basedOn: List<String> = emptyList(),
+    val basedOn: List<String> = emptyList(), val more: List<String> = emptyList(),
 )
 
 /** What a producer gave back (API-MATERIALS「結果」). Producers return these instead of throwing. */
