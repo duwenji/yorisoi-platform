@@ -45,6 +45,9 @@ data class Environment(
 ) {
     val season: Season get() = Season.of(at.atZone(zone).monthValue)
     val time: TimeOfDay get() = TimeOfDay.of(at, sun, zone)
+    /** [time] in words for the AI: the day before noon is 「昼前」, since 「昼」 alone was taken for the afternoon (D-4). */
+    private val timeLabel: String
+        get() = if (time == TimeOfDay.DAY && at.atZone(zone).hour < NOON) "昼前" else time.label
     val daylight: Daylight get() = Daylight.of(at, sun, zone)
     val sky: Sky? get() = Sky.of(weather?.code)
     val skyClass: SkyClass? get() = SkyClass.of(sky)
@@ -73,7 +76,7 @@ data class Environment(
     fun companionVars(headingDeg: Double? = null): Map<String, Any?> {
         val w = weather
         return mapOf(
-            "time_of_day" to time.label,
+            "time_of_day" to timeLabel,
             "daylight" to daylight.label,
             "weather" to w?.toString(),
             "feels_c" to w?.apparentC?.takeIf { abs(it - w.temperatureC) >= FEELS_DIFF_C }?.let(::degrees),
@@ -118,6 +121,7 @@ data class Environment(
     companion object {
         val JST: ZoneId = ZoneOffset.ofHours(9)
         private val SUN_EVENT_AHEAD: Duration = Duration.ofHours(2)
+        private const val NOON = 12
         private const val FEELS_DIFF_C = 3.0
         private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("H:mm", Locale.ROOT)
     }
