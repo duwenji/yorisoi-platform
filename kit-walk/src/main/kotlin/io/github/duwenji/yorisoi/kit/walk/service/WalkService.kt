@@ -31,7 +31,6 @@ import com.google.android.gms.location.Priority
 import io.github.duwenji.yorisoi.core.format.CueEvent
 import io.github.duwenji.yorisoi.core.format.Slot
 import io.github.duwenji.yorisoi.core.format.TalkEventKind
-import io.github.duwenji.yorisoi.core.format.material.BuiltInProducers
 import io.github.duwenji.yorisoi.kit.agent.Trigger
 import io.github.duwenji.yorisoi.kit.agent.tools.ResearchPolicy
 import io.github.duwenji.yorisoi.kit.calendar.KoyomiFact
@@ -45,6 +44,7 @@ import io.github.duwenji.yorisoi.kit.channel.material.Material
 import io.github.duwenji.yorisoi.kit.channel.material.MaterialContext
 import io.github.duwenji.yorisoi.kit.channel.material.Shown
 import io.github.duwenji.yorisoi.kit.channel.material.Subject
+import io.github.duwenji.yorisoi.kit.channel.material.withMore
 import io.github.duwenji.yorisoi.kit.companion.RidingChange
 import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.AreaRef
@@ -525,7 +525,12 @@ class WalkService : LifecycleService() {
                 s.lastSpotTalkAt = now
                 talkAboutSpot(s, decision.poi, decision.distanceM)
             }
-            is TalkDecision.PointCue -> talk { show(s, decision.fire, present(s, decision.fire, station), spotName = null) }
+            is TalkDecision.PointCue -> talk {
+                val shown = present(s, decision.fire, station)
+                show(s, decision.fire, shown, spotName = null)
+                // A point's narration has its more as a spot's does (platform REQ-NEARBY-TALK F-38).
+                (decision.fire.subject as? Subject.Point)?.let { keepMore(s, shown.withMore(), it.name, it.lat, it.lon) }
+            }
             is TalkDecision.Preview -> talk {
                 s.lastSpotTalkAt = now
                 s.previewed += decision.poi.id
@@ -1325,8 +1330,7 @@ class WalkService : LifecycleService() {
         }
         val text = (if (said == null) textOf(shown) else CueShow.textOf(said)) ?: poi.name
         // The AI's more about it, said a little later as the user walks on (platform REQ-NEARBY-TALK D-23・F-38); a new spot's replace the last's.
-        val more = if (said?.producer == BuiltInProducers.AI_GUIDE.id) app.guides.moreAbout(poi.id) else emptyList()
-        s.keepMore(more.map { WalkSession.KeptMore(it, poi.name, poi.lat, poi.lon, creditLine(said!!)) })
+        keepMore(s, said ?: shown.withMore(), poi.name, poi.lat, poi.lon)
         s.visits += SpotVisit(
             poi.id, poi.name, poi.category, System.currentTimeMillis(), text, poi.lat, poi.lon,
             station = app.stations.current.value.key,
@@ -1346,6 +1350,10 @@ class WalkService : LifecycleService() {
             else -> speakLine(text, poi.name)
         }
     }
+
+    /** Keeps the more of [narration] of the place at [lat], [lon]; without any, what the last place had left goes (F-39). */
+    private fun keepMore(s: WalkSession, narration: Material?, name: String?, lat: Double, lon: Double) =
+        s.keepMore(narration?.more.orEmpty().map { WalkSession.KeptMore(it, name, lat, lon, creditLine(narration!!)) })
 
     /** The credits of the 参考の文章 a narration of [poi] was given (platform REQ-SPOT-REFERENCES F-21). */
     private fun refCredits(poi: Poi): List<LineSource> =

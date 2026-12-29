@@ -241,6 +241,26 @@ class CuesTest {
         assertEquals(listOf("AI の解説です。", "源頼朝が今の場所に移しました。"), shown.map { text(it.items.single()) })
     }
 
+    /** platform REQ-NEARBY-TALK F-38: a spot's and a point's narration alike. */
+    @Test
+    fun `a cue's narration brings the lines to say after it, and a card's are not said`() {
+        class Guide : Producer {
+            override val descriptor = BuiltInProducers.AI_GUIDE
+            override suspend fun produce(request: MaterialRequest) =
+                MaterialResult.Ready(Material(MaterialType.TEXT, Content.Text("像の解説です。"), descriptor.id, more = listOf("刀良と佐久良の話です。")))
+        }
+        for (trigger in listOf(spotTrigger, JSONObject(pointTrigger.toString()).put("name", "舞殿の前"))) {
+            val station = station(JSONArray().put(cue("guide", trigger, speak("builtin:ai-guide"))))
+            val finder = CueFinder(Memory(), found)
+            val media = station.materials!!.media
+            val fire = finder.spot(station.id, media, hachimangu, emptySet(), day1) ?: finder.point(station.id, media, 35.3251, 139.5562, emptySet(), day1)!!
+            val shown = runBlocking { CuePresenter(Producers(listOf(Guide())), stage = 1).present(fire, station, MaterialContext(station)) }
+            assertEquals(listOf("刀良と佐久良の話です。"), shown.withMore()?.more)
+            assertNull(shown.map { it.copy(presentAs = PresentAs.CARD) }.withMore())
+        }
+        assertNull(emptyList<Shown>().withMore())
+    }
+
     @Test
     fun `an app that only speaks makes no material for the other presentations`() {
         val station = station(JSONArray().put(cue("both", spotTrigger, speak("self#intro"), card("builtin:ai-guide"))))

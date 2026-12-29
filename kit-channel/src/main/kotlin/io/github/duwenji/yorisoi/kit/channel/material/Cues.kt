@@ -139,6 +139,10 @@ enum class CuePart {
 /** One presentation of a cue as it came out: how it's shown, and its material (a sheet may hold several). */
 data class Shown(val presentAs: PresentAs, val items: List<Material>)
 
+/** The spoken narration among what a cue came to whose [Material.more] is said later; null when none has more. */
+fun List<Shown>.withMore(): Material? =
+    filter { it.presentAs == PresentAs.SPEAK }.flatMap { it.items }.firstOrNull { it.more.isNotEmpty() }
+
 /**
  * Turns a cue into material (API-CHANNEL-PACKAGE「きっかけ」`present`): each item's candidates are asked in
  * order and the first that gives something the presentation can show is used (API-MATERIALS I-7); a
