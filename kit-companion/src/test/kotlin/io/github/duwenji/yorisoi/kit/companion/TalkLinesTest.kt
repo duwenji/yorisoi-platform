@@ -105,6 +105,23 @@ class TalkLinesTest {
         assertEquals(listOf("过去有渡船码头。", "最北端有一座小山丘。", "还有一个。"), g.more)
     }
 
+    /** Seen on the emulator on 2026-12-29: the mark was read out in the narration. */
+    @Test
+    fun `a 「続き：」 written on in a line after a sentence is a mark too`() {
+        assertEquals(
+            TalkLines.Guide("今も古い町の風情が大切にされています。", listOf("寺の鐘の音も特徴です。", "二つ目。")),
+            lines.guide("今も古い町の風情が大切にされています。続き：寺の鐘の音も特徴です。【続き】：二つ目。"),
+        )
+        assertEquals(TalkLines.Guide("A gate.", listOf("It is red.")), lines.guide("A gate. Continuation: It is red."))
+        assertEquals(TalkLines.Guide("这里是仲见世。", listOf("街上很热闹。")), lines.guide("这里是仲见世。继续：街上很热闹。"))
+        // Words, not a mark: without its colon, or in the middle of a sentence.
+        for (words in listOf("参道です。続きは門の先にあります。", "話の続き：それは門の先です。")) {
+            assertEquals(TalkLines.Guide(words, emptyList()), lines.guide(words))
+        }
+        assertEquals(listOf("星がきれいです。風もおだやかです。"), lines.chats("1：星がきれいです。続き：風もおだやかです。", 1))
+        assertEquals(listOf(TalkLines.Topic(listOf("星がきれいです。風もおだやかです。", "二段目。"))), lines.bundle("1-1：星がきれいです。続き：風もおだやかです。\n1-2：二段目。", 3))
+    }
+
     @Test
     fun `chats and narrations read as before`() {
         assertEquals(listOf("A", "B"), lines.chats("1：A\n2：B", 3))
