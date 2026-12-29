@@ -2,7 +2,7 @@
   空と天気（yorisoi-platform REQ-ENVIRONMENT F-9・F-13）。両アプリの companion/situation から読む（common/environment）。
   値は kit-mood の Environment.companionVars が作る。ない値は null で、その行を書かない。
   変数:
-    time_of_day    時間帯（朝・昼・夕方・夜・深夜。太陽の位置で決める）
+    time_of_day    時間帯（朝・昼前・昼・夕方・夜・深夜。太陽の位置で決める。昼のうち正午より前は「昼前」）
     daylight       空の明るさ（明るい・薄明るい・暗い）
     sun_event      日の出か日の入りまで2時間以内のとき（例: 日の入り 16:32、あと約40分）
     weather        いまの天気（例: くもり、気温11℃）。取得できない／再訪の一言では null

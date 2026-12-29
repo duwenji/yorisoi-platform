@@ -146,7 +146,8 @@ class WalkCompanion(
         val past = history.walks.value.filter { it.id != session?.id && it.id != finishedId }
         val last = past.firstOrNull()
         val weekAgo = nowMs - TimeUnit.DAYS.toMillis(7)
-        val todayWalks = past.count { daysBetween(it.startedAt, nowMs) == 0 }
+        val today = past.filter { daysBetween(it.startedAt, nowMs) == 0 }
+        val currentM = session?.distanceM ?: (event as? TalkEvent.Finish)?.walk?.distanceM ?: 0.0
         // Spot lines should be about the spot; given the weather, models mention it every time.
         val sky = skies.at(weather?.takeIf { event !is TalkEvent.Revisit })
 
@@ -178,7 +179,9 @@ class WalkCompanion(
                     "minutes" to minutes(w.durationMs),
                     "spots" to w.visits.take(3).joinToString("、") { it.name }.ifEmpty { null },
                     "week_count" to past.count { it.startedAt >= weekAgo },
-                    "today_number" to (todayWalks + 1).takeIf { todayWalks > 0 },
+                    "today_number" to (today.size + 1).takeIf { today.isNotEmpty() },
+                    // The day's sum, this walk included: given the last walk only, the AI added the two up as the day's.
+                    "today_km" to km(today.sumOf { it.distanceM } + currentM).takeIf { today.isNotEmpty() },
                 )
             },
             "recent" to session?.recentLines?.toList()?.takeIf { it.isNotEmpty() }?.let { mapOf("lines" to it) },

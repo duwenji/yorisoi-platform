@@ -57,6 +57,14 @@ class EnvironmentTest {
     }
 
     @Test
+    fun `the day before noon is told as such`() {
+        assertEquals("昼前", Environment(at(10, 41), sun, null).companionVars()["time_of_day"])
+        assertEquals("昼前", Environment(at(11, 59), sun, null).companionVars()["time_of_day"])
+        assertEquals("昼", Environment(at(12, 0), sun, null).companionVars()["time_of_day"])
+        assertEquals("朝", Environment(at(9, 0), sun, null).companionVars()["time_of_day"])
+    }
+
+    @Test
     fun `sunrise is mentioned before it comes`() {
         val now = at(6, 5)
         assertEquals("日の出 6:47、あと約40分", Environment(now, sun, null).companionVars()["sun_event"])
