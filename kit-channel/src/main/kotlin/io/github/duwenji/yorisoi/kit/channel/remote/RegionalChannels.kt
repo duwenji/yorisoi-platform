@@ -124,7 +124,7 @@ data class RegionalNotice(val channel: RegionalChannel, val others: Int) {
 
 /**
  * Decides when to tell the user of a regional channel (REQ-REGIONAL-CHANNELS D-3・D-6・D-8・F-8・F-10): once a day
- * a channel, only for narrow regions, never for the channel in use.
+ * a channel and one an outing (a walk or a ride), only for narrow regions, never for the channel in use.
  */
 class RegionalNotices(private val store: RegionalNoticeStore) {
     /**
@@ -132,8 +132,10 @@ class RegionalNotices(private val store: RegionalNoticeStore) {
      *
      * @param inUse the station in use, as `providerId/channelId` (a version after `@` is ignored), or null for a built-in one
      * @param today the device's date, as [java.time.LocalDate] text
+     * @param toldThisOuting a notice was already given on this walk or ride; the next channel waits for the next one
      */
-    fun due(near: List<RegionalChannel>, inUse: String?, today: String): RegionalNotice? {
+    fun due(near: List<RegionalChannel>, inUse: String?, today: String, toldThisOuting: Boolean = false): RegionalNotice? {
+        if (toldThisOuting) return null
         val using = inUse?.substringBefore('@')
         val candidates = near.filter { it.notifies && key(it) != using }
         val first = candidates.firstOrNull { store.lastNoticed(key(it)) != today } ?: return null

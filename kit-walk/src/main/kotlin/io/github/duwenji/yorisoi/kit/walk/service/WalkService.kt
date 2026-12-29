@@ -513,6 +513,7 @@ class WalkService : LifecycleService() {
                 }
             }
             is TalkDecision.Regional -> talk {
+                s.regionalTold = true
                 app.regionalNotices.told(decision.notice, LocalDate.now().toString())
                 speakLine(decision.notice.text(Languages.current))
             }
@@ -875,12 +876,12 @@ class WalkService : LifecycleService() {
      * cues and earlier visits are looked up for the spots within reach only, as they always were.
      */
     /**
-     * A regional channel to tell of now, if the setting allows (platform REQ-REGIONAL-CHANNELS F-8・F-12): once a day
-     * a channel, never the one in use. The opening greeting goes first: nothing is told until it has been said.
+     * A regional channel to tell of now, if the setting allows (platform REQ-REGIONAL-CHANNELS F-8・F-10・F-12): once a
+     * day a channel and one a walk, never the one in use. The opening greeting goes first: nothing is told until it has been said.
      */
-    private fun regionalNotice(station: Station): RegionalNotice? {
+    private fun regionalNotice(s: WalkSession, station: Station): RegionalNotice? {
         if (!greetingDone || !app.settings.settings.value.regionalNotices) return null
-        return app.regionalNotices.due(app.regional.value, station.id, LocalDate.now().toString())
+        return app.regionalNotices.due(app.regional.value, station.id, LocalDate.now().toString(), s.regionalTold)
     }
 
     private fun situation(s: WalkSession, location: Location, station: Station, now: Long, mode: DestinationMode = DestinationMode.Free): TalkSituation {
@@ -917,7 +918,7 @@ class WalkService : LifecycleService() {
             mentionedFacilities = s.mentionedFacilities.toSet(),
             facilityMentionAt = s.facilityMentionAt.toMap(),
             pendingGreeting = s.pendingGreeting,
-            regionalNotice = regionalNotice(station),
+            regionalNotice = regionalNotice(s, station),
             pendingSelect = s.pendingSelect,
             justSwitched = s.justSwitched(now),
             // Told of ahead: only a notable spot (platform REQ-NEARBY-TALK F-10), once.

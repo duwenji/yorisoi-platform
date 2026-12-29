@@ -283,6 +283,9 @@ class WalkSession(
     var restRemarked = false
         private set
 
+    /** A regional channel was told of on this walk: one a walk (platform REQ-REGIONAL-CHANNELS F-10). */
+    var regionalTold = false
+
     /** Whether the companion has mentioned the coming sunset; once per walk. */
     var sunsetWarned = false
 
