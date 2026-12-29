@@ -87,6 +87,18 @@ class RegionalChannelsTest {
     }
 
     @Test
+    fun `one notice an outing, and the next channel on the next outing`() {
+        val second = listed("asakusa-food", "浅草のたべもの", listOf(here.take(6)))
+        val near = RegionalChannels.near(lat, lon, listOf(provider("p", view(asakusa), view(second))))
+        val notices = RegionalNotices(MemoryStore())
+        val first = notices.due(near, null, "2026-11-26", toldThisOuting = false)!!
+        notices.told(first, "2026-11-26")
+        assertNull(notices.due(near, null, "2026-11-26", toldThisOuting = true))
+        // Another walk on the same day: the one not told of yet.
+        assertEquals("asakusa-guide", notices.due(near, null, "2026-11-26", toldThisOuting = false)!!.channel.channel.id)
+    }
+
+    @Test
     fun `the notice in each of the app's languages, the channel's name as written`() {
         val near = RegionalChannels.near(lat, lon, listOf(provider("p", view(asakusa))))
         val one = RegionalNotice(near[0], 0)
