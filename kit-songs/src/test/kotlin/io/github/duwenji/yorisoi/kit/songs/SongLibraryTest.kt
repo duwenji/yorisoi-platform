@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.songs
 
+import io.github.duwenji.yorisoi.core.text.AppLanguage
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -261,6 +262,17 @@ class SongLibraryTest {
             ),
         )!!.songs
         assertEquals(listOf("明治44年（1911）の小学校の唱歌。", null, null, null, null), songs.map { it.note })
+    }
+
+    @Test
+    fun `in English a song goes by its title in Latin letters, when written`() {
+        val (yuki, haru, momiji) = SongCatalog.parse(
+            catalog(song("yuki").apply { put("title", "雪"); put("romaji", "Yuki") }, song("haru"), song("momiji").apply { put("romaji", "もみじ") }),
+        )!!.songs
+        assertEquals("Yuki", yuki.titleIn(AppLanguage.EN))
+        listOf(AppLanguage.JA, AppLanguage.ZH_HANS, AppLanguage.KO).forEach { assertEquals("雪", yuki.titleIn(it)) }
+        assertEquals("haru", haru.titleIn(AppLanguage.EN))
+        assertNull(momiji.romaji)
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.github.duwenji.yorisoi.kit.songs
 
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.core.text.Languages
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -27,7 +29,15 @@ data class Song(
     val notesFrom: String,
     /** What is known of the song, for the word before it (REQ-NEARBY-TALK F-24), or null when not written. */
     val note: String? = null,
-)
+    /** The title in Latin letters ("Fuyu no Yoru"), or null when not written. */
+    val romaji: String? = null,
+) {
+    /**
+     * The title to say in [language] (REQ-NEARBY-TALK F-24): in English its Latin letters, which the AI gets wrong
+     * from the kanji and an English voice can't read; else, or when not written, the title itself.
+     */
+    fun titleIn(language: AppLanguage = Languages.current): String = romaji?.takeIf { language == AppLanguage.EN } ?: title
+}
 
 /** The catalog: the line to show in the app's "about" and the songs (AS-6). */
 data class SongCatalog(val updatedAt: String, val credit: String, val songs: List<Song>) {
@@ -37,6 +47,7 @@ data class SongCatalog(val updatedAt: String, val credit: String, val songs: Lis
         const val MAX_BYTES = 1_000_000L
         const val MAX_NOTE_CHARS = 80
         private val ID = Regex("^[a-z0-9-]{2,40}$")
+        private val ROMAJI = Regex("^[A-Za-z][A-Za-z '-]{0,59}$")
         private val SHA = Regex("^[0-9a-f]{64}$")
 
         /**
@@ -78,6 +89,7 @@ data class SongCatalog(val updatedAt: String, val credit: String, val songs: Lis
                 score = rights.getString("score"),
                 notesFrom = notes?.let { "${it.optString("title")}（${it.optString("license")}）" }.orEmpty(),
                 note = (s.opt("note") as? String)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_NOTE_CHARS && '\n' !in it },
+                romaji = (s.opt("romaji") as? String)?.takeIf(ROMAJI::matches),
             )
             song.takeIf {
                 ID.matches(it.id) && it.seasons.isNotEmpty() && it.bytes in 1..MAX_BYTES && SHA.matches(it.sha256) &&
