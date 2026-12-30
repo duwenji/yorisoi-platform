@@ -78,6 +78,8 @@ data class TalkSituation(
     val facilities: List<Pair<Facility, Float>>,
     /** The channel's cue for where the user stands, if one would fire now. */
     val pointCue: CueFire?,
+    /** When the user came into [pointCue]'s point on this walk; null when not known. */
+    val pointCueReachedAt: Long? = null,
     // The walk so far (WalkSession).
     val elapsedMs: Long,
     val distanceM: Double,
@@ -224,8 +226,9 @@ object TalkDecider {
     /** Only spots this notable ([Poi.notability]: with a wikipedia or wikidata link) are told of ahead. */
     const val PREVIEW_NOTABILITY = 2
     /**
-     * A spot or a point a cue names, once within reach, is still said this long after and this far off, if a talk on
-     * air or the silence after it held it back meanwhile (REQ-CHANNEL-CONTROLS F-9a): long enough for two talks before it.
+     * A spot or a point a cue names, once within reach, is still said this long after and this far off, or to a user
+     * standing there, if a talk on air or the silence after it held it back meanwhile (REQ-CHANNEL-CONTROLS F-9a): long
+     * enough for two talks before it.
      */
     const val CUE_KEEP_MS = 5 * 60_000L
     const val CUE_KEEP_RADIUS_M = 200f
@@ -276,9 +279,11 @@ object TalkDecider {
                         ?: TalkDecision.Spot(chosen.poi, chosen.distanceM.toInt())
                 }
         },
-        // A point the channel put a cue on, as for spots: not while standing still (API-CHANNEL-PACKAGE「きっかけ」).
-        // A spot a cue names within reach comes first (the "cued spot" rule below).
-        Rule("point", setOf(WalkGate.MOVING, WalkGate.SETTLED)) { s -> s.pointCue?.takeIf { cuedNear(s) == null }?.let(TalkDecision::PointCue) },
+        // A point the channel put a cue on. Standing still, only one come into a short while ago (F-9a), as for the
+        // spots a cue names; one of those within reach comes first (the "cued spot" rule below).
+        Rule("point", setOf(WalkGate.SETTLED)) { s ->
+            s.pointCue?.takeIf { (s.isOpen(WalkGate.MOVING) || justReached(s, s.pointCueReachedAt)) && cuedNear(s) == null }?.let(TalkDecision::PointCue)
+        },
         // Nothing to talk of here: a notable spot a little ahead, told of before arriving. The spot gap
         // holds, as for a spot; not on a quiet level (platform REQ-NEARBY-TALK F-10〜F-13).
         Rule("preview", setOf(WalkGate.SPOT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
@@ -316,8 +321,9 @@ object TalkDecider {
         },
         // A spot the channel put a cue on, even of a kind it skips or with spot talk off: the channel placed it on
         // purpose (API-CHANNEL-PACKAGE「きっかけ」). Not held back by the gap since the last spot talk, only by the
-        // silence after any talk (REQ-CHANNEL-CONTROLS D-7・D-8), and after the safety notices above (N-3).
-        Rule("cued spot", setOf(WalkGate.CHAT_GAP, WalkGate.MOVING, WalkGate.SETTLED)) { s ->
+        // silence after any talk (REQ-CHANNEL-CONTROLS D-7・D-8), and after the safety notices above (N-3). Nor by the
+        // user standing there: people stop at a monument while the park around it is talked of (F-9a).
+        Rule("cued spot", setOf(WalkGate.CHAT_GAP, WalkGate.SETTLED)) { s ->
             cuedNear(s)?.let { TalkDecision.SpotCue(it.poi, it.distanceM.toInt(), it.cue!!) }
         },
         // Small talk right after the greeting would crowd it.
@@ -377,14 +383,19 @@ object TalkDecider {
     /**
      * The spot a cue names to say next, not talked of on this walk (even if visited the day before): within reach, or
      * reached a little earlier and not yet far behind. The one reached first comes first, so a wide spot entered at
-     * once (distance 0) doesn't keep putting off a gate reached before it; then the nearest (F-9a).
+     * once (distance 0) doesn't keep putting off a gate reached before it; then the nearest (F-9a). While the user
+     * stands still, only one reached a short while ago: the others within reach aren't run through.
      */
     private fun cuedNear(s: TalkSituation): NearbySpot? =
         s.spots.filter { it.cue != null && !it.alreadyThisWalk && (it.distanceM <= ANNOUNCE_RADIUS_M || kept(s, it)) }
+            .filter { s.isOpen(WalkGate.MOVING) || justReached(s, it.cueReachedAt) }
             .minWithOrNull(compareBy<NearbySpot> { it.cueReachedAt ?: Long.MAX_VALUE }.thenBy { it.distanceM })
 
     private fun kept(s: TalkSituation, spot: NearbySpot): Boolean =
-        spot.cueReachedAt != null && s.now - spot.cueReachedAt <= CUE_KEEP_MS && spot.distanceM <= CUE_KEEP_RADIUS_M
+        justReached(s, spot.cueReachedAt) && spot.distanceM <= CUE_KEEP_RADIUS_M
+
+    /** Whether a cue's place reached [at] is still to be said, though the user moved on or stands there (F-9a). */
+    private fun justReached(s: TalkSituation, at: Long?): Boolean = at != null && s.now - at <= CUE_KEEP_MS
 
     /**
      * Whether the gap between spot talks ([spotGapMs]) will have passed when the user comes to a spot [distanceM] ahead
