@@ -101,20 +101,20 @@ class SongLibrary(
 
     /**
      * A song to play now (AS-4): one whose sound is kept, of the season now (or all seasons), not in
-     * [exclude] (played on this walk or the one before). Those that also fit [timeOfDay] and [weather]
-     * (the catalog's words) come first; among the best, one at random. Null when there is none.
+     * [exclude] (played on this walk or the one before). Among those with the most [points] for
+     * [timeOfDay] and [weather] (the catalog's words, null when not known), one at random. Null when there is none.
      */
     fun pick(timeOfDay: String?, weather: String?, exclude: Set<String>): Song? {
         val season = SongSeason.now(now())
         val ready = catalog?.songs.orEmpty()
             .filter { (season in it.seasons || "all" in it.seasons) && it.id !in exclude && fileOf(it) != null }
         if (ready.isEmpty()) return null
-        fun fit(s: Song) = (if (timeOfDay != null && timeOfDay in s.timesOfDay) 1 else 0) + (if (weather != null && weather in s.weather) 1 else 0) +
-            // A song of this season over one of all seasons.
-            (if (season in s.seasons) 1 else 0)
-        val best = ready.maxOf(::fit)
-        return ready.filter { fit(it) == best }.random(random)
+        val best = ready.maxOf { points(it, timeOfDay, weather) }
+        return ready.filter { points(it, timeOfDay, weather) == best }.random(random)
     }
+
+    /** How well [song] fits now, as [pick] compares them (AS-4); kept in the detailed record too (REQ-NEARBY-TALK F-35). */
+    fun points(song: Song, timeOfDay: String?, weather: String?): Int = points(song, SongSeason.now(now()), timeOfDay, weather)
 
     // ---- the songs played on the last walks (AS-4) ----
 
@@ -219,6 +219,22 @@ class SongLibrary(
         private const val CATALOG = "catalog.json"
         private const val META = "catalog.meta"
         private const val PLAYED = "played.json"
+
+        /**
+         * The points of [song] in [season] (AS-4): one for a song of this season over one of all seasons; one
+         * for the time of day, and one for the weather, or two in rain or snow, whose songs have few chances.
+         * A time or weather the song names that isn't now's takes one off. What the song doesn't name, or
+         * isn't known now, counts nothing.
+         */
+        internal fun points(song: Song, season: String, timeOfDay: String?, weather: String?): Int {
+            fun fit(now: String?, named: Set<String>, fits: Int) = when {
+                now == null || named.isEmpty() -> 0
+                now in named -> fits
+                else -> -1
+            }
+            return (if (season in song.seasons) 1 else 0) + fit(timeOfDay, song.timesOfDay, 1) +
+                fit(weather, song.weather, if (weather == "rain" || weather == "snow") 2 else 1)
+        }
 
         fun sha256(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
     }

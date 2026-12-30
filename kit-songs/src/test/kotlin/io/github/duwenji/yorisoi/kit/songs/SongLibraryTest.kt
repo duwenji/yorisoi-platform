@@ -42,10 +42,10 @@ class SongLibraryTest {
     private val seasons = mapOf("momiji" to "autumn", "akatombo" to "autumn", "yuki" to "winter", "haru" to "spring", "furusato" to "all")
     private var catalogEtag = "\"v1\""
 
-    private fun song(id: String, times: List<String> = emptyList(), sha: String? = null) = JSONObject(
+    private fun song(id: String, times: List<String> = emptyList(), weather: List<String> = emptyList(), sha: String? = null) = JSONObject(
         mapOf(
             "id" to id, "title" to id, "seasons" to JSONArray(listOf(seasons.getValue(id))), "timesOfDay" to JSONArray(times),
-            "weather" to JSONArray(), "durationSec" to 40, "file" to "$id-0001.m4a", "bytes" to sounds.getValue(id).size,
+            "weather" to JSONArray(weather), "durationSec" to 40, "file" to "$id-0001.m4a", "bytes" to sounds.getValue(id).size,
             "sha256" to (sha ?: SongLibrary.sha256(sounds.getValue(id))),
             "rights" to JSONObject(
                 mapOf(
@@ -151,6 +151,54 @@ class SongLibraryTest {
         assertEquals("furusato", lib.pick("evening", null, setOf("momiji", "akatombo"))!!.id)
         // Winter's 雪 is kept, but it isn't winter yet.
         assertNull(lib.pick(null, null, setOf("momiji", "akatombo", "furusato")))
+    }
+
+    /** What is picked at [time] in [weather] over many draws, all the catalog's autumn and all-season songs kept. */
+    private fun picked(time: String?, weather: String?): Set<String> = runBlocking {
+        val lib = library()
+        lib.refresh()
+        lib.prefetch()
+        (1..50).map { lib.pick(time, weather, emptySet())!!.id }.toSet()
+    }
+
+    @Test
+    fun `in rain or snow a song of it comes before the season's (AS-4)`() {
+        catalogJson = catalog(song("momiji"), song("akatombo", weather = listOf("clear")), song("furusato", weather = listOf("rain", "snow")))
+        assertEquals(setOf("furusato"), picked("day", "rain"))
+        assertEquals(setOf("furusato"), picked("day", "snow"))
+        assertEquals(setOf("akatombo"), picked("day", "clear"))
+        // Weather not known: neither for nor against, the season's come first.
+        assertEquals(setOf("momiji", "akatombo"), picked("day", null))
+    }
+
+    @Test
+    fun `a song of another time or weather comes after one that names none (AS-4)`() {
+        catalogJson = catalog(song("momiji", listOf("night")), song("akatombo"))
+        assertEquals(setOf("akatombo"), picked("morning", null))
+        assertEquals(setOf("momiji", "akatombo"), picked(null, null))
+        catalogEtag = "\"v2\""
+        clock += SongLibrary.DAY_MS
+        catalogJson = catalog(song("momiji", weather = listOf("clear")), song("akatombo"))
+        assertEquals(setOf("akatombo"), picked("morning", "rain"))
+    }
+
+    @Test
+    fun `a song is picked even when none fits (AS-4)`() {
+        catalogJson = catalog(song("momiji", listOf("night"), listOf("clear")))
+        assertEquals(setOf("momiji"), picked("morning", "rain"))
+    }
+
+    @Test
+    fun `the points of a song for now (AS-4)`() = runBlocking {
+        catalogJson = catalog(song("momiji", listOf("evening"), listOf("clear", "rain")), song("furusato"))
+        val lib = library()
+        lib.refresh()
+        val (momiji, furusato) = lib.catalog!!.songs
+        assertEquals(4, lib.points(momiji, "evening", "rain"))
+        assertEquals(3, lib.points(momiji, "evening", "clear"))
+        assertEquals(-1, lib.points(momiji, "day", "cloudy"))
+        assertEquals(1, lib.points(momiji, null, null))
+        assertEquals(0, lib.points(furusato, "evening", "rain"))
     }
 
     @Test

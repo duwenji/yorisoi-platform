@@ -1259,13 +1259,15 @@ class WalkService : LifecycleService() {
     private suspend fun playSong(s: WalkSession, now: Long) {
         s.lastChatAt = now
         s.chatSaid(ChatTopic.SONG, now)
-        val song = app.songs.pick(SongMoment.timeOfDay(app.skies.at(null, Instant.ofEpochMilli(now)).time), SongMoment.weather(weather), app.songs.recentlyPlayed())
+        val timeOfDay = SongMoment.timeOfDay(app.skies.at(null, Instant.ofEpochMilli(now)).time)
+        val songWeather = SongMoment.weather(weather)
+        val song = app.songs.pick(timeOfDay, songWeather, app.songs.recentlyPlayed())
         val file = song?.let(app.songs::fileOf)
         if (song == null || file == null || !app.songPlayer.mayPlay(pauseOthers())) return
         s.songsPlayed++
         s.lastSongAt = now
         app.songs.played(song)
-        app.diagnostics.event("song", "song" to song.id)
+        app.diagnostics.event("song", "song" to song.id, "points" to app.songs.points(song, timeOfDay, songWeather))
         // Without the AI (or past its hour's limit), the fixed word, not a call that can only fail (REQ-KOYOMI F-43).
         val intro = if (aiReady()) app.narration.aiLine(TalkEvent.Chat(ChatTopic.SONG, song.title), s, weather) else null
         if (intro != null) {
