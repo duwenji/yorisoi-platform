@@ -104,7 +104,7 @@
     <string name="set_regional">通知地区频道</string>
     <string name="set_regional_note">进入频道列表中地区频道的地区时，会在散步中通知一次（每个频道每天一次）。即使关闭，它们也会作为“这一带的频道”显示在频道选择的最前面</string>
     <string name="set_songs">播放季节的歌曲</string>
-    <string name="set_songs_note">在没有话说时的闲聊之一，播放季节的日本唱歌或童谣的旋律（30〜60 秒）。每次散步最多 2 首。歌曲会提前获取，散步途中不联网。通话时不播放</string>
+    <string name="set_songs_note">在没有话说时的闲聊之一，播放季节的日本唱歌或童谣的旋律（30〜60 秒）。有的频道会在讲完与歌曲有关的地点之后播放。每次散步最多 2 首。歌曲会提前获取，散步途中不联网。通话时不播放</string>
     <string name="set_songs_mobile">使用移动数据也获取歌曲</string>
     <string name="set_songs_mobile_note">关闭时只在 Wi-Fi 等网络下获取歌曲。开启后，使用移动数据也会获取（每个季节约 2 MB）</string>
     <string name="set_songs_pause">暂停其他应用来播放歌曲</string>

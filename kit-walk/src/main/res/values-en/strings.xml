@@ -104,7 +104,7 @@
     <string name="set_regional">Tell me of regional channels</string>
     <string name="set_regional_note">On entering the region of a regional channel in your channel lists, you\'re told once during the walk (once a day for each channel). Even when off, they lead the channel choice as “Channels for this area”</string>
     <string name="set_songs">Play songs of the season</string>
-    <string name="set_songs_note">As one of the chats when there\'s nothing to say, plays the melody of a seasonal Japanese school song or children\'s song (30–60 seconds). Up to two songs a walk. The songs are fetched beforehand, with no network use during the walk. Not played during a call</string>
+    <string name="set_songs_note">As one of the chats when there\'s nothing to say, plays the melody of a seasonal Japanese school song or children\'s song (30–60 seconds). Some channels also play one after the talk at a place it has ties with. Up to two songs a walk. The songs are fetched beforehand, with no network use during the walk. Not played during a call</string>
     <string name="set_songs_mobile">Fetch songs on mobile data too</string>
     <string name="set_songs_mobile_note">When off, songs are fetched only on Wi-Fi and the like. When on, on mobile data too (about 2 MB a season)</string>
     <string name="set_songs_pause">Pause other apps for the songs</string>

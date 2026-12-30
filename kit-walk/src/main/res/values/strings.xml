@@ -104,7 +104,7 @@
     <string name="set_regional">地域のチャンネルを知らせる</string>
     <string name="set_regional_note">チャンネル・リストにある地域のチャンネルの地域に入ったとき、散策中に一度だけ（チャンネルごとに 1 日 1 回）知らせます。オフでも、チャンネルの選択の先頭には「この地域のチャンネル」として出ます</string>
     <string name="set_songs">季節の歌を流す</string>
-    <string name="set_songs_note">話すことがないときの雑談の一つとして、季節の唱歌・童謡のメロディ（30〜60 秒）を流します。1 回の散策で 2 曲まで。曲は前もって取っておき、散策の途中では通信しません。通話中は流しません</string>
+    <string name="set_songs_note">話すことがないときの雑談の一つとして、季節の唱歌・童謡のメロディ（30〜60 秒）を流します。曲とつながりのある場所の話のあとに流すチャンネルもあります。1 回の散策で 2 曲まで。曲は前もって取っておき、散策の途中では通信しません。通話中は流しません</string>
     <string name="set_songs_mobile">モバイル通信でも曲を取る</string>
     <string name="set_songs_mobile_note">オフのときは Wi-Fi などのときだけ曲を取ります。オンにすると、モバイル通信でも取ります（1 つの季節でおよそ 2 MB）</string>
     <string name="set_songs_pause">ほかのアプリを止めて歌を流す</string>
