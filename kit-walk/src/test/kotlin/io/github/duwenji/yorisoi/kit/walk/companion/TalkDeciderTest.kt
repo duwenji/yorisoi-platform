@@ -257,6 +257,39 @@ class TalkDeciderTest {
     }
 
     /**
+     * REQ-CHANNEL-CONTROLS F-9a (AC-7): the user stops at 花の碑 while 隅田公園 around it is talked of. The monument's cue
+     * is still said after it, though the user has stood there for minutes; the other spots within reach aren't.
+     */
+    @Test
+    fun `a cue's spot reached a short while ago is said while standing there`() {
+        val fire = cue("hananohi")
+        val standing = calm.copy(
+            restMinutes = TalkDecider.STATIONARY_MINUTES,
+            spots = listOf(spot("花の碑", 5f, "史跡", cue = fire, cueReachedAt = now - 3 * minute), spot("言問橋", 20f, "橋")),
+        )
+        assertEquals(TalkDecision.SpotCue(poi("花の碑", "史跡"), 5, fire), decide(standing))
+        // Still the silence after the talk.
+        assertEquals(TalkDecision.Nothing, decide(standing.copy(silentMs = 5_000)))
+        // Staying on, no more; nor a spot no cue names. Walking again, it is within reach as before.
+        val stayed = standing.copy(spots = listOf(spot("花の碑", 5f, "史跡", cue = fire, cueReachedAt = now - TalkDecider.CUE_KEEP_MS - 1), spot("言問橋", 20f, "橋")))
+        assertEquals(TalkDecision.Nothing, decide(stayed))
+        assertEquals(TalkDecision.SpotCue(poi("花の碑", "史跡"), 5, fire), decide(stayed.copy(restMinutes = 0)))
+        // One said already isn't said again.
+        assertEquals(TalkDecision.Nothing, decide(standing.copy(spots = standing.spots.map { it.copy(alreadyThisWalk = true) })))
+    }
+
+    @Test
+    fun `a cue's point come into a short while ago is said while standing there`() {
+        val point = cue("point")
+        val standing = calm.copy(restMinutes = TalkDecider.STATIONARY_MINUTES, pointCue = point, pointCueReachedAt = now - 3 * minute)
+        assertEquals(TalkDecision.PointCue(point), decide(standing))
+        assertEquals(TalkDecision.Nothing, decide(standing.copy(pointCueReachedAt = now - TalkDecider.CUE_KEEP_MS - 1)))
+        // A cue's spot the user has stood by for long doesn't hold it back.
+        val byOldSpot = standing.copy(spots = listOf(spot("雷門", 30f, "史跡", cue = cue("kaminarimon"), cueReachedAt = now - TalkDecider.CUE_KEEP_MS - 1)))
+        assertEquals(TalkDecision.PointCue(point), decide(byOldSpot))
+    }
+
+    /**
      * REQ-CHANNEL-CONTROLS F-9a: 浅草寺 and 仲見世 are wide (distance 0 inside them); 雷門, reached before 仲見世, is
      * said before it, not put off by every wide spot entered after it.
      */

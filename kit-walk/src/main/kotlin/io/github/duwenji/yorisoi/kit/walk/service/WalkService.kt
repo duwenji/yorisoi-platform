@@ -162,7 +162,10 @@ class WalkService : LifecycleService() {
     /** The spots within reach, the point cue and the spots ahead, kept until the location or the walk changes (N-5). */
     private var nearbyMemo: Pair<List<Any?>, Nearby>? = null
 
-    private class Nearby(val spots: List<NearbySpot>, val pointCue: CueFire?, val ahead: List<AheadSpot>, val landmarkNear: Boolean, val cuedAhead: Boolean)
+    private class Nearby(
+        val spots: List<NearbySpot>, val pointCue: CueFire?, val pointCueReachedAt: Long?, val ahead: List<AheadSpot>,
+        val landmarkNear: Boolean, val cuedAhead: Boolean,
+    )
 
     private val callback = object : LocationCallback() {
         override fun onLocationResult(result: LocationResult) {
@@ -910,6 +913,7 @@ class WalkService : LifecycleService() {
             cuedAhead = nearby.cuedAhead && mode !is DestinationMode.OnTheWay,
             facilities = app.spots.facilities.value.map { it to it.distanceFrom(location) },
             pointCue = nearby.pointCue,
+            pointCueReachedAt = nearby.pointCueReachedAt,
             elapsedMs = s.elapsedMs(now),
             distanceM = s.distanceM,
             restMinutes = s.restMinutes(now),
@@ -987,19 +991,22 @@ class WalkService : LifecycleService() {
             }
         val inside = media?.let { app.cueFinder.point(station.id, it, location.latitude, location.longitude, s.shownCues, now) }
         if (inside != null && s.pointsReached.none { it.first.key == inside.key }) s.pointsReached += inside to now
-        val pointCue = keptPoint(s, location, now) ?: inside
-        return Nearby(spots, pointCue, ahead(s, location, station, now), landmarkNear(s, location, station, now), cuedAhead(s, location, station, now))
+        val pointCue = keptPoint(s, location, now, inside) ?: inside
+        val pointCueReachedAt = s.pointsReached.firstOrNull { it.first.key == pointCue?.key }?.second
+        return Nearby(spots, pointCue, pointCueReachedAt, ahead(s, location, station, now), landmarkNear(s, location, station, now), cuedAhead(s, location, station, now))
             .also { nearbyMemo = key to it }
     }
 
     /**
      * The first point cue come into and not yet shown, while within [TalkDecider.CUE_KEEP_MS] of coming into it and
      * [TalkDecider.CUE_KEEP_RADIUS_M] of its point (REQ-CHANNEL-CONTROLS F-9a): a talk on air when the user passed it
-     * doesn't lose it.
+     * doesn't lose it. The point the user is [inside] keeps the time it was come into, however long ago: standing there
+     * isn't coming into it again.
      */
-    private fun keptPoint(s: WalkSession, location: Location, now: Long): CueFire? {
-        s.pointsReached.removeAll { (fire, at) -> fire.key in s.shownCues || now - at > TalkDecider.CUE_KEEP_MS }
-        return s.pointsReached.firstOrNull { (fire, _) ->
+    private fun keptPoint(s: WalkSession, location: Location, now: Long, inside: CueFire?): CueFire? {
+        s.pointsReached.removeAll { (fire, at) -> fire.key in s.shownCues || (now - at > TalkDecider.CUE_KEEP_MS && fire.key != inside?.key) }
+        return s.pointsReached.firstOrNull { (fire, at) ->
+            if (now - at > TalkDecider.CUE_KEEP_MS) return@firstOrNull false
             val t = fire.cue.trigger as? io.github.duwenji.yorisoi.core.format.Trigger.Point ?: return@firstOrNull false
             val d = FloatArray(1).also { Location.distanceBetween(location.latitude, location.longitude, t.lat, t.lon, it) }[0]
             d <= TalkDecider.CUE_KEEP_RADIUS_M
