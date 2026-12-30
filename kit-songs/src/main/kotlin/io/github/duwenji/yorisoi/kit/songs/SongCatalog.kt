@@ -25,6 +25,8 @@ data class Song(
     val score: String,
     /** Where the notes were taken from, as a line to show (its title and licence). */
     val notesFrom: String,
+    /** What is known of the song, for the word before it (REQ-NEARBY-TALK F-24), or null when not written. */
+    val note: String? = null,
 )
 
 /** The catalog: the line to show in the app's "about" and the songs (AS-6). */
@@ -33,6 +35,7 @@ data class SongCatalog(val updatedAt: String, val credit: String, val songs: Lis
         const val FORMAT = "yorisoi-songs"
         const val VERSION = 1
         const val MAX_BYTES = 1_000_000L
+        const val MAX_NOTE_CHARS = 80
         private val ID = Regex("^[a-z0-9-]{2,40}$")
         private val SHA = Regex("^[0-9a-f]{64}$")
 
@@ -74,6 +77,7 @@ data class SongCatalog(val updatedAt: String, val credit: String, val songs: Lis
                 composer = makerOf(rights.getJSONObject("composer")),
                 score = rights.getString("score"),
                 notesFrom = notes?.let { "${it.optString("title")}（${it.optString("license")}）" }.orEmpty(),
+                note = (s.opt("note") as? String)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_NOTE_CHARS && '\n' !in it },
             )
             song.takeIf {
                 ID.matches(it.id) && it.seasons.isNotEmpty() && it.bytes in 1..MAX_BYTES && SHA.matches(it.sha256) &&

@@ -252,6 +252,18 @@ class SongLibraryTest {
     }
 
     @Test
+    fun `a song's note is kept, left out when missing or not one short line`() {
+        val songs = SongCatalog.parse(
+            catalog(
+                song("momiji").apply { put("note", " 明治44年（1911）の小学校の唱歌。") }, song("akatombo"),
+                song("yuki").apply { put("note", "雪".repeat(81)) }, song("haru").apply { put("note", "春\nです") },
+                song("furusato").apply { put("note", JSONObject.NULL) },
+            ),
+        )!!.songs
+        assertEquals(listOf("明治44年（1911）の小学校の唱歌。", null, null, null, null), songs.map { it.note })
+    }
+
+    @Test
     fun `seasons by the month`() {
         assertEquals("winter", SongSeason.of(12))
         assertEquals("winter", SongSeason.of(2))

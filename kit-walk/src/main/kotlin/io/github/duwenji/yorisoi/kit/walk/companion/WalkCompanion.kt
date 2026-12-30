@@ -50,7 +50,7 @@ sealed interface TalkEvent {
     data class EventPreview(val event: NearbyLocalEvent, val at: Long = System.currentTimeMillis()) : TalkEvent
     /**
      * A word between the other lines, on [topic] (platform REQ-NEARBY-TALK F-14); the AI's only.
-     * [songTitle]: the song played after it, when the topic is a season's song (F-24).
+     * [songTitle]: the song played after it, when the topic is a season's song (F-24); [songNote]: what the catalog says of it.
      * [calendar]: the calendar fact told of, when the topic is the calendar (platform REQ-KOYOMI F-13).
      * [localEvent]: the local event talked of, when the topic is a local event (platform REQ-LOCAL-EVENTS F-28); [at] is when, for its day.
      */
@@ -64,6 +64,7 @@ sealed interface TalkEvent {
         /** On a break, how long the line may be (platform REQ-RICH-TALK F-26 ②); null for the usual. */
         val maxChars: Int? = null,
         val at: Long = System.currentTimeMillis(),
+        val songNote: String? = null,
     ) : TalkEvent
 
     /** Chats on [topics], made at once to say one by one later (platform REQ-NEARBY-TALK D-22・F-36); the AI's only. */
@@ -305,6 +306,7 @@ class WalkCompanion(
             "channel_topic" to (event.topic == ChatTopic.CHANNEL),
             "song_topic" to (event.topic == ChatTopic.SONG),
             "song_title" to event.songTitle,
+            "song_note" to event.songNote,
             "calendar" to event.calendar?.let(CalendarChoice::vars),
             "local_event" to event.localEvent?.let { LocalEventTalk.chatVars(it, event.at) },
             "thread" to event.researched?.vars(),
@@ -324,6 +326,7 @@ class WalkCompanion(
             "channel_topic" to (ChatTopic.CHANNEL in event.topics),
             "song_topic" to false,
             "song_title" to null,
+            "song_note" to null,
             "calendar" to null,
             "local_event" to null, "thread" to null,
             "place" to event.place?.takeIf { ChatTopic.PLACE in event.topics },
