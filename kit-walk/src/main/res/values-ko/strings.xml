@@ -104,7 +104,7 @@
     <string name="set_regional">지역 채널 알리기</string>
     <string name="set_regional_note">채널 목록에 있는 지역 채널의 지역에 들어가면 산책 중에 한 번(채널마다 하루 한 번) 알립니다. 꺼도 채널 선택의 맨 앞에 “이 지역의 채널”로 나옵니다</string>
     <string name="set_songs">계절의 노래 틀기</string>
-    <string name="set_songs_note">할 말이 없을 때의 잡담 중 하나로, 계절의 일본 창가·동요의 멜로디(30~60초)를 틉니다. 한 번 산책에 2곡까지. 곡은 미리 받아 두고, 산책 도중에는 통신하지 않습니다. 통화 중에는 틀지 않습니다</string>
+    <string name="set_songs_note">할 말이 없을 때의 잡담 중 하나로, 계절의 일본 창가·동요의 멜로디(30~60초)를 틉니다. 노래와 인연이 있는 장소의 이야기 뒤에 트는 채널도 있습니다. 한 번 산책에 2곡까지. 곡은 미리 받아 두고, 산책 도중에는 통신하지 않습니다. 통화 중에는 틀지 않습니다</string>
     <string name="set_songs_mobile">모바일 데이터로도 곡 받기</string>
     <string name="set_songs_mobile_note">끄면 Wi-Fi 등에서만 곡을 받습니다. 켜면 모바일 데이터로도 받습니다(한 계절에 약 2MB)</string>
     <string name="set_songs_pause">다른 앱을 멈추고 노래 틀기</string>

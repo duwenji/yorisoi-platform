@@ -145,6 +145,9 @@ data class StationMedia(
 ) {
     val isEmpty: Boolean get() = resources.items.isEmpty() && collections.isEmpty() && selectors.isEmpty() && cues.isEmpty()
 
+    /** The operator's songs the cues name, by id: an app keeps their sounds ahead (API-SONGS AS-2). */
+    val songs: Set<String> get() = cues.mapNotNull { it.song }.toSet()
+
     companion object {
         val NONE = StationMedia(Resources.NONE, emptyList(), emptyList(), emptyList())
     }

@@ -657,6 +657,13 @@ class TalkDeciderTest {
     }
 
     @Test
+    fun `a song at its place counts among the two, without waiting for the gap (F-42)`() {
+        assertEquals(null, SongMoment.blockAtPlace(0))
+        assertEquals(null, SongMoment.blockAtPlace(1))
+        assertEquals(SongBlock.COUNT, SongMoment.blockAtPlace(2))
+    }
+
+    @Test
     fun `the catalog's words for now`() {
         assertEquals("clear", SongMoment.weather(Weather("晴れ", 20.0, 0.0, code = 0)))
         assertEquals("rain", SongMoment.weather(Weather("雨", 20.0, 1.0, code = 61)))

@@ -74,27 +74,33 @@ class SongLibrary(
     }
 
     /**
-     * Fetches the sounds of this season, the next and all seasons that aren't kept yet (AS-2), keeping
-     * only those whose hash matches, then trims to [MAX_TOTAL_BYTES] (AS-3). The app calls it on an
+     * Fetches the sounds of this season, the next and all seasons, and of the songs [named] by the channel's cues in
+     * any season, that aren't kept yet (AS-2), keeping only those whose hash matches, then trims to [MAX_TOTAL_BYTES] (AS-3). The app calls it on an
      * unmetered network only. Returns how many it fetched.
      *
      * [stop] is asked before each sound: true (a walk or ride has started, AS-1) ends the fetching
      * there, keeping the sounds already in.
      */
-    suspend fun prefetch(stop: () -> Boolean = { false }): Int = lock.withLock {
+    suspend fun prefetch(named: Set<String> = emptySet(), stop: () -> Boolean = { false }): Int = lock.withLock {
         withContext(Dispatchers.IO) {
             val songs = catalog?.songs ?: return@withContext 0
             val season = SongSeason.now(now())
             val wanted = setOf(season, SongSeason.next(season), "all")
             var fetched = 0
-            for (song in songs.filter { it.seasons.any(wanted::contains) && fileOf(it) == null }) {
+            for (song in songs.filter { (it.seasons.any(wanted::contains) || it.id in named) && fileOf(it) == null }) {
                 if (stop()) break
                 if (fetch(song)) fetched++
             }
-            trim(wanted)
+            trim(wanted, named)
             fetched
         }
     }
+
+    /** The song of [id] a channel's cue names, whatever the season, or null when the catalog hasn't it. */
+    fun named(id: String): Song? = catalog?.songs?.firstOrNull { it.id == id }
+
+    /** Whether a song of [ids] the catalog has isn't on the device yet. */
+    fun lacks(ids: Set<String>): Boolean = ids.mapNotNull(::named).any { fileOf(it) == null }
 
     /** The sound of [song] on the device, if it is there and whole. */
     fun fileOf(song: Song): File? = File(audio, song.file).takeIf { it.isFile && it.length() == song.bytes }
@@ -149,11 +155,17 @@ class SongLibrary(
         false
     }
 
-    /** Within [MAX_TOTAL_BYTES]: the sounds of other seasons go first, then the largest. */
-    private fun trim(wanted: Set<String>) {
+    /** Within [MAX_TOTAL_BYTES]: the sounds of other seasons go first, then the season's, last those a channel names; the largest first. */
+    private fun trim(wanted: Set<String>, named: Set<String>) {
+        fun rank(song: Song?): Int = when {
+            song == null -> 0
+            song.id in named -> 2
+            song.seasons.any(wanted::contains) -> 1
+            else -> 0
+        }
         val songs = catalog?.songs.orEmpty().associateBy { it.file }
         val files = audio.listFiles { f -> f.name.endsWith(".m4a") }.orEmpty()
-            .sortedWith(compareBy<File> { f -> if (songs[f.name]?.seasons?.any(wanted::contains) == true) 1 else 0 }.thenByDescending { it.length() })
+            .sortedWith(compareBy<File> { f -> rank(songs[f.name]) }.thenByDescending { it.length() })
             .toMutableList()
         var total = files.sumOf { it.length() }
         while (total > MAX_TOTAL_BYTES && files.isNotEmpty()) {
@@ -214,7 +226,7 @@ class SongLibrary(
         const val DAY_MS = 24L * 60 * 60 * 1000
 
         /** All the sounds kept on the device (AS-3). */
-        const val MAX_TOTAL_BYTES = 10L * 1024 * 1024
+        const val MAX_TOTAL_BYTES = 15L * 1024 * 1024
 
         private const val CATALOG = "catalog.json"
         private const val META = "catalog.meta"
