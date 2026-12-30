@@ -587,6 +587,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         speaker.onReplaced = { replaced ->
             if (diagnostics.recording) diagnostics.event("readings", "replaced" to replaced.joinToString(" / ") { "${it.name}=${it.reading}(${it.from})" })
         }
+        // The engine not answering, and back: why a walk was without the voice (REQ-LANGUAGES F-35).
+        speaker.onTrouble = { diagnostics.event("voice", "engine" to it) }
         songs = SongLibrary(File(filesDir, "songs"), profile.urls.spotTiles, profile.userAgent)
         songPlayer = SongPlayer(this)
         // The songs once a day, and at once while none of the season is on the device (REQ-KOYOMI F-40),

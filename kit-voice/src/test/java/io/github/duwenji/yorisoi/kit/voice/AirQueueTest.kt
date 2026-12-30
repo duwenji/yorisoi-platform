@@ -11,6 +11,7 @@ class AirQueueTest {
     /** On air now, in the order started: its id by its text or file name. */
     private val onAir = linkedMapOf<String, String>()
     private var refused = ""
+    private var reading: Pair<String, String>? = null
     private val queue = AirQueue(
         say = { id, text -> (text != refused).also { if (it) start(text, id) } },
         play = { id, file ->
@@ -19,6 +20,7 @@ class AirQueueTest {
         },
         onBusy = { log += "busy" },
         onFree = { log += "free" },
+        onReading = { id, text -> reading = id to text },
     )
 
     private fun start(name: String, id: String) {
@@ -111,5 +113,39 @@ class AirQueueTest {
         queue.line("だめ")
         queue.clip(File("a"))
         assertEquals("a", log.last())
+    }
+
+    @Test
+    fun `the line being read is told as it changes`() {
+        queue.start()
+        queue.line("一")
+        queue.line("二")
+        assertEquals("一", reading?.second)
+        val first = reading!!.first
+        assertTrue(queue.isReading(first))
+        end("一")
+        assertEquals("二", reading?.second)
+        assertFalse(queue.isReading(first))
+    }
+
+    @Test
+    fun `a lost engine drops its lines and what waits goes on with the next one`() {
+        queue.start()
+        queue.line("途中")
+        queue.clip(File("a"))
+        onAir.clear()
+        queue.engineLost()
+        assertTrue(queue.isBusy)
+        assertEquals(listOf("busy", "途中"), log)
+        queue.start()
+        assertEquals("a", log.last())
+        end("a")
+        assertFalse(queue.isBusy)
+        // With nothing waiting the talk isn't held.
+        queue.line("また途中")
+        onAir.clear()
+        queue.engineLost()
+        assertFalse(queue.isBusy)
+        assertEquals("free", log.last())
     }
 }

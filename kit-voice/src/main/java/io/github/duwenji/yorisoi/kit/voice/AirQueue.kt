@@ -11,6 +11,7 @@ import java.io.File
  *
  * @param say hands a line to the engine; false when it was refused
  * @param play starts a clip; its end is told by [ended]
+ * @param onReading the line the engine is to read now, or next, has changed: for watching that it ends
  * @param onBusy called when the first of a run is about to start
  * @param onFree called when the last of a run has ended
  */
@@ -19,6 +20,7 @@ internal class AirQueue(
     private val play: (id: String, file: File) -> Unit,
     private val onBusy: () -> Unit,
     private val onFree: () -> Unit,
+    private val onReading: (id: String, text: String) -> Unit = { _, _ -> },
 ) {
     private sealed interface Item {
         class Line(val text: String) : Item
@@ -26,8 +28,9 @@ internal class AirQueue(
     }
 
     private val waiting = ArrayDeque<Item>()
-    /** Lines handed to the engine and not finished yet; a late callback for a stopped one finds nothing. */
-    private val lines = mutableSetOf<String>()
+    /** Lines handed to the engine and not finished yet, by id; a late callback for a stopped one finds nothing. */
+    private val lines = linkedMapOf<String, String>()
+    private var reading: String? = null
     private var clip: Pair<String, File>? = null
     private var nextId = 0
     private var started = false
@@ -60,13 +63,29 @@ internal class AirQueue(
     /** The line or clip [id] has ended, or failed. */
     @Synchronized
     fun ended(id: String?) {
-        if (clip?.first == id) clip = null else if (!lines.remove(id)) return
+        if (clip?.first == id) clip = null else if (lines.remove(id) == null) return
         pump()
     }
 
     /** Whether the clip [id] is still the one to play, not stopped meanwhile. */
     @Synchronized
     fun isCurrentClip(id: String): Boolean = clip?.first == id
+
+    /** Whether the engine still has [id] to read first. */
+    @Synchronized
+    fun isReading(id: String): Boolean = lines.keys.firstOrNull() == id
+
+    /** The engine is lost: what it had is dropped, and what waits stays until the next [start]. */
+    @Synchronized
+    fun engineLost() {
+        started = false
+        lines.clear()
+        reading = null
+        if (busy && clip == null && waiting.isEmpty()) {
+            busy = false
+            onFree()
+        }
+    }
 
     /** Drops everything; the caller silences the engine and the player. */
     @Synchronized
@@ -91,7 +110,7 @@ internal class AirQueue(
                 is Item.Line -> {
                     waiting.removeFirst()
                     val id = (++nextId).toString()
-                    lines += id
+                    lines[id] = next.text
                     if (!say(id, next.text)) lines -= id
                 }
                 is Item.Clip -> {
@@ -102,6 +121,11 @@ internal class AirQueue(
                     play(id, next.file)
                 }
             }
+        }
+        val first = lines.entries.firstOrNull()
+        if (first?.key != reading) {
+            reading = first?.key
+            first?.let { onReading(it.key, it.value) }
         }
         if (busy && clip == null && lines.isEmpty() && waiting.isEmpty()) {
             busy = false

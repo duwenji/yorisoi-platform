@@ -587,6 +587,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** The phone cannot read Japanese aloud, so it would read the guide in another language. */
     val voiceMissing: StateFlow<Boolean> = app.speaker.voiceMissing
 
+    /** The phone's voice doesn't answer; [recheckVoice] tries it once more (platform REQ-LANGUAGES F-35). */
+    val voiceStuck: StateFlow<Boolean> = app.speaker.voiceStuck
+
     /** Back from the voice settings, the Japanese voice may be there now. */
     fun recheckVoice() = app.speaker.recheck()
 
