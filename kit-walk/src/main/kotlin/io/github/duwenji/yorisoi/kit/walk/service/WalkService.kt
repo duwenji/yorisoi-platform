@@ -1269,7 +1269,7 @@ class WalkService : LifecycleService() {
         app.songs.played(song)
         app.diagnostics.event("song", "song" to song.id, "points" to app.songs.points(song, timeOfDay, songWeather))
         // Without the AI (or past its hour's limit), the fixed word, not a call that can only fail (REQ-KOYOMI F-43).
-        val intro = if (aiReady()) app.narration.aiLine(TalkEvent.Chat(ChatTopic.SONG, song.title), s, weather) else null
+        val intro = if (aiReady()) app.narration.aiLine(TalkEvent.Chat(ChatTopic.SONG, song.title, songNote = song.note), s, weather) else null
         if (intro != null) {
             speakLine(intro)
         } else {

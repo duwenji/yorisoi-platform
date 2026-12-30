@@ -88,6 +88,7 @@
     {
       "id": "momiji",
       "title": "紅葉",
+      "note": "明治44年（1911）の小学校の唱歌。作詞は高野辰之（たかのたつゆき）、作曲は岡野貞一（おかのていいち）。",
       "seasons": ["autumn"],
       "timesOfDay": ["day", "evening"],
       "weather": [],
@@ -115,6 +116,7 @@
 | `credit` | string | ○ | 「このアプリについて」に出す一文（N-7） |
 | `songs[].id` | string | ○ | 曲の ID。`^[a-z0-9-]{2,40}$`。前回・今回流した曲を覚えるのに使う |
 | `songs[].title` | string | ○ | 題名。前置き（F-24）と「このアプリについて」に使う |
+| `songs[].note` | string | | 曲の紹介の事実。改行なし・80 字まで。運営が書き、出どころを `songs/catalog.yaml` のコメントに残す。前置き（F-24）の材料として AI に渡す。ない・長すぎる・改行があるときは、題名だけで前置きを作る |
 | `songs[].seasons` | string[] | ○ | `spring`・`summer`・`autumn`・`winter`・`all` の 1 つ以上 |
 | `songs[].timesOfDay` | string[] | ○（空でもよい） | 合う時間帯。`morning`・`day`・`evening`・`night`。空ならどの時間帯でも |
 | `songs[].weather` | string[] | ○（空でもよい） | 合う天気。`clear`・`cloudy`・`rain`・`snow`。空ならどの天気でも |
@@ -137,7 +139,7 @@ yorisoi-console の `songs/` に置きます。週ごとのタイルの作り直
 | 段 | 内容 |
 |---|---|
 | 1. 音符 | `songs/scores/{id}.ly` に LilyPond でメロディだけを置く。Wikipedia から取った曲は記事の版（`oldid`）を、スキャンから読み取った曲は元のスキャンを、ファイルの頭に書く。原曲（初出の楽譜）と照らし、今の編曲は使わない（R-6） |
-| 2. 一覧の元 | `songs/catalog.yaml` に、題名・季節・時間帯・天気・権利（作詞者・作曲者と亡くなった年・元にした楽譜・確かめた日と人）を書く |
+| 2. 一覧の元 | `songs/catalog.yaml` に、題名・紹介の事実（`note` と出どころ）・季節・時間帯・天気・権利（作詞者・作曲者と亡くなった年・元にした楽譜・確かめた日と人）を書く |
 | 3. 確かめ | 道具が、作詞者・作曲者の亡くなった年が 1967 年以前（または作者不詳の文部省唱歌）か、長さ・大きさが範囲内かを確かめる。外れたら止まる（D-14） |
 | 4. 音にする | 道具が LilyPond で MIDI にし（Docker）、音符を数式の音色で鳴らし（S-5）、ffmpeg で M4A にする（Docker） |
 | 5. 上げる | `songs/v1/audio/` に音を上げ、最後に `catalog.json` を上げる。一覧から消えた曲の音は消す。CloudFront の `/songs/v1/catalog.json` を無効化する |
