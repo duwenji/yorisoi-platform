@@ -15,7 +15,7 @@ class EngineLinkTest {
         later = { ms, action -> timers += clock + ms to action },
         now = { clock },
         onUp = { log += "up" },
-        onDown = { log += "down($it)" },
+        onDown = { log += "down" },
     )
 
     /** Lets [ms] pass, running what comes due, in order. */
@@ -57,7 +57,7 @@ class EngineLinkTest {
         link.start()
         pass(60_000)
         assertEquals(listOf(1, 2, 3), connected)
-        assertEquals(listOf("down(false)"), log)
+        assertEquals(listOf("down"), log)
         // Nothing to say: nothing is tried.
         pass(600_000)
         assertEquals(3, connected.size)
@@ -68,20 +68,20 @@ class EngineLinkTest {
         // Just tried: not at every line.
         link.wanted()
         assertEquals(4, connected.size)
-        assertEquals(listOf("down(false)"), log)
+        assertEquals(listOf("down"), log)
         link.wanted(soon = true)
         link.answered(5, true)
-        assertEquals(listOf("down(false)", "up"), log)
+        assertEquals(listOf("down", "up"), log)
     }
 
     @Test
-    fun `a device without an engine is given up soon`() {
+    fun `an engine that says it cannot be used is tried again after a pause`() {
         link.start()
         repeat(3) {
             link.answered(connected.last(), false)
             pass(EngineLink.PAUSE_MS)
         }
-        assertEquals(listOf("down(true)"), log)
+        assertEquals(listOf("down"), log)
         assertEquals(listOf(1, 2, 3), connected)
     }
 

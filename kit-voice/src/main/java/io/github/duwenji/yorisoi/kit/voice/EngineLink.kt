@@ -10,14 +10,14 @@ package io.github.duwenji.yorisoi.kit.voice
  *
  * @param connect lets go of the engine before and connects a new one, whose answer comes to [answered]
  * @param later runs something after so many milliseconds
- * @param onDown given up; true when the last one said it can't be used (no engine on the device), false when it said nothing
+ * @param onDown given up for now
  */
 internal class EngineLink(
     private val connect: (id: Int) -> Unit,
     private val later: (ms: Long, action: () -> Unit) -> Unit,
     private val now: () -> Long,
     private val onUp: () -> Unit,
-    private val onDown: (noEngine: Boolean) -> Unit,
+    private val onDown: () -> Unit,
 ) {
     var isUp = false
         private set
@@ -39,7 +39,7 @@ internal class EngineLink(
     fun answered(id: Int, ok: Boolean) {
         if (id != this.id || isUp) return
         if (!ok) {
-            if (trying) failed(noEngine = true)
+            if (trying) failed()
             return
         }
         isUp = true
@@ -58,16 +58,16 @@ internal class EngineLink(
         tries++
         val mine = ++id
         connect(mine)
-        later(ANSWER_MS) { if (mine == id && trying) failed(noEngine = false) }
+        later(ANSWER_MS) { if (mine == id && trying) failed() }
     }
 
-    private fun failed(noEngine: Boolean) {
+    private fun failed() {
         trying = false
         failedAt = now()
         if (isDown) return
         if (tries >= TRIES) {
             isDown = true
-            onDown(noEngine)
+            onDown()
             return
         }
         val mine = id
@@ -77,7 +77,8 @@ internal class EngineLink(
     companion object {
         /** An engine answers in a few seconds, even right after the device starts. */
         const val ANSWER_MS = 15_000L
-        const val PAUSE_MS = 1_000L
+        /** An engine that has just died needs a moment before it can be connected again. */
+        const val PAUSE_MS = 4_000L
         const val TRIES = 3
         const val AGAIN_MS = 60_000L
     }
