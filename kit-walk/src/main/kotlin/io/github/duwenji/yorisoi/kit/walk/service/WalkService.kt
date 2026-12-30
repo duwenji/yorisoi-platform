@@ -1269,7 +1269,7 @@ class WalkService : LifecycleService() {
         app.songs.played(song)
         app.diagnostics.event("song", "song" to song.id, "points" to app.songs.points(song, timeOfDay, songWeather))
         // Without the AI (or past its hour's limit), the fixed word, not a call that can only fail (REQ-KOYOMI F-43).
-        val intro = if (aiReady()) app.narration.aiLine(TalkEvent.Chat(ChatTopic.SONG, song.title, songNote = song.note), s, weather) else null
+        val intro = if (aiReady()) app.narration.aiLine(TalkEvent.Chat(ChatTopic.SONG, song.titleIn(), songNote = song.note), s, weather) else null
         if (intro != null) {
             speakLine(intro)
         } else {
@@ -1279,7 +1279,7 @@ class WalkService : LifecycleService() {
                 "autumn" -> localized("秋", "autumn", "秋", "가을")
                 else -> localized("冬", "winter", "冬", "겨울")
             }
-            speakLine(app.prompts.render(WalkPrompts.Fallback.of(WalkPrompts.Fallback.SONG, Languages.current), mapOf("season" to season, "title" to song.title)))
+            speakLine(app.prompts.render(WalkPrompts.Fallback.of(WalkPrompts.Fallback.SONG, Languages.current), mapOf("season" to season, "title" to song.titleIn())))
         }
         lifecycleScope.launch {
             app.speaker.speaking.first { !it }
