@@ -499,7 +499,10 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
                  { "as": "card", "source": ["kamakura#daibutsu-photo", "builtin:commons-photo"] } ] },
   { "id": "temple-news", "trigger": { "type": "event", "event": "tick" },
     "present": [ { "as": "speak", "source": ["builtin:studio"],
-                   "params": { "categories": ["shrine-temple", "event"], "prelude": "by-the-way" } } ] }
+                   "params": { "categories": ["shrine-temple", "event"], "prelude": "by-the-way" } } ] },
+  { "id": "hananohi", "trigger": { "type": "spot", "osm": "node/13971355059", "name": "花の碑" },
+    "narration": "add",
+    "present": [ { "as": "song", "song": "hana" } ] }
 ]
 ```
 
@@ -514,6 +517,7 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 | `repeat` | `oncePerWalk`（既定）/ `oncePerDay` / `once`（その端末で 1 度だけ） |
 | `activities` | 任意。このきっかけを出す過ごし方（[過ごし方](#過ごし方activities)の 1〜3 個、重ねない、チャンネルの `activities` の中から）。書かなければ、チャンネルのすべての過ごし方で出す。同じ場所に過ごし方ごとのきっかけを並べれば、半径や素材を過ごし方ごとに変えられる（REQ-CHANNEL-CONTROLS D-12） |
 | `present` | 見せ方と素材の組（1〜4 個）。上から順に出す。素材は `resource`（同梱の素材 1 つ）か `source`（素材提供者への参照の候補、下表）のどちらかで指す。`sheet` は `resources`（同梱）か `sources`（参照の候補の配列を並べる）で複数の素材を並べられる |
+| `present[].song` | `as` が `song` のときだけで、必須。運営が配る季節の歌の ID（[API-SONGS](API-SONGS.md) の `songs[].id`）。素材（`resource`・`source` など）と `params` は書けない（[場所と結んだ歌](#場所と結んだ歌)） |
 | `present[].params` | 任意。`source` の候補に並べた組み込みの素材提供者への指示（API-MATERIALS I-8）。その素材提供者が[宣言した指示](API-MATERIALS.md#組み込みの素材提供者)だけを書ける（`builtin:studio` の `categories`・`prelude`、`builtin:note` の `prelude` など）。宣言にない指示・値は拒む（`bad_cue`） |
 
 `source` の書き方（API-MATERIALS「参照の書き方」）:
@@ -563,12 +567,24 @@ ECOSYSTEM E-24 のとおり、実装するアプリを作ると決めた過ご�
 | `sheet`（解説の画面） | すべて | 自動では開かない。カード・通知からアプリ利用者がタップしたときだけ開く。開いても映像は自動で再生しない | 同左 | 第 1 段（`audio` は第 2 段、`video` は第 3 段） |
 | `play`（録音の再生） | `audio` | ○ | ○ | 第 2 段 |
 | `ambient`（背景音として流す） | `audio`（ループ） | ○ | ○ | 第 2 段 |
+| `song`（運営の季節の歌を流す） | なし（`song` に曲の ID を書く） | ○ | ○ | 段に数えない |
 | `fullscreen`（全画面） | `image`・`video` | **出さない** | アプリ利用者がタップしたときだけ。再生中に歩き出したら一時停止し、「立ち止まって見てください」と出す | 第 1 段（`image`）、第 3 段（`video`） |
 
 - 映像は `sheet` と `fullscreen` でしか出せない（どちらもアプリ利用者のタップが必要）。映像を使うかどうか自体はチャンネルが決める（M-2）
 - `play` は読み上げと同じく、ほかのアプリの音楽を小さくし、背景音を 2 割に下げる。天気の急変・日の入りの案内が来たら止めて先に流し、再開はしない（カードから再生し直せる）
 - `ambient` の再生は、アプリ利用者の背景音の設定（オン・オフ、音量、イヤホンのときだけ）に従う。`mood.sound` より優先する
 - 配色・絵（テーマ）を素材で変える見せ方は、まだ定めない（[未決事項](#未決事項リスク) No.6）
+
+#### 場所と結んだ歌
+
+歌碑など、曲とつながりのある場所で、話のあとに運営の季節の歌を流す見せ方（`"as": "song"`）。
+
+- 使えるのは、特定のスポットのきっかけ（`osm`）と `point` だけ。1 つのきっかけに 1 つで、`present` の最後に置く
+- 歌の前に話すものが要る。`narration` を `add` にして AI の解説のあとに流すか、ほかの見せ方のあとに置く
+- 1 チャンネルのきっかけで指す曲は、重なりを除いて 10 曲まで
+- 上の決まりに合わないものと、ID の形の誤り（英小文字・数字・`-` の 2〜40 文字でないもの）は、`bad_cue` で拒む
+- `requires.features` に `present:song` はない。歌は利用者の設定で切れるので、歌がないと成り立たないチャンネルにはしない
+- `song` を知らないアプリは、この見せ方だけを飛ばす。ほかに見せ方がなければ、きっかけがないものとして扱う（[アプリでの知らない値](#アプリでの知らない値)）
 
 ### 審査で確かめること（素材・きっかけ）
 
@@ -693,6 +709,7 @@ API-CHANNEL-LIST の `package_rejected` の詳細の理由。審査用の道具�
 | V-31 | `agent` の知らない値・`scenes` にない場面か `spot`・`story` を含む `paths`・形の誤った `sources` と `skip`・数と長さを超える値を、審査で拒む（`bad_value`）。アプリは知らない `mode`・`web` を `off` とし、知らない場面とそれを含む `paths` を使わない。今の項目（`talk.events`・`talk.level`）で使えない場面を書いたもの、準備しないチャンネル（`talk.level` が `quiet`、または `chat` と `spot` がどちらも偽）の `plan` は、審査で警告にする（AGENT A-9） |
 | V-32 | `spots.skip` の特定のスポットの形の誤り・51 個以上・同じ `osm` の重なり、外したスポットを指すきっかけと素材集の素材を、審査で拒む（`bad_value`）。アプリは外したスポットを、種類で外したスポットと同じ場面で使わない（REQ-CHANNEL-CONTROLS F-4〜F-6） |
 | V-33 | `name` のない地点のきっかけに `builtin:ai-guide` を書いたもの、`activities` の誤り（空・重なり・4 個以上・チャンネルにない過ごし方・知らない値）を、審査で拒む。アプリは `activities` に自分の過ごし方がないきっかけを出さない（REQ-CHANNEL-CONTROLS D-10・D-12） |
+| V-34 | 場所と結んだ歌（`"as": "song"`）で、`spot`・`point` でないきっかけ、題材を問わないきっかけ、2 つ以上、最後でない位置、前に話すものがないもの、素材や `params` を書いたもの、ID の形の誤り、1 チャンネルで 11 曲以上を拒む（`bad_cue`）。`song` を知らないアプリでは、ほかの見せ方だけが出る |
 
 ## 互換性方針・移行メモ
 
