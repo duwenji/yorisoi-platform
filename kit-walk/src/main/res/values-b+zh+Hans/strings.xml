@@ -17,7 +17,7 @@
     <string name="channel">频道</string>
     <string name="notice_location_off">设备的位置信息已关闭，无法获取当前位置。点按打开设置</string>
     <string name="notice_voice_missing">设备上没有中文朗读语音，导览无法用中文朗读。点按添加语音</string>
-    <string name="notice_voice_stuck">设备的朗读功能没有响应，无法播放语音。讲解内容可在屏幕上阅读。点按重新连接</string>
+    <string name="notice_voice_stuck">朗读功能没有响应，没有声音。讲解可在屏幕上阅读。点按重新连接</string>
     <string name="notice_operator_ai_missing">此版本无法使用运营方的 AI，因此以简易解说运行。点按进入设置</string>
     <string name="notice_key_missing">尚未设置 AI 的 API 密钥，因此以简易解说运行。点按进入设置</string>
     <string name="notice_quota_used_up">今天运营方 AI 的次数已用完。在日期变更之前，将用固定的语句导览。点按进入设置</string>

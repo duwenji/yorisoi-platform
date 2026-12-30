@@ -142,8 +142,10 @@ class Speaker(context: Context, locale: Locale = Locale.JAPAN) {
     }
 
     /** Given up for now: what waits is let go unread, and the talk goes on as text. */
-    private fun engineDown(noEngine: Boolean) {
+    private fun engineDown() {
         down = true
+        // The engine's "can't be used" doesn't tell: it says so too when one that is there has just died.
+        val noEngine = connecting?.engines.isNullOrEmpty()
         if (noEngine) _voiceMissing.value = true else _voiceStuck.value = true
         trouble(if (noEngine) "none" else "down")
         queue.start()
