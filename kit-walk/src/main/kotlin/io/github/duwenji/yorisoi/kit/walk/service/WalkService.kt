@@ -1313,16 +1313,17 @@ class WalkService : LifecycleService() {
         }
     }
 
-    /** Why a cue's song can't play now, or null when it can: as [songBlock], without the gap and the choice of a song (F-42). */
+    /**
+     * Why a cue's song can't play now, or null when it can: as [songBlock], without the gap, the choice of a song and
+     * the spots near (F-42). In a town some spot always is, and none is lost: after the cue's talk the others wait for
+     * the gap between spots anyway, longer than a song, and one with a cue is kept for a while after it is passed.
+     */
     private fun placeSongBlock(s: WalkSession, station: Station): SongBlock? = when {
         !app.settings.settings.value.playSongs -> SongBlock.OFF
         TalkEventKind.SONG !in station.events || app.stations.current.value.key != station.key -> SongBlock.CHANNEL
         TalkLevel.of(station.talkLevel) == TalkLevel.QUIET -> SongBlock.QUIET
-        else -> SongMoment.blockAtPlace(s.songsPlayed) ?: when {
-            !app.songPlayer.mayPlay(pauseOthers()) -> if (inCall()) SongBlock.CALL else SongBlock.OTHER_AUDIO
-            spotSoon(s, station) -> SongBlock.SPOT_SOON
-            else -> null
-        }
+        else -> SongMoment.blockAtPlace(s.songsPlayed)
+            ?: if (app.songPlayer.mayPlay(pauseOthers())) null else if (inCall()) SongBlock.CALL else SongBlock.OTHER_AUDIO
     }
 
     /** Whether a song may pause another app's music or video (platform REQ-NEARBY-TALK F-26, D-17). */
