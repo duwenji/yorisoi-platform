@@ -115,6 +115,11 @@ data class Cue(
     val gapMin: Int? = null,
     /** The ways of going the cue is for; null for all the channel's (REQ-CHANNEL-CONTROLS D-12). An app fires it only for its own. */
     val activities: Set<Activity>? = null,
+    /**
+     * The operator's song to play once what the cue says is over, by its id in the song catalog (API-CHANNEL-PACKAGE
+     * `{ "as": "song" }`, API-SONGS), or null. Kept apart from [present]: it has no material and no producer.
+     */
+    val song: String? = null,
 ) {
     /** Whether an app for [activity] fires this cue. */
     fun firesFor(activity: Activity): Boolean = activities == null || activity in activities
@@ -122,7 +127,7 @@ data class Cue(
     val isTick: Boolean get() = trigger == Trigger.Event(CueEvent.TICK)
 
     /** Whether every candidate is a producer fetched by area (`builtin:studio`, `builtin:note`): counted by its own kind's rule, not [repeat]. */
-    val areaOnly: Boolean get() = present.all { it.areaOnly }
+    val areaOnly: Boolean get() = present.isNotEmpty() && present.all { it.areaOnly }
 }
 
 /**
@@ -156,6 +161,12 @@ internal object CueReader {
     const val MAX_COLLECTIONS = 30
     const val MAX_SELECTORS = 5
     const val MAX_GAP_MIN = 60
+    /** The different songs a channel's cues may name (API-CHANNEL-PACKAGE「見せ方」): each is kept on the device ahead. */
+    const val MAX_SONGS = 10
+
+    /** The presentation that plays one of the operator's songs; read apart from [PresentAs], which shows material. */
+    private const val AS_SONG = "song"
+    private val SONG_ID = Regex("[a-z0-9-]{2,40}")
 
     private val CUE_ID = Regex("[a-z0-9-]{1,40}")
     private val ALIAS = Regex("[a-z0-9-]{1,20}")
@@ -183,6 +194,8 @@ internal object CueReader {
         cues.groupBy { it.id }.values.firstOrNull { it.size > 1 }?.let { reject(RejectCode.BAD_CUE, "cue id \"${it[0].id}\" twice") }
         val anySpot = cues.count { it.trigger is Trigger.AnySpot }
         if (anySpot > MAX_ANY_SPOT_CUES) reject(RejectCode.BAD_CUE, "$anySpot cues for any spot (max $MAX_ANY_SPOT_CUES)")
+        val songs = cues.mapNotNull { it.song }.toSet()
+        if (songs.size > MAX_SONGS) reject(RejectCode.BAD_CUE, "${songs.size} songs (max $MAX_SONGS)")
 
         val off = readShorthands(json, lenient)
         // Every declared selector must be used by some cue (once the cues an app left out are gone,
@@ -268,24 +281,45 @@ internal object CueReader {
             ?: Repeat.ONCE_PER_WALK
         val present = c.list("present", RejectCode.BAD_CUE).objects("$id present", RejectCode.BAD_CUE)
         if (present.size !in 1..4) reject(RejectCode.BAD_CUE, "$id: ${present.size} presentations (1..4)")
-        val presentations = present.mapNotNull { p ->
+        val song = readSong(id, present, trigger)
+        val presentations = (if (song == null) present else present.dropLast(1)).mapNotNull { p ->
             try {
                 readPresentation(id, p, resources, collections, selectors, lenient)
             } catch (e: UnknownValue) {
                 if (lenient) null else throw e
             }
         }
-        if (presentations.isEmpty()) unknownValue(RejectCode.BAD_CUE, "$id: no presentation this app knows")
+        // A song follows something said: the AI's narration (`narration: add`) or another presentation.
+        if (song != null && present.size == 1 && narration != NarrationMode.ADD) reject(RejectCode.BAD_CUE, "$id: a song alone, with nothing said before it")
+        if (presentations.isEmpty() && !(song != null && narration == NarrationMode.ADD)) unknownValue(RejectCode.BAD_CUE, "$id: no presentation this app knows")
         val asksAi = presentations.any { p -> p.items.flatten().contains(Reference.BuiltIn(BuiltInProducers.AI_GUIDE.id)) }
         if (asksAi && narration != null) reject(RejectCode.BAD_CUE, "$id: a cue that asks builtin:ai-guide can't also set narration")
         // The AI needs to know what a point is to tell of it (REQ-CHANNEL-CONTROLS D-10). An app reading one without a name
         // has the AI's narration come to nothing there, and goes on to the next candidate.
         if (!lenient && asksAi && trigger is Trigger.Point && trigger.name == null) reject(RejectCode.BAD_CUE, "$id: a point cue that asks builtin:ai-guide needs a name")
         val activities = readActivities(id, c, lenient)
-        val cue = Cue(id, trigger, narration, repeat, presentations, gapMin, activities)
+        val cue = Cue(id, trigger, narration, repeat, presentations, gapMin, activities, song)
         // Producers fetched by area count what they read out by their own rule (API-MATERIALS P-8).
         if (tick && cue.areaOnly && c.has("repeat")) reject(RejectCode.BAD_CUE, "$id: a tick cue of producers fetched by area has no repeat")
         return cue
+    }
+
+    /**
+     * The song of a cue's `{ "as": "song", "song": "<id>" }`, or null without one: at a spot or point only, one, and
+     * last. Whether the operator's catalog has it is the review's to check; the app passes over one it doesn't find.
+     */
+    private fun readSong(cue: String, present: List<JSONObject>, trigger: Trigger): String? {
+        val at = present.indices.filter { present[it].opt("as") == AS_SONG }
+        if (at.isEmpty()) return null
+        if (at.size > 1) reject(RejectCode.BAD_CUE, "$cue: ${at.size} songs (max 1)")
+        if (at[0] != present.lastIndex) reject(RejectCode.BAD_CUE, "$cue: the song must come last")
+        if (trigger !is Trigger.Spot && trigger !is Trigger.Point) reject(RejectCode.BAD_CUE, "$cue: a song is for a spot or point cue")
+        val p = present[at[0]]
+        listOf("resource", "resources", "source", "sources", "params").firstOrNull { p.optNullable(it) != null }
+            ?.let { reject(RejectCode.BAD_CUE, "$cue: a song takes no $it") }
+        val id = p.string("song", RejectCode.BAD_CUE)
+        if (!SONG_ID.matches(id)) reject(RejectCode.BAD_CUE, "$cue: song \"$id\"")
+        return id
     }
 
     /**
