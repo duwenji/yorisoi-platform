@@ -113,6 +113,7 @@ fun MainScreen(
     val error by viewModel.error.collectAsStateWithLifecycle()
     val locationOff by viewModel.locationOff.collectAsStateWithLifecycle()
     val voiceMissing by viewModel.voiceMissing.collectAsStateWithLifecycle()
+    val voiceStuck by viewModel.voiceStuck.collectAsStateWithLifecycle()
     val walking by viewModel.walking.collectAsStateWithLifecycle()
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val guideOpen by viewModel.guideOpen.collectAsStateWithLifecycle()
@@ -162,6 +163,7 @@ fun MainScreen(
         error?.let { add(MapNotice(it, null)) }
         if (locationOff) add(MapNotice(stringResource(R.string.notice_location_off), onOpenLocationSettings))
         if (voiceMissing) add(MapNotice(stringResource(R.string.notice_voice_missing), onOpenVoiceSettings))
+        if (voiceStuck) add(MapNotice(stringResource(R.string.notice_voice_stuck), viewModel::recheckVoice))
         if (!settings.isConfigured) {
             val text = if (settings.aiRoute == AiRoute.OPERATOR) {
                 stringResource(R.string.notice_operator_ai_missing)

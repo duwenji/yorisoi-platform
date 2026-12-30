@@ -17,6 +17,7 @@
     <string name="channel">Channel</string>
     <string name="notice_location_off">Location is off on this device, so where you are can\'t be found. Tap to open the settings</string>
     <string name="notice_voice_missing">This device has no English voice, so the guide won\'t be read in English. Tap to add a voice</string>
+    <string name="notice_voice_stuck">This device\'s text-to-speech isn\'t responding, so there is no voice. You can read the talk on the screen. Tap to try again</string>
     <string name="notice_operator_ai_missing">The operator\'s AI can\'t be used in this version, so a simple guide is used. Tap for the settings</string>
     <string name="notice_key_missing">No AI API key is set, so a simple guide is used. Tap for the settings</string>
     <string name="notice_quota_used_up">Today\'s calls to the operator\'s AI are used up. Until the date changes, fixed lines guide you. Tap for the settings</string>
