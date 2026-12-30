@@ -21,6 +21,9 @@ interface SongHost {
     /** The user lets the songs play (and whatever else the app asks of it, such as chats being on). */
     fun songsWanted(): Boolean
 
+    /** The songs the channel in use names in its cues (API-CHANNEL-PACKAGE「場所と結んだ歌」): kept in any season. */
+    fun songsNamed(): Set<String> = emptySet()
+
     /** A walk or ride is on: nothing is fetched then (platform REQ-NEARBY-TALK AS-1). */
     fun outingOn(): Boolean
 
@@ -43,10 +46,10 @@ class SongFetchWorker(context: Context, params: WorkerParameters) : CoroutineWor
         if (!host.songsWanted()) return Result.success()
         if (host.outingOn()) return Result.retry()
         if (!host.songs.refresh(force = host.songs.catalog == null)) return Result.retry()
-        Log.i(TAG, "Fetched ${host.songs.prefetch(stop = { host.outingOn() })} songs")
+        Log.i(TAG, "Fetched ${host.songs.prefetch(host.songsNamed()) { host.outingOn() }} songs")
         host.countSongs()
-        // Still none of the season (the network dropped, a sound didn't match): try again later.
-        return if (host.songsKeptNow() > 0) Result.success() else Result.retry()
+        // Still none of the season, or one the channel names isn't here (the network dropped, a sound didn't match): try again later.
+        return if (host.songsKeptNow() > 0 && !host.songs.lacks(host.songsNamed())) Result.success() else Result.retry()
     }
 
     companion object {
@@ -70,16 +73,17 @@ class SongFetchWorker(context: Context, params: WorkerParameters) : CoroutineWor
             .build()
 
         /**
-         * Once a day, and once soon when [kept] (the season's songs on the device) is none. Asked again whenever the
-         * settings change, so the network waited for follows [mobileData].
+         * Once a day, and once soon when [kept] (the season's songs on the device) is none, or when the
+         * channel names one that isn't there ([lacksNamed]). Asked again whenever the settings change, so the network
+         * waited for follows [mobileData], or the songs the channel names do.
          */
-        fun schedule(context: Context, kept: Int, mobileData: Boolean) {
+        fun schedule(context: Context, kept: Int, mobileData: Boolean, lacksNamed: Boolean = false) {
             val work = WorkManager.getInstance(context)
             OLD.forEach(work::cancelUniqueWork)
             val daily = PeriodicWorkRequestBuilder<SongFetchWorker>(1, TimeUnit.DAYS).setConstraints(constraints(mobileData))
                 .setInitialDelay(STARTUP_DELAY_MS, TimeUnit.MILLISECONDS).build()
             work.enqueueUniquePeriodicWork(DAILY, ExistingPeriodicWorkPolicy.UPDATE, daily)
-            if (kept > 0) return
+            if (kept > 0 && !lacksNamed) return
             // Tried again every 15 minutes, not doubling, so a long walk or ride doesn't push the fetch far past it.
             val first = OneTimeWorkRequestBuilder<SongFetchWorker>().setConstraints(constraints(mobileData))
                 .setInitialDelay(STARTUP_DELAY_MS, TimeUnit.MILLISECONDS)

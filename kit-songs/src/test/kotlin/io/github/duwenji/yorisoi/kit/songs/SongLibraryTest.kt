@@ -126,6 +126,20 @@ class SongLibraryTest {
     }
 
     @Test
+    fun `a song the channel names is fetched whatever its season, and one the catalog hasn't is passed over (AS-2)`() = runBlocking {
+        val lib = library()
+        lib.refresh()
+        val named = setOf("haru", "gone")
+        assertTrue(lib.lacks(named))
+        assertEquals(5, lib.prefetch(named))
+        assertNotNull(lib.fileOf(lib.named("haru")!!))
+        assertNull(lib.named("gone"))
+        assertFalse(lib.lacks(named))
+        // Still not one to pick for the season (autumn).
+        assertTrue((1..20).none { lib.pick(null, null, emptySet())?.id == "haru" })
+    }
+
+    @Test
     fun `fetching ahead stops between songs when asked, as when a walk starts (AS-1)`() = runBlocking {
         val lib = library()
         lib.refresh()

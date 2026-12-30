@@ -528,6 +528,7 @@ class WalkService : LifecycleService() {
             is TalkDecision.PointCue -> talk {
                 val shown = present(s, decision.fire, station)
                 show(s, decision.fire, shown, spotName = null)
+                if (shown.isNotEmpty()) songAfterCue(s, decision.fire, station)
                 // A point's narration has its more as a spot's does (platform REQ-NEARBY-TALK F-38).
                 (decision.fire.subject as? Subject.Point)?.let { keepMore(s, shown.withMore(), it.name, it.lat, it.lon) }
             }
@@ -1267,7 +1268,7 @@ class WalkService : LifecycleService() {
         s.songsPlayed++
         s.lastSongAt = now
         app.songs.played(song)
-        app.diagnostics.event("song", "song" to song.id, "points" to app.songs.points(song, timeOfDay, songWeather))
+        app.diagnostics.event("song", "song" to song.id, "why" to "season", "points" to app.songs.points(song, timeOfDay, songWeather))
         // Without the AI (or past its hour's limit), the fixed word, not a call that can only fail (REQ-KOYOMI F-43).
         val intro = if (aiReady()) app.narration.aiLine(TalkEvent.Chat(ChatTopic.SONG, song.titleIn(), songNote = song.note), s, weather) else null
         if (intro != null) {
@@ -1284,6 +1285,43 @@ class WalkService : LifecycleService() {
         lifecycleScope.launch {
             app.speaker.speaking.first { !it }
             if (session === s) app.songPlayer.play(file, pauseOthers())
+        }
+    }
+
+    /**
+     * The operator's song a cue names, once what the cue said has been read out (platform REQ-NEARBY-TALK F-42): the
+     * place is its reason, so neither the season nor the last walk's songs count, and no word goes before it. What
+     * keeps it from playing is asked then, not before the talk; one that can't play isn't played later.
+     */
+    private fun songAfterCue(s: WalkSession, fire: CueFire, station: Station) {
+        val id = fire.cue.song ?: return
+        lifecycleScope.launch {
+            app.speaker.speaking.first { !it }
+            if (session !== s) return@launch
+            val block = placeSongBlock(s, station)
+            val song = app.songs.named(id)
+            val file = song?.let(app.songs::fileOf)
+            if (block != null || song == null || file == null) {
+                app.diagnostics.event("song_unready", "reason" to (block ?: SongBlock.NO_SONG).json, "song" to id, "cue" to fire.key)
+                return@launch
+            }
+            s.songsPlayed++
+            s.lastSongAt = System.currentTimeMillis()
+            app.songs.played(song)
+            app.diagnostics.event("song", "song" to song.id, "why" to "cue", "cue" to fire.key)
+            app.songPlayer.play(file, pauseOthers())
+        }
+    }
+
+    /** Why a cue's song can't play now, or null when it can: as [songBlock], without the gap and the choice of a song (F-42). */
+    private fun placeSongBlock(s: WalkSession, station: Station): SongBlock? = when {
+        !app.settings.settings.value.playSongs -> SongBlock.OFF
+        TalkEventKind.SONG !in station.events || app.stations.current.value.key != station.key -> SongBlock.CHANNEL
+        TalkLevel.of(station.talkLevel) == TalkLevel.QUIET -> SongBlock.QUIET
+        else -> SongMoment.blockAtPlace(s.songsPlayed) ?: when {
+            !app.songPlayer.mayPlay(pauseOthers()) -> if (inCall()) SongBlock.CALL else SongBlock.OTHER_AUDIO
+            spotSoon(s, station) -> SongBlock.SPOT_SOON
+            else -> null
         }
     }
 
@@ -1351,6 +1389,7 @@ class WalkService : LifecycleService() {
             ))
             else -> speakLine(text, poi.name)
         }
+        fire?.let { songAfterCue(s, it, station) }
     }
 
     /** Keeps the more of [narration] of the place at [lat], [lon]; without any, what the last place had left goes (F-39). */

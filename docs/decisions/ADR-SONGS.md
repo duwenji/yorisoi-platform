@@ -133,7 +133,7 @@
 |---|---|---|---|---|
 | 1 | 選び方（SO-1〜SO-3）と記録（SO-22 の点） | kit-songs、API-SONGS AS-4、REQ-NEARBY-TALK F-23 | 次のアプリのリリース | 小 |
 | 2 | 曲の紹介（SO-4〜SO-6） | console の `songs/`、kit-songs、3 アプリのプロンプト | 一覧の配信と、次のアプリのリリース | 小〜中 |
-| 3 | 場所と曲（SO-7〜SO-13、SO-16〜SO-22。SO-7・SO-8・SO-18 の形式は API-CHANNEL-PACKAGE にある） | core-format、kit-walk、console の検査・エディタ・審査、channels | アプリのリリースのあとにチャンネルを申請 | 大 |
+| 3 | 場所と曲（SO-7〜SO-13、SO-16〜SO-22。SO-7・SO-8・SO-18 の形式は API-CHANNEL-PACKAGE、SO-9〜SO-12・SO-22 は REQ-NEARBY-TALK F-42・F-35、SO-16・SO-17 は API-SONGS にある） | core-format、kit-walk、console の検査・エディタ・審査、channels | アプリのリリースのあとにチャンネルを申請 | 大 |
 | 4 | チャンネルの好み（SO-14） | 段 3 と同じ所 | 段 3 の記録を見て、要ると分かったら | 中 |
 
 段 1 と段 2 は 1 回のリリースにまとめられる。段 3 は、アプリと管理システムの validator が対応してから、チャンネルを申請する。

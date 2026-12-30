@@ -337,6 +337,8 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
 
     override fun songsWanted(): Boolean = settings.settings.value.playSongs
 
+    override fun songsNamed(): Set<String> = stations.current.value.materials?.media?.songs.orEmpty()
+
     override fun outingOn(): Boolean = WalkService.walking.value
 
     override fun hereForNote(): Pair<Double, Double>? = spots.location.value?.let { it.latitude to it.longitude }
@@ -592,11 +594,12 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         songs = SongLibrary(File(filesDir, "songs"), profile.urls.spotTiles, profile.userAgent)
         songPlayer = SongPlayer(this)
         // The songs once a day, and at once while none of the season is on the device (REQ-KOYOMI F-40),
-        // on the network the settings allow (REQ-NEARBY-TALK F-33): at start and when those settings change.
+        // on the network the settings allow (REQ-NEARBY-TALK F-33): at start and when those settings change,
+        // or the songs the channel in use names in its cues (F-42).
         countSongs()
         appScope.launch {
-            settings.settings.map { it.playSongs to it.songsMobileData }.distinctUntilChanged().collect { (on, mobileData) ->
-                if (on) SongFetchWorker.schedule(this@WalkApplication, songsKept.value, mobileData)
+            combine(settings.settings, stations.current) { s, _ -> Triple(s.playSongs, s.songsMobileData, songsNamed()) }.distinctUntilChanged().collect { (on, mobileData, named) ->
+                if (on) SongFetchWorker.schedule(this@WalkApplication, songsKept.value, mobileData, songs.lacks(named))
             }
         }
         // Opened from its card, a studio's audio takes the place of a song, as the companion's lines do.

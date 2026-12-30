@@ -7,6 +7,8 @@ import io.github.duwenji.yorisoi.kit.geo.weather.Weather
 enum class SongBlock(val json: String) {
     /** The user turned songs off. */
     OFF("off"),
+    /** The user or the channel wants little talk, which leaves songs out (F-27). */
+    QUIET("quiet"),
     /** The channel doesn't play them (`talk.events.song`). */
     CHANNEL("channel"),
     /** Two this walk or ride already (F-23). */
@@ -17,7 +19,7 @@ enum class SongBlock(val json: String) {
     CALL("call"),
     /** Another app plays music or video and the user doesn't let a song pause it (F-26). */
     OTHER_AUDIO("other_audio"),
-    /** No song of the season, time and weather kept on the device (F-34). */
+    /** No song of the season, time and weather kept on the device, or not the one a cue names (F-34). */
     NO_SONG("no_song"),
     /** A spot would come to be said while the song plays (F-23). */
     SPOT_SOON("spot_soon"),
@@ -41,6 +43,9 @@ object SongMoment {
         played > 0 && now - lastAt < GAP_MS -> SongBlock.GAP
         else -> null
     }
+
+    /** The same for a song a channel's cue names at its place: it counts among the songs, but doesn't wait for the gap (F-42). */
+    fun blockAtPlace(played: Int): SongBlock? = SongBlock.COUNT.takeIf { played >= MAX_AN_OUTING }
 
     /** The catalog's word for [time], the time of day by the Sun as the AI is told (platform REQ-ENVIRONMENT F-2). */
     fun timeOfDay(time: TimeOfDay): String = when (time) {
