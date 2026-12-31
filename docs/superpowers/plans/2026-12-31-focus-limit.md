@@ -119,6 +119,6 @@ validator の試験は `MaterialsReviewTest` の `controls` の試験になら�
 
 - [ ] **Step 1:** SanpoGuide・CycleGuide・TabiGuide の `gradle/libs.versions.toml` を 2.149.0 に上げ、`tools/local-ci/check.sh` を通す
 - [ ] **Step 2:** 次のリリース（`docs/operations/release.md`）で 3 アプリを公開する
-- [ ] **Step 3:** `config.ts` の `appLongFocusVersions` に、公開した versionCode を書き、開発用、本番の順に配備する。サーバーは先に出してもよい（値がなければ、長い focus のチャンネルが使えないだけ）
+- [ ] **Step 3:** `config.ts` の `appLongFocusVersions` に、公開した versionCode を書き、開発用、本番の順に配備する。サーバーは先に出してもよい（値がなければ、長い focus のチャンネルが使えないだけ）。**この値を配備するまで、focus が 1,000 字を超えるチャンネルを申請・承認しない**（`minAppVersions` は承認のときの値のままなので、先に承認すると、版を上げて申請し直すまでどのアプリでも使えない）
 - [ ] **Step 4:** 開発用のリストに、focus が 1,001 字のチャンネルを載せ、新しい版で取り込め、1 つ前の版で「アプリの更新が必要」と出ることをエミュレータで確かめる
 - [ ] **Step 5:** 設計書の状態を「実装済み」にする
