@@ -6,7 +6,7 @@ package io.github.duwenji.yorisoi.core.format
  */
 enum class Slot(val path: String, val maxChars: Int) {
     GUIDE_PERSONA("prompts/guide/persona.md", 600),
-    GUIDE_FOCUS("prompts/guide/focus.md", 1000),
+    GUIDE_FOCUS("prompts/guide/focus.md", 2000),
     COMPANION_PERSONA("prompts/companion/persona.md", 600),
     COMPANION_TOPICS("prompts/companion/topics.md", 1000),
     EVENT_START("prompts/companion/events/start.md", 300),
@@ -32,4 +32,15 @@ enum class Slot(val path: String, val maxChars: Int) {
             TalkEventKind.PREVIEW, TalkEventKind.CHAT, TalkEventKind.SONG, TalkEventKind.CALENDAR, TalkEventKind.LOCAL_EVENT -> null
         }
     }
+}
+
+/**
+ * A `guide/focus` longer than older apps take. Such an app turns away the whole package (`slot_too_long`); the
+ * management system sets `minAppVersions` to the apps that read it (API-CHANNEL-PACKAGE).
+ */
+object LongFocus {
+    /** What apps took before the limit was [Slot.GUIDE_FOCUS]'s. */
+    const val OLD_MAX_CHARS = 1000
+
+    fun used(station: StationPackage): Boolean = (station.slots[Slot.GUIDE_FOCUS]?.charCount() ?: 0) > OLD_MAX_CHARS
 }

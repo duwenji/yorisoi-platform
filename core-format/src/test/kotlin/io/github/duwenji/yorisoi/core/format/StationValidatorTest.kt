@@ -3,6 +3,7 @@ package io.github.duwenji.yorisoi.core.format
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -240,6 +241,23 @@ class StationValidatorTest {
         // Each slot within its own limit, but together over the total.
         val allFull = Slot.entries.map { it.path to "あ".repeat(it.maxChars) }
         assertEquals(RejectCode.SLOT_TOO_LONG, rejected(files(manifest(), *allFull.toTypedArray())))
+    }
+
+    @Test
+    fun `the guide's focus takes 2000 characters, the companion's topics still 1000`() {
+        assertTrue(StationValidator.check(files(manifest(), Slot.GUIDE_FOCUS.path to "あ".repeat(2000)), StationOrigin.BUILT_IN) is StationCheck.Ok)
+        assertEquals(RejectCode.SLOT_TOO_LONG, rejected(files(manifest(), Slot.GUIDE_FOCUS.path to "あ".repeat(2001))))
+        assertEquals(RejectCode.SLOT_TOO_LONG, rejected(files(manifest(), Slot.COMPANION_TOPICS.path to "あ".repeat(1001))))
+    }
+
+    @Test
+    fun `a focus over 1000 characters needs an app that reads it`() {
+        fun used(chars: Int): Boolean {
+            val check = StationValidator.check(files(manifest(), Slot.GUIDE_FOCUS.path to "あ".repeat(chars)), StationOrigin.BUILT_IN)
+            return LongFocus.used((check as StationCheck.Ok).station)
+        }
+        assertFalse(used(1000))
+        assertTrue(used(1001))
     }
 
     @Test
