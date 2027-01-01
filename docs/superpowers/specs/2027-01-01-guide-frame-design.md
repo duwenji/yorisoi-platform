@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 対象 | platform（kit-geo・kit-walk・kit-llm・core-prompt・TALK-QUALITY ほか）と、SanpoGuide・TabiGuide・CycleGuide の解説の依頼・版上げ |
-| 状態 | 確認待ち |
+| 状態 | 承認済み。段 1 は実装済み（2.150.0）。段 2〜4 はこれから |
 
 ## 目的
 
