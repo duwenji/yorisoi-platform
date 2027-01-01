@@ -43,6 +43,18 @@ class AreaTalksTest {
     }
 
     @Test
+    fun `what was told from a text stays told after a channel without one, or with another, told of the place`() {
+        talks.said("town:一", "甲の話。", listOf("甲。"), 10)
+        talks.said("town:一", "素材のない話。", emptyList(), 20)
+        // What was told from the text is given, not what was told without one.
+        assertEquals("甲の話。", talks.before("town:一", listOf("甲。")))
+        talks.said("town:二", "二の話。", emptyList(), 15)
+        assertEquals("二", talks.choose(areas("一", "二"), emptySet()) { if (it.name == "一") listOf("甲。") else emptyList() }?.name)
+        talks.said("town:一", "乙の話。", listOf("乙。"), 30)
+        assertEquals("乙の話。", AreaTalks(file).before("town:一", listOf("甲。")))
+    }
+
+    @Test
     fun `an older or broken record is read as told without a text`() {
         file.writeText("""{"town:一":{"at":10,"text":"前の話。"},"town:二":{"at":20,"text":"二の話。","grounds":"x"}}""")
         val read = AreaTalks(file)

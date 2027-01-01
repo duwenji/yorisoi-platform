@@ -34,10 +34,15 @@ class AreaTalks(private val file: File) {
     @Synchronized
     fun before(key: String, grounds: List<String>): String? = talks[key]?.takeIf { told(key, grounds) }?.text
 
-    /** [text] was said of [key], told from the channel's texts [grounds]. */
+    /**
+     * [text] was said of [key], told from the channel's texts [grounds]. The texts told of before stay told, as the next
+     * channel may have none or others; what was told from a text isn't given up for what was told without one.
+     */
     @Synchronized
     fun said(key: String, text: String, grounds: List<String>, at: Long) {
-        talks[key] = Talk(at, text, grounds.mapTo(LinkedHashSet(), ::mark))
+        val old = talks[key]
+        val marks = old?.marks.orEmpty() + grounds.map(::mark)
+        talks[key] = Talk(at, if (grounds.isEmpty() && marks.isNotEmpty()) old!!.text else text, marks)
         if (talks.size > MAX) talks.entries.sortedBy { it.value.at }.take(talks.size - MAX).forEach { talks.remove(it.key) }
         write()
     }

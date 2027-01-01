@@ -36,6 +36,20 @@ class TalkLinesTest {
         assertEquals(emptyList<Topic>(), lines.bundle("2-2：途中だけ", 3))
     }
 
+    /** The check took out 「1-1：」, and the next topic was said and kept as the first (seen on the emulator, 2027-01-02). */
+    @Test
+    fun `a topic that is dropped doesn't give its place to the next`() {
+        val asked = listOf("土地", "チャンネル", "天気")
+        assertEquals(
+            listOf("チャンネル" to Topic(listOf("寺の話。")), "天気" to Topic(listOf("晴れ。", "寒い。"))),
+            lines.bundle("1-2：途中だけ。\n\n2-1：寺の話。\n\n3-1：晴れ。\n3-2：寒い。", asked),
+        )
+        assertEquals(listOf("チャンネル" to Topic(listOf("B", "C"))), lines.bundle("1：http://x\n2：B\n続き：C", asked))
+        // Without 「n-m：」, in the order they come; a number nobody asked for is left out.
+        assertEquals(listOf("土地" to Topic(listOf("A")), "チャンネル" to Topic(listOf("B"))), lines.bundle("1：A\n2：B", asked))
+        assertEquals(listOf("天気" to Topic(listOf("晴れ。"))), lines.bundle("3-1：晴れ。\n4-1：余り。", asked))
+    }
+
     @Test
     fun `reads chats or one reply as topics of one part when the AI didn't keep to the form`() {
         assertEquals(listOf(Topic(listOf("一つ目")), Topic(listOf("二つ目"))), lines.bundle("1：一つ目\n2：二つ目", 3))

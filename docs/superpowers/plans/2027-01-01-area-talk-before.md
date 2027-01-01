@@ -43,7 +43,7 @@
   - `AreaTalks.choose(areas: List<AreaRef>, skip: Set<String>, grounds: (AreaRef) -> List<String> = { emptyList() }): AreaRef?` — 今の `first` を置き換える。素材のある土地を先にするのは `grounds` が空でないことで決める
   - `AreaTalks.before(key: String, grounds: List<String>): String?` — 初めての土地なら null
   - `AreaTalks.said(key: String, text: String, grounds: List<String>, at: Long)`
-  - 3 つとも、`grounds` は渡す素材の文そのもの。ハッシュ（SHA-256 の先頭 16 文字）は `AreaTalks` の中で取り、JSON の `grounds` に配列で残す。前の一覧は置き換える
+  - 3 つとも、`grounds` は渡す素材の文そのもの。ハッシュ（SHA-256 の先頭 16 文字）は `AreaTalks` の中で取り、JSON の `grounds` に配列で残す。前の一覧に足す。`grounds` が空で前の一覧があれば、前の `text` を残す
 - Produces（kit-walk）: `WalkSession.KeptArea(id, name, credits, grounds: List<String>)`。既定値を付けない（渡し忘れをコンパイルで見つける）
 
 - [ ] **Step 1: 失敗する試験を書く**（`AreaTalksTest`）。土地は `AreaRef("way/$it", it, AreaRef.Kind.TOWN, emptyList())`、ファイルは `TemporaryFolder`
@@ -127,4 +127,14 @@ fun `an older or broken record is read as told without a text`() {
 
 ## 結果
 
-（タスク 3・4 のあとに書く）
+- **小台の試し直し（タスク 3）: 合格。** 1 回目は物語 2/3・重い誤り 2→3 で不合格。根拠の文を直した 2 回目は物語 3/3・重い誤り 3→0、危ない行動の促し 0
+- **エミュレータ（タスク 4）: 合格。** 柴又で、TabiGuide と CycleGuide の両方を確かめた
+
+  | アプリ | 経路 | 1 回目 | 2 回目 |
+  |---|---|---|---|
+  | TabiGuide | 休憩の長い話 | 資料が渡り、古い記録の文は渡らない。しるしが残る | 前に話した文が渡る |
+  | CycleGuide | 取り置きの雑談 | 同じ | 同じ |
+
+- **レビューで直したこと。** 素材のあるチャンネルとないチャンネルを行き来すると初めてに戻る誤りを、しるしを足していく形に直した
+- **エミュレータで見つけて直したこと。** CycleGuide の 2 回目で、土地の話の 1 段目が確かめで除かれ、次の話題（寺社の話）が土地の話として話され、記録にも残った。話題と返事を番号で結び付ける形にした（kit-companion の `TalkLines.bundle`）。この直しは単体テストで確かめ、エミュレータでは流し直していない
+- **残ったこと。** 2 回目の話は 1 回目とかなり重なる。「別の切り口で」の頼みが効ききらない。この計画の対象の外

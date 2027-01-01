@@ -20,7 +20,14 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
      * dropped; a later part that can't be said is skipped. A reply without 「n-m：」 is read as chats (「1：」, one
      * part each), and one without any marks as one topic (the AI didn't keep to the form: REQ-NEARBY-TALK F-40).
      */
-    fun bundle(reply: String, count: Int): List<Topic> {
+    fun bundle(reply: String, count: Int): List<Topic> = numbered(reply, count).map { it.second }.take(count)
+
+    /** The topics in [reply], each with what was [asked] for under its number: a dropped one doesn't give its place to the next. */
+    fun <T> bundle(reply: String, asked: List<T>): List<Pair<T, Topic>> =
+        numbered(reply, asked.size).mapNotNull { (n, topic) -> asked.getOrNull(n - 1)?.let { it to topic } }
+
+    /** The topics that can be said, with their numbers in [reply]; those of chats without 「n-m：」 in the order they come. */
+    private fun numbered(reply: String, count: Int): List<Pair<Int, Topic>> {
         val topics = linkedMapOf<Int, MutableMap<Int, StringBuilder>>()
         var current: StringBuilder? = null
         for (line in markedLines(reply).map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -34,12 +41,12 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
                 current?.append(if (MORE_MARK.containsMatchIn(line)) MORE.replace(line, "") else line)
             }
         }
-        if (topics.isEmpty()) return numberedWithMore(reply)?.take(count) ?: chats(reply, count).map { Topic(listOf(it)) }
-        return topics.values.mapNotNull { parts ->
+        if (topics.isEmpty()) return numberedWithMore(reply) ?: chats(reply, count).mapIndexed { i, chat -> i + 1 to Topic(listOf(chat)) }
+        return topics.entries.mapNotNull { (n, parts) ->
             val first = parts[1]?.toString()?.trim().orEmpty()
             if (first.isEmpty() || !usable(first)) return@mapNotNull null
-            Topic(parts.values.map { it.toString().trim() }.filter { it.isNotEmpty() && usable(it) })
-        }.take(count)
+            n to Topic(parts.values.map { it.toString().trim() }.filter { it.isNotEmpty() && usable(it) })
+        }
     }
 
     /**
@@ -79,7 +86,7 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
      * A bundle the AI wrote as 「1：」 with 「続き：」 for the parts after the first (asked for in 「1-1：」; seen on
      * 2026-12-03 in Chinese), or null when the reply has no 「続き：」 after a number.
      */
-    private fun numberedWithMore(reply: String): List<Topic>? {
+    private fun numberedWithMore(reply: String): List<Pair<Int, Topic>>? {
         val topics = mutableListOf<MutableList<StringBuilder>>()
         var more = false
         for (line in markedLines(reply).map { it.trim() }.filter { it.isNotEmpty() }) {
@@ -91,10 +98,10 @@ class TalkLines(private val usable: (String) -> Boolean = { true }) {
             }
         }
         if (!more) return null
-        return topics.mapNotNull { parts ->
+        return topics.withIndex().mapNotNull { (i, parts) ->
             val texts = parts.map { it.toString().trim() }
             if (texts.first().isEmpty() || !usable(texts.first())) return@mapNotNull null
-            Topic(texts.filter { it.isNotEmpty() && usable(it) })
+            i + 1 to Topic(texts.filter { it.isNotEmpty() && usable(it) })
         }
     }
 

@@ -765,20 +765,20 @@ class WalkService : LifecycleService() {
             val place = if (area != null && basis != null) placeVars(area, basis) else null
             val line = app.narration.aiLine(TalkEvent.Chats(topics, now, place), s, weather) ?: return
             // Topics of a few parts each (platform TALK-QUALITY S-2), reviewed as a whole before they are kept (S-7).
-            val made = app.guides.lines.bundle(CueShow.textOf(line).orEmpty(), topics.size)
+            val made = app.guides.lines.bundle(CueShow.textOf(line).orEmpty(), topics)
             val credit = creditLine(line)
             val kept = if (area != null && basis != null) WalkSession.KeptArea(area.key, area.name, basis.credits, basis.texts) else null
             if (area != null && basis != null && basis.grounds.isNotEmpty()) app.diagnostics.event("place_grounds", "id" to area.key, "grounds" to basis.groundsLog())
             // Not chosen again on this walk while it is kept (F-15).
-            if (kept != null) s.areasTalked += kept.id
+            if (kept != null && made.any { it.first == ChatTopic.PLACE }) s.areasTalked += kept.id
             s.keepChats(
-                made.zip(topics) { t, topic ->
+                made.map { (topic, t) ->
                     WalkSession.KeptChat(t.parts.first(), topic, credit, now, t.parts.drop(1), area = kept?.takeIf { topic == ChatTopic.PLACE })
                 },
             )
             app.diagnostics.event(
                 "kept_made", "topics" to topics.joinToString(",") { it.name }, "count" to made.size,
-                "parts" to made.joinToString(",") { it.parts.size.toString() },
+                "parts" to made.joinToString(",") { it.second.parts.size.toString() },
             )
         } finally {
             s.makingChats = false
