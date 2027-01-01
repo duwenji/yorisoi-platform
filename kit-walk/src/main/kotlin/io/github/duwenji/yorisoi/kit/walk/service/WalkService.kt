@@ -3,6 +3,7 @@ package io.github.duwenji.yorisoi.kit.walk.service
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.flow.drop
+import io.github.duwenji.yorisoi.core.format.material.BuiltInProducers
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
 import io.github.duwenji.yorisoi.kit.ui.AppLanguageSetting
@@ -671,8 +672,9 @@ class WalkService : LifecycleService() {
             research?.join()
             if (session !== s || poi.id in s.talkedAbout) return@launch
             try {
-                app.narration.spotGuide(poi, distanceM)
-                app.diagnostics.event("guide_ahead", "spot" to poi.name)
+                // A fixed line isn't made ahead: the record has it as `guide_fixed`, or the AI's failure.
+                val made = app.narration.spotGuide(poi, distanceM)
+                if (made.producer == BuiltInProducers.AI_GUIDE.id) app.diagnostics.event("guide_ahead", "spot" to poi.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -976,12 +978,13 @@ class WalkService : LifecycleService() {
             }
             .map { (poi, d) ->
                 val already = poi.id in s.talkedAbout || s.visits.any { it.matches(poi) }
-                val last = if (already) null else app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()
+                val visits = if (already) emptyList() else app.history.visitsTo(poi, excludingWalk = s.id)
+                val last = visits.firstOrNull()
                 val cue = if (already) null else media?.let { app.cueFinder.spot(station.id, it, PoiSubject(poi, d.toInt()), s.shownCues, now) }
                 if (cue != null && d <= TalkDecider.ANNOUNCE_RADIUS_M) s.cueReached.getOrPut(poi.id) { now }
                 NearbySpot(
                     poi, d, already,
-                    visitedBefore = last != null,
+                    visitedBefore = visits.any { it.told },
                     visitedRecently = last != null && now - last.at < RECENT_VISIT_MS,
                     cue = cue,
                     planned = s.plan.stops.any { it.poiId == poi.id },
@@ -1369,7 +1372,8 @@ class WalkService : LifecycleService() {
         s.talkedAbout += poi.id
         val station = app.stations.current.value
         val shown = fire?.let { present(s, it, station) }.orEmpty()
-        val past = app.history.visitsTo(poi, excludingWalk = s.id)
+        // One said with its name alone is yet to be told of (platform TALK-QUALITY P-4).
+        val past = app.history.visitsTo(poi, excludingWalk = s.id).filter { it.told }
         // The AI, else a fixed line (a short "nearby" one when the AI failed), shown with its credit.
         val said = when {
             shown.isNotEmpty() -> null

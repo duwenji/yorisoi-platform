@@ -2,6 +2,7 @@ package io.github.duwenji.yorisoi.kit.walk.material
 
 import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.channel.Station
+import io.github.duwenji.yorisoi.kit.geo.SpotLine
 import io.github.duwenji.yorisoi.kit.geo.SpotRef
 
 import io.github.duwenji.yorisoi.core.text.Languages
@@ -72,8 +73,10 @@ class AiGuideProducer(
     private val sky: () -> Environment? = { null },
     /** A spot's 参考の文章 for its narration (platform REQ-SPOT-REFERENCES F-16), as the channel allows (F-19). */
     private val references: suspend (Poi, Station) -> List<SpotRef> = { _, _ -> emptyList() },
-    /** The town, river or road a spot is in, for one with little to go on (platform TALK-QUALITY P-15). */
+    /** The town, river or road a spot is in, for one with nothing of its own to go on (platform TALK-QUALITY P-15). */
     private val land: suspend (Poi, Station) -> io.github.duwenji.yorisoi.kit.geo.AreaRef? = { _, _ -> null },
+    /** Hears of a spot with nothing to tell of it, so the AI wasn't asked (platform TALK-QUALITY P-4). */
+    private val onUngrounded: (Poi, Station) -> Unit = { _, _ -> },
 ) : Producer {
     override val descriptor = BuiltInProducers.AI_GUIDE
 
@@ -82,19 +85,28 @@ class AiGuideProducer(
         val s = settings.settings.value
         if (!s.isConfigured) return MaterialResult.Unavailable(Reason.NO_KEY)
         return failing(TAG) {
+            val station = request.context.station
+            val hint = researched(spot.poi.id)
+            val refs = references(spot.poi, station)
+            val landRef = land(spot.poi, station)
+            if (!GuidePrompt.grounded(spot.poi, request.grounding, hint?.facts, refs, landRef)) {
+                // Texts that come later are for a narration made on the spot, not ahead.
+                guides.dropAhead(spot.poi.id)
+                onUngrounded(spot.poi, station)
+                return MaterialResult.Unavailable(Reason.UNGROUNDED)
+            }
             // Over the limit, a narration made before still comes from the cache; a new one doesn't.
             val text = try {
-                val station = request.context.station
                 guides.guideFor(
                     spot.poi, spot.distanceM, station, request.grounding,
                     sky(), station.moodTone,
                     surroundings?.now(except = spot.poi.id).orEmpty(),
                     previewed(spot.poi.id),
                     riding(),
-                    researched(spot.poi.id),
-                    references(spot.poi, station),
+                    hint,
+                    refs,
                     bicycle = bicycle(),
-                    land = land(spot.poi, station),
+                    land = landRef,
                 )
             } catch (e: IllegalStateException) {
                 if (guides.limitReached()) return MaterialResult.Unavailable(Reason.LIMIT) else throw e
@@ -144,13 +156,14 @@ class AiCompanionProducer(private val companion: WalkCompanion, private val sett
 
 /**
  * The fixed lines used without the AI. For a spot, the summary from the map tags when there is no
- * AI set up, and a short "nearby" line when the AI failed (the walk shouldn't wait on a retry).
+ * AI set up, a short "nearby" line when the AI failed (the walk shouldn't wait on a retry), and its name
+ * alone when there is nothing to tell of it ([ungroundedLine]).
  */
 class FallbackTextProducer(private val prompts: PromptTemplates, private val companion: WalkCompanion) : Producer {
     override val descriptor = BuiltInProducers.FALLBACK_TEXT
 
     override suspend fun produce(request: MaterialRequest): MaterialResult {
-        val text = when (val subject = request.subject) {
+        val text = ungroundedLine(request.subject, request.context.after) ?: when (val subject = request.subject) {
             is PoiSubject -> if (request.context.after?.reason == Reason.FAILED) {
                 prompts.render(WalkPrompts.Fallback.of(WalkPrompts.Fallback.NEARBY, Languages.current), mapOf("name" to subject.poi.name, "category" to subject.poi.category))
             } else {
@@ -161,6 +174,17 @@ class FallbackTextProducer(private val prompts: PromptTemplates, private val com
         }
         return ready(MaterialType.TEXT, Content.Text(text), descriptor.id)
     }
+}
+
+/**
+ * The fixed line of a spot, or of a point the cue names, when the AI had nothing to go on ([after], platform
+ * TALK-QUALITY P-4); null otherwise.
+ */
+internal fun ungroundedLine(subject: Subject, after: MaterialResult.Unavailable?): String? = when {
+    after?.reason != Reason.UNGROUNDED -> null
+    subject is PoiSubject -> SpotLine.plain(subject.poi.name, subject.poi.category)
+    subject is Subject.Point -> subject.name?.let { SpotLine.plain(it, SpotKind.OTHER) }
+    else -> null
 }
 
 /** Spot photos from Wikimedia Commons, as the user's photo settings allow. */

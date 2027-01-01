@@ -86,6 +86,11 @@ class GuideRepository(
         ahead += poiId
     }
 
+    /** [poiId]'s narration isn't made ahead after all: the next one is made on the spot. */
+    fun dropAhead(poiId: String) {
+        ahead -= poiId
+    }
+
     /** The lines to say a little after each spot's narration, by spot, as of its latest narration (platform REQ-NEARBY-TALK D-23・F-38). */
     private val more = ConcurrentHashMap<String, List<String>>()
 
@@ -133,7 +138,7 @@ class GuideRepository(
         land: io.github.duwenji.yorisoi.kit.geo.AreaRef? = null,
     ): String {
         val settings = settingsRepo.settings.value
-        // The town, river or road goes only to a spot with little to go on (platform TALK-QUALITY P-15),
+        // The town, river or road goes only to a spot with nothing of its own to go on (platform TALK-QUALITY P-15),
         // and such a spot is told without more (P-4): what would follow has nothing to stand on.
         val thin = GuidePrompt.thin(poi, grounds, researched?.facts, refs)
         val landRef = land?.takeIf { thin }

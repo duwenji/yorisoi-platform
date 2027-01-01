@@ -1,5 +1,6 @@
 package io.github.duwenji.yorisoi.kit.walk.guide
 
+import io.github.duwenji.yorisoi.kit.channel.material.Ground
 import io.github.duwenji.yorisoi.kit.geo.AreaRef
 import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.Poi
@@ -46,6 +47,16 @@ class GroundedVarsTest {
         assertTrue(GuidePrompt.thin(bridge, emptyList(), null, emptyList()))
         val dated = bridge.copy(tags = bridge.tags + ("start_date" to "1912"))
         assertFalse(GuidePrompt.thin(dated, emptyList(), null, emptyList()))
+    }
+
+    @Test
+    fun `a spot with only its kind, sect and hours has nothing to go on without the land's story`() {
+        val temple = Poi("node/5", "架空寺", 35.7, 139.8, "寺院", mapOf("religion" to "buddhist", "denomination" to "soto", "amenity" to "place_of_worship", "opening_hours" to "24/7"))
+        assertTrue(GuidePrompt.thin(temple, emptyList(), null, emptyList()))
+        assertFalse(GuidePrompt.grounded(temple, emptyList(), null, emptyList(), null))
+        assertTrue(GuidePrompt.grounded(temple, emptyList(), null, emptyList(), town))
+        assertTrue(GuidePrompt.grounded(temple, listOf(Ground("石段がある。", "架空の会", null, "c", 1, "r")), null, emptyList(), null))
+        assertTrue(GuidePrompt.grounded(temple, emptyList(), listOf(mapOf("text" to "手がかり")), emptyList(), null))
     }
 
     @Test

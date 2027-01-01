@@ -32,6 +32,14 @@ class NearbyVarsTest {
         assertNull(GuidePrompt.spotVars(temple, 30)["nearby"])
     }
 
+    /** platform REQ-RICH-TALK F-13: the guide only; the companion's list stays as it is. */
+    @Test
+    fun `a one line of only the place and the kind isn't given to the guide, but still to the companion`() {
+        val bare = NearbyHighlight(Poi("node/4", "根津神社", 35.72, 139.76, "神社", emptyMap()), 200, "東", null, oneLine = "根津神社は、東京都文京区根津にある神社。")
+        assertNull(Surroundings.guideVars(listOf(bare)))
+        assertEquals("根津神社は、東京都文京区根津にある神社。", spots(mapOf("nearby" to Surroundings.companionVars(listOf(bare)))).single()["one_line"])
+    }
+
     @Test
     fun `the guide is told what the map's data says of the spot`() {
         @Suppress("UNCHECKED_CAST")

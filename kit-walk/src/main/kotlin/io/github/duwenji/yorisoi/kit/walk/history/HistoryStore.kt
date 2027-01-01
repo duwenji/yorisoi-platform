@@ -15,6 +15,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import io.github.duwenji.yorisoi.core.text.AppLanguage
+import io.github.duwenji.yorisoi.kit.geo.SpotLine
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -45,6 +47,12 @@ data class SpotVisit(
         Location.distanceBetween(lat, lon, poi.lat, poi.lon, d)
         return d[0] <= SAME_PLACE_RADIUS_M
     }
+
+    /**
+     * Whether the spot was told of then, rather than said with its name alone for want of anything to tell (platform
+     * TALK-QUALITY P-4): that may come later, as when the 参考の文章 couldn't be had.
+     */
+    val told: Boolean get() = AppLanguage.entries.none { remark == SpotLine.plain(name, category, it) }
 
     private companion object {
         const val SAME_PLACE_RADIUS_M = 200f

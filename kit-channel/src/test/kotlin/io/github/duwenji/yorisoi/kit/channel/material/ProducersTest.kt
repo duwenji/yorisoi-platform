@@ -54,6 +54,15 @@ class ProducersTest {
         assertEquals(Reason.NO_KEY, fallback.asked?.context?.after?.reason)
     }
 
+    /** platform TALK-QUALITY P-4: nothing to tell of a spot isn't a failure, and the fixed line after it says so. */
+    @Test
+    fun `a fallback hears that there was nothing to go on`() = runBlocking {
+        val fallback = text("b", "fixed")
+        val all = producers(Fake("a") { MaterialResult.Unavailable(Reason.UNGROUNDED) }, fallback)
+        assertEquals("fixed", all.first(listOf("a", "b"), request).text())
+        assertEquals(Reason.UNGROUNDED, fallback.asked?.context?.after?.reason)
+    }
+
     @Test
     fun `a producer that throws counts as failed`() = runBlocking {
         val fallback = text("b", "fixed")

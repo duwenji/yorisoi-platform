@@ -4,6 +4,7 @@ import io.github.duwenji.yorisoi.kit.geo.NearbyHighlight
 import io.github.duwenji.yorisoi.kit.geo.AreaRef
 import io.github.duwenji.yorisoi.kit.geo.Poi
 import io.github.duwenji.yorisoi.kit.geo.SpotFacts
+import io.github.duwenji.yorisoi.kit.geo.SpotGrounds
 import io.github.duwenji.yorisoi.kit.geo.SpotRef
 import io.github.duwenji.yorisoi.kit.walk.companion.Surroundings
 import io.github.duwenji.yorisoi.kit.mood.Environment
@@ -93,13 +94,15 @@ object GuidePrompt {
     )
 
     /**
-     * Whether the spot has little to go on (platform TALK-QUALITY P-15): no ground, 参考の文章, map data or researched
-     * hint, and no more than two of its tags (its name aside) that tell of it. The map data's reading alone tells
-     * nothing of the spot, so a spot whose only map data is its reading is thin too.
+     * Whether the spot has nothing of its own to go on (platform TALK-QUALITY P-15): no ground, 参考の文章 or researched
+     * hint, and map data that doesn't tell of it ([SpotGrounds.mapTells]: its kind, sect, reading or hours alone).
      */
     fun thin(poi: Poi, grounds: List<Ground>, researched: List<Map<String, Any?>>?, refs: List<SpotRef>): Boolean =
-        grounds.isEmpty() && researched.isNullOrEmpty() && refs.isEmpty() && SpotFacts.of(poi).details.isEmpty() &&
-            poi.tags.keys.count { it in USEFUL_TAGS } <= 2
+        grounds.isEmpty() && researched.isNullOrEmpty() && refs.isEmpty() && !SpotGrounds.mapTells(poi)
+
+    /** Whether there is anything to tell of the spot, its land's story included; without, the AI isn't asked (platform TALK-QUALITY P-4). */
+    fun grounded(poi: Poi, grounds: List<Ground>, researched: List<Map<String, Any?>>?, refs: List<SpotRef>, land: AreaRef?): Boolean =
+        land != null || !thin(poi, grounds, researched, refs)
 
     private val LAND_KINDS = mapOf(AreaRef.Kind.TOWN to "町", AreaRef.Kind.RIVER to "川", AreaRef.Kind.ROAD to "街道")
 

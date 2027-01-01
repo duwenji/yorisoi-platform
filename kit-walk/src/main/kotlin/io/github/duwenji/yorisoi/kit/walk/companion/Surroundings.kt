@@ -2,6 +2,7 @@ package io.github.duwenji.yorisoi.kit.walk.companion
 
 import android.location.Location
 import io.github.duwenji.yorisoi.kit.channel.Station
+import io.github.duwenji.yorisoi.kit.geo.BareText
 import io.github.duwenji.yorisoi.kit.geo.LatLon
 import io.github.duwenji.yorisoi.kit.geo.NearbyHighlight
 import io.github.duwenji.yorisoi.kit.geo.NearbyHighlights
@@ -52,11 +53,12 @@ class Surroundings(
             location.bearing.toDouble().takeIf { location.hasBearing() && location.speed >= MIN_HEADING_SPEED }
 
         /**
-         * For the spot guide (`guide/user` の `nearby`): those with a 一言 only, with it (platform REQ-RICH-TALK F-13). The guide
+         * For the spot guide (`guide/user` の `nearby`): those with a 一言 that says more than the place and the kind only, with it
+         * (platform REQ-RICH-TALK F-13). The guide
          * is kept and told again from wherever one comes, so where they are from here isn't in it (D-6).
          */
         fun guideVars(list: List<NearbyHighlight>): Map<String, Any?>? =
-            list.filter { it.oneLine != null }
+            list.filter { it.oneLine?.let(BareText::tells) == true }
                 .map { mapOf("name" to it.poi.name, "category" to it.poi.category, "one_line" to it.oneLine?.let(::fence)) }
                 .ifEmpty { null }?.let { mapOf("spots" to it) }
 
