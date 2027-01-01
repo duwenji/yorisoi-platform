@@ -1,6 +1,9 @@
 package io.github.duwenji.yorisoi.kit.local
 
 import io.github.duwenji.yorisoi.core.text.localized
+import io.github.duwenji.yorisoi.kit.llm.RelayClient
+import io.github.duwenji.yorisoi.kit.llm.RelayException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -317,8 +320,21 @@ internal fun JSONArray.objects(): List<JSONObject> = (0 until length()).map(::ge
 
 internal fun JSONObject.optStringOrNull(key: String): String? = if (has(key) && !isNull(key)) getString(key) else null
 
-/** The relay's session as the studio's tokens (API-LOCAL-MATERIALS ST-2). */
-class RelayTokens(private val relay: io.github.duwenji.yorisoi.kit.llm.RelayClient) : LocalTokens {
-    override suspend fun token(): String = relay.token()
+/**
+ * The relay's session as the studio's tokens (API-LOCAL-MATERIALS ST-2). Without one (the relay refuses this
+ * device, it can't be reached, Play Integrity fails) the studio fails as it does for any other reason: a walk
+ * catches only [LocalException], and any other exception would stop the app.
+ */
+class RelayTokens(private val relay: RelayClient) : LocalTokens {
+    override suspend fun token(): String = try {
+        relay.token()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: RelayException) {
+        throw LocalException(e.code, e.message ?: LocalClient.messageFor(e.code), cause = e)
+    } catch (e: Exception) {
+        throw LocalException("upstream_error", LocalClient.messageFor("upstream_error"), cause = e)
+    }
+
     override fun forget() = relay.forgetToken()
 }

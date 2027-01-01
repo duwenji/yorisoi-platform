@@ -6,7 +6,7 @@
 
 | 部品 | 受け持つこと |
 |---|---|
-| `LocalClient` | API-LOCAL-MATERIALS の HTTP。トークンは kit-llm の `RelayClient` から借りる（API-LOCAL-MATERIALS ST-2）。`token_invalid` で 1 回だけセッションを作り直して送り直す |
+| `LocalClient` | API-LOCAL-MATERIALS の HTTP。トークンは kit-llm の `RelayClient` から借りる（API-LOCAL-MATERIALS ST-2）。`token_invalid` で 1 回だけセッションを作り直して送り直す。セッションを取れないとき（中継が断る・つながらない・Play Integrity の失敗）も `LocalException` にし、散歩・走行は続ける |
 | `LocalFeed` | 散歩・走行 1 回分の頭脳。位置を受け取り、区画の一覧を取り、種類ごとに上限と順番に従って 1 つずつ渡す（`nextStudio`・`nextNote`）。聞いた・開いた・いいねをためる |
 | `StudioProducer`・`NoteProducer` | `builtin:studio`・`builtin:note`（kit-channel の `Producer`）。きっかけの場所（`idle` なら端末の位置）で `LocalFeed` から 1 つ選び、前置きと出どころの紹介を付けて返す。素材の中身は `LocalReading`（読み上げる文と、もとのスタジオ・一言） |
 | `LocalMemory` | 端末に残すもの（読み上げた一言・今日読み上げたスタジオ・送れていない反応・ブロックしたときの一言の文）。ファイル 1 つ、バックアップしない |
