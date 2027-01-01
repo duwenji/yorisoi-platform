@@ -21,14 +21,16 @@ object BareText {
 
     /**
      * What [text] (a town's, a river's or a road's) tells of the land: without the sentences on the town's name, its
-     * administration and its figures; null when less than [LAND_MIN] characters are left.
+     * administration and its figures, but for one telling where a name comes from; null when less than [LAND_MIN] characters are left.
      */
     fun landText(text: String): String? =
-        sentences(text).filterNot { ADMIN.containsMatchIn(it) || isBare(it) }.joinToString("").takeIf { it.length >= LAND_MIN }
+        sentences(text).filterNot { isAdmin(it) || isBare(it) }.joinToString("").takeIf { it.length >= LAND_MIN }
 
     /** [text]'s sentences with their ends, leaving out those of marks and spaces alone. */
     private fun sentences(text: String): List<String> =
         SENTENCE.findAll(text).map { it.value.trim() }.filter { s -> s.any { it.isLetterOrDigit() } }.toList()
+
+    private fun isAdmin(sentence: String) = ADMIN.containsMatchIn(sentence) && !ORIGIN.containsMatchIn(sentence)
 
     private fun isPlace(part: String) = HEAD.containsMatchIn(part) && PLACE.matches(part)
 
@@ -49,5 +51,13 @@ object BareText {
     private val PLACE = Regex("^(?:日本|(?:東京都|北海道|(?:京都|大阪)府|[^都道府県]{2,3}県)?(?:[^都道府県区市町村]{1,6}[区市町村])?[^をはで]{0,16})$")
     private val SECT = Regex("^.{0,12}(?:宗|派|系|派.{0,4}本山|流)$")
     private val WHO = Regex("(?:地下鉄|旅客鉄道|電鉄|鉄道|交通局|区立|市立|都立)$")
-    private val ADMIN = Regex("町名|地名|行政|住居表示|丁目|管内|郵便番号|地域である|地域の一つ|人口|面積|世帯")
+
+    /** The set phrases of a town's administration and figures; a block or 「町名」 alone may be in a tale of the town. */
+    private val ADMIN = Regex(
+        "(?:の|にある|単独)(?:町名|地名|町丁)(?:である|です)?。?$|地域(?:である|の一つ|の1つ)(?:である)?。?$|旧[^、。]{1,8}区に当たる|" +
+            "(?:一部|全域|[東西南北中]{1,2}部)に(?:当たる|相当する)。?$|行政(?:地名|町名|区画)|住居表示|管内|郵便番号|(?:人口|世帯数?|面積)[はがの]",
+    )
+
+    /** Where a name comes from, worth telling even in a sentence on the administration. */
+    private val ORIGIN = Regex("由来|ちな[むみん]|名付け|名づけ|命名")
 }

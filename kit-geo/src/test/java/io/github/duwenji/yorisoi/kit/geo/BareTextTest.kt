@@ -53,4 +53,27 @@ class BareTextTest {
             BareText.landText("架空町は、東京都足立区の町名。江戸時代に新田として開かれ、明治まで水田が広がっていた。人口は1万人。"),
         )
     }
+
+    @Test
+    fun `a sentence that tells of the town stays though it names a block, a town's name or its origin`() {
+        for (s in listOf(
+            "町名は、江戸時代に紺屋が多く住んでいたことに由来する。",
+            "幕臣の屋敷があったことに由来する地名である。",
+            "江戸時代、現在の二丁目には加賀藩の下屋敷があった。",
+            "四丁目の交差点には、1894年に時計塔が建てられた。",
+            "1965年の住居表示実施の際、区の南に位置していることから名付けられた。",
+        )) assertEquals(s, BareText.landText(s))
+    }
+
+    @Test
+    fun `a sentence on the town's administration alone goes`() {
+        for (s in listOf(
+            "架空町は、東京都足立区にある町名である。",
+            "架空町は、東京都中央区の地名で、旧日本橋区に当たる日本橋地域内である。",
+            "現行行政地名は架空町一丁目から架空町七丁目までである。",
+            "住居表示実施済み区域で芝地区総合支所管内に当たる地域の一つ。",
+            "2020年の国勢調査では、人口は一万二千人、世帯数は六千であった。",
+            "現在の向島一丁目の南東部に当たる。ここは旧架空町の一部に当たる。",
+        )) assertNull(s, BareText.landText(s))
+    }
 }

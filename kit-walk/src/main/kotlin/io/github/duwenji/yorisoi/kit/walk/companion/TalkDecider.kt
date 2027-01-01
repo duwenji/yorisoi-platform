@@ -23,7 +23,7 @@ import io.github.duwenji.yorisoi.kit.companion.ChatTopic
  * A spot within reach of the user, as the walk service sees it.
  *
  * @param alreadyThisWalk talked about on this walk already (by id, or the same place by name)
- * @param visitedBefore visited on an earlier walk: a "welcome back" rather than a guide
+ * @param visitedBefore told of on an earlier walk: a "welcome back" rather than a guide
  * @param visitedRecently visited on an earlier walk less than a day ago: not talked about again (platform REQ-FREQUENT-WAYS F-10)
  * @param cue the channel's cue for this spot that would fire now, if any
  * @param cueReachedAt when the spot first came within [TalkDecider.ANNOUNCE_RADIUS_M] with its cue on this walk: it is

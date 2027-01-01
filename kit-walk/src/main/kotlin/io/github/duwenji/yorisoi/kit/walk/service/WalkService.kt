@@ -978,12 +978,13 @@ class WalkService : LifecycleService() {
             }
             .map { (poi, d) ->
                 val already = poi.id in s.talkedAbout || s.visits.any { it.matches(poi) }
-                val last = if (already) null else app.history.visitsTo(poi, excludingWalk = s.id).firstOrNull()
+                val visits = if (already) emptyList() else app.history.visitsTo(poi, excludingWalk = s.id)
+                val last = visits.firstOrNull()
                 val cue = if (already) null else media?.let { app.cueFinder.spot(station.id, it, PoiSubject(poi, d.toInt()), s.shownCues, now) }
                 if (cue != null && d <= TalkDecider.ANNOUNCE_RADIUS_M) s.cueReached.getOrPut(poi.id) { now }
                 NearbySpot(
                     poi, d, already,
-                    visitedBefore = last != null,
+                    visitedBefore = visits.any { it.told },
                     visitedRecently = last != null && now - last.at < RECENT_VISIT_MS,
                     cue = cue,
                     planned = s.plan.stops.any { it.poiId == poi.id },
@@ -1371,7 +1372,8 @@ class WalkService : LifecycleService() {
         s.talkedAbout += poi.id
         val station = app.stations.current.value
         val shown = fire?.let { present(s, it, station) }.orEmpty()
-        val past = app.history.visitsTo(poi, excludingWalk = s.id)
+        // One said with its name alone is yet to be told of (platform TALK-QUALITY P-4).
+        val past = app.history.visitsTo(poi, excludingWalk = s.id).filter { it.told }
         // The AI, else a fixed line (a short "nearby" one when the AI failed), shown with its credit.
         val said = when {
             shown.isNotEmpty() -> null
