@@ -705,7 +705,7 @@ class WalkService : LifecycleService() {
         // A place told of is kept with what was said, for the next walk to tell it another way (platform REQ-RICH-TALK F-16).
         val area = kept.area
         if (area != null) {
-            app.areaTalks.said(area.id, (listOf(kept.text) + kept.rest).joinToString(""), now)
+            app.areaTalks.said(area.id, (listOf(kept.text) + kept.rest).joinToString(""), area.grounds, now)
             app.diagnostics.event("place", "id" to area.id, "name" to area.name, "parts" to 1 + kept.rest.size)
         }
         speakLine(Utterance(now, kept.text, credit = kept.credit, sources = area?.credits.orEmpty()))
@@ -738,13 +738,13 @@ class WalkService : LifecycleService() {
         s.areasTalked += area.key
         s.lastChatAt = at
         s.chatSaid(ChatTopic.PLACE, at)
-        app.areaTalks.said(area.key, parts.joinToString(""), at)
+        app.areaTalks.said(area.key, parts.joinToString(""), basis.texts, at)
         app.diagnostics.event(
             "place", "id" to area.key, "name" to area.name, "parts" to parts.size, "maxChars" to chars, "onBreak" to true,
             "grounds" to basis.groundsLog(),
         )
         val credits = basis.credits
-        val chat = WalkSession.KeptChat(parts.first(), ChatTopic.PLACE, creditLine(line), at, parts.drop(1), WalkSession.KeptArea(area.key, area.name, credits))
+        val chat = WalkSession.KeptChat(parts.first(), ChatTopic.PLACE, creditLine(line), at, parts.drop(1), WalkSession.KeptArea(area.key, area.name, credits, basis.texts))
         speakLine(Utterance(at, chat.text, credit = chat.credit, sources = credits))
         s.keepRest(chat, at)
         return true
@@ -767,7 +767,7 @@ class WalkService : LifecycleService() {
             // Topics of a few parts each (platform TALK-QUALITY S-2), reviewed as a whole before they are kept (S-7).
             val made = app.guides.lines.bundle(CueShow.textOf(line).orEmpty(), topics.size)
             val credit = creditLine(line)
-            val kept = if (area != null && basis != null) WalkSession.KeptArea(area.key, area.name, basis.credits) else null
+            val kept = if (area != null && basis != null) WalkSession.KeptArea(area.key, area.name, basis.credits, basis.texts) else null
             if (area != null && basis != null && basis.grounds.isNotEmpty()) app.diagnostics.event("place_grounds", "id" to area.key, "grounds" to basis.groundsLog())
             // Not chosen again on this walk while it is kept (F-15).
             if (kept != null) s.areasTalked += kept.id
@@ -790,10 +790,14 @@ class WalkService : LifecycleService() {
      * channel wrote of first (REQ-AREA-MATERIALS D-5); only those when the channel takes no 参考の文章 (D-7).
      */
     private fun placeFor(s: WalkSession, station: Station, talked: Set<String> = s.areasTalked): AreaRef? {
-        val written = { a: AreaRef -> AreaGrounding.has(a.materialSubject(), station) }
-        val areas = nearReferences().areas.let { all -> if (station.manifest.guideRefs) all else all.filter(written) }
-        return app.areaTalks.choose(areas, talked, written)
+        val texts = { a: AreaRef -> placeGrounds(a, station).map { it.text } }
+        val areas = nearReferences().areas.let { all -> if (station.manifest.guideRefs) all else all.filter { texts(it).isNotEmpty() } }
+        return app.areaTalks.choose(areas, talked, texts)
     }
+
+    /** The channel's texts about [area], as they are given to the AI: a place is known to have been told from them by the same ones (F-16). */
+    private fun placeGrounds(area: AreaRef, station: Station): List<Ground> =
+        AreaGrounding.collect(area.materialSubject(), station, maxChars = PLACE_CHARS)
 
     /**
      * The 参考の文章 around, with only the towns, rivers and roads near where one is, nearest first (platform
@@ -811,7 +815,7 @@ class WalkService : LifecycleService() {
      * (D-7). Null when there is nothing.
      */
     private fun placeBasis(area: AreaRef, station: Station): PlaceBasis? {
-        val grounds = AreaGrounding.collect(area.materialSubject(), station, maxChars = PLACE_CHARS)
+        val grounds = placeGrounds(area, station)
         val left = PLACE_CHARS - grounds.sumOf { it.text.length }
         val refs = if (!station.manifest.guideRefs || left < SpotReferences.MIN_TEXT) emptyList() else {
             val history = area.refs.filter { it.part == SpotRef.Part.HISTORY }
@@ -826,7 +830,7 @@ class WalkService : LifecycleService() {
         "kind" to area.kind.label(),
         "grounds" to basis.grounds.map { mapOf("text" to it.text.replace('<', '＜').replace('>', '＞'), "source" to it.producerName.replace('<', '＜').replace('>', '＞')) }.ifEmpty { null },
         "items" to GuidePrompt.refItems(basis.refs)?.get("items"),
-        "before" to app.areaTalks.before(area.key)?.replace('<', '＜')?.replace('>', '＞'),
+        "before" to app.areaTalks.before(area.key, basis.texts)?.replace('<', '＜')?.replace('>', '＞'),
         "long" to long,
     )
 
@@ -1657,6 +1661,8 @@ class WalkService : LifecycleService() {
 
 /** The channel's texts and the 参考の文章 a place is told from (platform REQ-AREA-MATERIALS D-4). */
 private data class PlaceBasis(val grounds: List<Ground>, val refs: List<SpotRef>) {
+    val texts: List<String> get() = grounds.map { it.text }
+
     /** The material's producer and author, then each 参考の文章's credit (F-8). */
     val credits: List<LineSource> get() = (grounds.map { LineSource(it.producerName, it.author, null, null) } + refs.map(LineSource::of)).distinct()
 
