@@ -167,7 +167,7 @@ class WalkSession(
     )
 
     /** The area of a kept chat: its id and name, and the credits of the 参考の文章 it was told from. */
-    data class KeptArea(val id: String, val name: String, val credits: List<LineSource>)
+    data class KeptArea(val id: String, val name: String, val credits: List<LineSource>, val grounds: List<String>)
 
     /**
      * A part to say a short gap after the last line (platform TALK-QUALITY S-3・S-4): a spot's more after its

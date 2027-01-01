@@ -66,7 +66,7 @@ class RichTalkTest {
     @Test
     fun `a place kept short is dropped when told at length`() {
         val s = WalkSession(startedAt = 0)
-        val area = WalkSession.KeptArea("way/3", "隅田川", emptyList())
+        val area = WalkSession.KeptArea("way/3", "隅田川", emptyList(), emptyList())
         s.keepChats(listOf(WalkSession.KeptChat("天気の話。", ChatTopic.SEASON_WEATHER, null, 0), WalkSession.KeptChat("川の話。", ChatTopic.PLACE, null, 0, area = area)))
         assertEquals(setOf("way/3"), s.keptAreaIds())
         s.dropKeptArea("way/3")
@@ -96,11 +96,11 @@ class RichTalkTest {
         val areas = listOf("一", "二").map { AreaRef("way/$it", it, AreaRef.Kind.TOWN, listOf(ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, "文。"))) }
         val talks = AreaTalks(file)
         assertEquals("一", talks.choose(areas, emptySet())?.name)
-        talks.said(areas[0].key, "一つ目の話。", 10)
-        talks.said(areas[1].key, "二つ目の話。", 20)
+        talks.said(areas[0].key, "一つ目の話。", emptyList(), 10)
+        talks.said(areas[1].key, "二つ目の話。", emptyList(), 20)
         val again = AreaTalks(file)
         assertEquals("一", again.choose(areas, emptySet())?.name)
-        assertEquals("一つ目の話。", again.before("town:一"))
+        assertEquals("一つ目の話。", again.before("town:一", emptyList()))
         assertNull(again.choose(areas, setOf("town:一", "town:二")))
     }
 
@@ -108,10 +108,11 @@ class RichTalkTest {
     fun `of those not told of yet, one the channel wrote of comes first (REQ-AREA-MATERIALS D-5)`() {
         val areas = listOf("一", "二", "三").map { AreaRef("way/$it", it, AreaRef.Kind.RIVER, listOf(ref(SpotRef.Source.WIKIPEDIA, SpotRef.Part.HISTORY, "文。"))) }
         val talks = AreaTalks(folder.root.resolve("area-talks.json"))
-        assertEquals("三", talks.choose(areas, emptySet()) { it.name == "三" }?.name)
+        val texts = { a: AreaRef -> if (a.name == "三") listOf("三の素材。") else emptyList() }
+        assertEquals("三", talks.choose(areas, emptySet(), texts)?.name)
         // Once told of, the others not told of yet come before it.
-        talks.said(areas[2].key, "三の話。", 10)
-        assertEquals("一", talks.choose(areas, emptySet()) { it.name == "三" }?.name)
+        talks.said(areas[2].key, "三の話。", listOf("三の素材。"), 10)
+        assertEquals("一", talks.choose(areas, emptySet(), texts)?.name)
     }
 
     @Test
