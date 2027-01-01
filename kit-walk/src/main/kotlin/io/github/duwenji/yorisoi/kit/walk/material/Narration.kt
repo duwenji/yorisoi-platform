@@ -62,7 +62,8 @@ class Narration(private val producers: Producers, private val station: () -> Sta
 
     /**
      * A spot's narration for its sheet. Unlike on a walk, an AI failure is shown as one (the user
-     * is looking and can try again), so the fixed line stands in only when no AI is set up.
+     * is looking and can try again), so the fixed line stands in only when no AI is set up, today's limit is
+     * reached, or there is nothing to tell of the spot.
      */
     suspend fun sheetGuide(poi: Poi, distanceM: Int?): MaterialResult {
         val request = spotRequest(poi, distanceM)
@@ -86,8 +87,8 @@ class Narration(private val producers: Producers, private val station: () -> Sta
     }
 
     private companion object {
-        /** Why the AI didn't answer, when the fixed line stands in on the sheet: none is set up, or today's limit is reached. */
-        val FIXED_LINE_INSTEAD = setOf(MaterialResult.Reason.NO_KEY, MaterialResult.Reason.LIMIT)
+        /** Why the AI didn't answer, when the fixed line stands in on the sheet. */
+        val FIXED_LINE_INSTEAD = setOf(MaterialResult.Reason.NO_KEY, MaterialResult.Reason.LIMIT, MaterialResult.Reason.UNGROUNDED)
     }
 
     private fun request(subject: Subject, type: MaterialType, session: WalkSession? = null, weather: Weather? = null) =

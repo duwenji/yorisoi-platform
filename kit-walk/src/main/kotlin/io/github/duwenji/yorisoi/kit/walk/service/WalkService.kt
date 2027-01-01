@@ -3,6 +3,7 @@ package io.github.duwenji.yorisoi.kit.walk.service
 import kotlin.math.abs
 import kotlin.math.sin
 import kotlinx.coroutines.flow.drop
+import io.github.duwenji.yorisoi.core.format.material.BuiltInProducers
 import io.github.duwenji.yorisoi.core.text.Languages
 import io.github.duwenji.yorisoi.core.text.localized
 import io.github.duwenji.yorisoi.kit.ui.AppLanguageSetting
@@ -671,8 +672,9 @@ class WalkService : LifecycleService() {
             research?.join()
             if (session !== s || poi.id in s.talkedAbout) return@launch
             try {
-                app.narration.spotGuide(poi, distanceM)
-                app.diagnostics.event("guide_ahead", "spot" to poi.name)
+                // A fixed line isn't made ahead: the record has it as `guide_fixed`, or the AI's failure.
+                val made = app.narration.spotGuide(poi, distanceM)
+                if (made.producer == BuiltInProducers.AI_GUIDE.id) app.diagnostics.event("guide_ahead", "spot" to poi.name)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

@@ -66,6 +66,7 @@ import io.github.duwenji.yorisoi.kit.geo.RouteClient
 import io.github.duwenji.yorisoi.kit.geo.RouteGeometry
 import io.github.duwenji.yorisoi.kit.geo.SpotCache
 import io.github.duwenji.yorisoi.kit.geo.SpotFacts
+import io.github.duwenji.yorisoi.kit.geo.SpotGrounds
 import io.github.duwenji.yorisoi.kit.geo.SpotPhotos
 import io.github.duwenji.yorisoi.kit.geo.SpotRepository
 import io.github.duwenji.yorisoi.kit.geo.SpotTiles
@@ -271,12 +272,9 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
         }
     }
 
-    /** The nearest town, river or road within its reach of a point, with its Wikipedia text (platform TALK-QUALITY P-15). */
+    /** The nearest town, river or road within its reach of a point with something to tell, with that text (platform TALK-QUALITY P-15). */
     private suspend fun landAt(lat: Double, lon: Double): io.github.duwenji.yorisoi.kit.geo.AreaRef? =
-        references.around(LatLon(lat, lon)).areas
-            .map { it to it.distanceM(lat, lon) }
-            .filter { (a, d) -> d <= a.reachM }
-            .minByOrNull { (_, d) -> d }?.first
+        SpotGrounds.landAt(references.around(LatLon(lat, lon)).areas, lat, lon)
 
     /** The preparer and the operator's files it reads (platform AGENT). */
     lateinit var agent: AgentHub
@@ -638,8 +636,12 @@ abstract class WalkApplication : Application(), SongHost, WayPrefetchHost, Local
                 AiGuideProducer(guides, settings, surroundings, previewed = { it in feed.previewed.value }, riding = { feed.riding.value }, bicycle = { feed.bicycle.value }, researched = { agent.spotHint(it) }, sky = { skies.at(feed.weather.value) },
                     // The spot's 参考の文章 (platform REQ-SPOT-REFERENCES F-16・F-19).
                     references = { poi, station -> if (station.manifest.guideRefs) references.forGuide(poi) else emptyList() },
-                    // The town, river or road around a spot with little to go on (platform TALK-QUALITY P-15).
+                    // The town, river or road around a spot with nothing of its own to go on (platform TALK-QUALITY P-15).
                     land = { poi, station -> if (station.manifest.guideRefs) landAt(poi.lat, poi.lon) else null },
+                    onUngrounded = { poi, station ->
+                        val why = SpotGrounds.lack(poi, references.current, station.manifest.guideRefs)
+                        diagnostics.event("guide_fixed", "spot" to poi.name, *why.toList().toTypedArray())
+                    },
                 ),
                 AiCompanionProducer(companion, settings),
                 FallbackTextProducer(prompts, companion),

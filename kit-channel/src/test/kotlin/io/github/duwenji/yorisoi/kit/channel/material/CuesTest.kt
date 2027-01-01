@@ -241,6 +241,31 @@ class CuesTest {
         assertEquals(listOf("AI の解説です。", "源頼朝が今の場所に移しました。"), shown.map { text(it.items.single()) })
     }
 
+    /** platform TALK-QUALITY P-4: the AI has nothing to go on, so the candidates after it speak as they always do. */
+    @Test
+    fun `where the AI has nothing to go on, the channel's own words come first, then the fixed line, else nothing`() = runBlocking {
+        val ungrounded = object : Producer {
+            override val descriptor = BuiltInProducers.AI_GUIDE
+            override suspend fun produce(request: MaterialRequest) = MaterialResult.Unavailable(MaterialResult.Reason.UNGROUNDED)
+        }
+        val fixed = object : Producer {
+            override val descriptor = BuiltInProducers.FALLBACK_TEXT
+            override suspend fun produce(request: MaterialRequest) =
+                MaterialResult.Ready(Material(MaterialType.TEXT, Content.Text("理由: ${request.context.after?.reason}"), descriptor.id))
+        }
+        suspend fun said(vararg present: JSONObject, narration: String? = null): List<String> {
+            val st = station(JSONArray().put(cue("hachimangu", spotTrigger, *present, narration = narration)))
+            val fire = CueFinder(Memory(), found).spot(st.id, st.materials!!.media, hachimangu, emptySet(), day1)!!
+            return CuePresenter(Producers(listOf(ungrounded, fixed), log = { _, _ -> }), stage = 1).present(fire, st, MaterialContext(st))
+                .map { text(it.items.single()) }
+        }
+        val own = "源頼朝が今の場所に移しました。"
+        assertEquals(listOf(own), said(speak("builtin:ai-guide", "self#intro", "builtin:fallback-text")))
+        assertEquals(listOf("理由: UNGROUNDED"), said(speak("builtin:ai-guide", "builtin:fallback-text")))
+        assertEquals(listOf(own), said(speak("builtin:ai-guide"), card("self#intro")))
+        assertEquals(listOf("理由: UNGROUNDED", own), said(speak("self#intro"), narration = "add"))
+    }
+
     /** platform REQ-NEARBY-TALK F-38: a spot's and a point's narration alike. */
     @Test
     fun `a cue's narration brings the lines to say after it, and a card's are not said`() {
