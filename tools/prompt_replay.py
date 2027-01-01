@@ -301,9 +301,17 @@ def grounds(user):
     return found
 
 
+# What says something of the spot itself (kit-geo SpotGrounds.TELLING_TAGS), and the map data's lines that don't
+TELLING_TAGS = {"start_date", "historic:period", "artist_name", "architect", "heritage", "inscription", "subject", "material",
+                "old_name", "name:etymology", "opening_date", "bridge:name", "height", "species", "cuisine", "ele", "description"}
+WEAK_FACTS = {"読み", "種類", "宗教", "開いている時間", "料金"}
+
+
 def thin(found):
-    """Little to go on (TALK-QUALITY P-15): no 資料, 参考の文章, map data but the reading, or hints, and two tags or fewer."""
-    return not (found["facts"] or found["grounds"] or found["refs"] or found["hints"]) and len(found["tags"]) <= 2
+    """Nothing of its own to go on (TALK-QUALITY P-15): no 資料, 参考の文章 or hints, and map data that doesn't tell of it."""
+    return not (found["grounds"] or found["refs"] or found["hints"]
+                or any(t.split("=")[0] in TELLING_TAGS for t in found["tags"])
+                or any(f.split(": ")[0] not in WEAK_FACTS for f in found["facts"]))
 
 
 def metrics(args):
@@ -334,7 +342,9 @@ def metrics(args):
     print(f"  silence  median {statistics.median(silences):.0f}s  p90 {sorted(silences)[int(.9 * len(silences))]:.0f}s  max {max(silences):.0f}s" if silences else "  silence -")
     print(f"  chars a minute {sum(chars) / minutes:.0f}  chars a line median {statistics.median(chars) if chars else 0:.0f}")
     print(f"  spot talks {len(guides)}  chars median {statistics.median(guides) if guides else 0:.0f}  continuations kept {more}")
-    # S-10: how much the spot talks had to go on, and what the reviewer found
+    # S-10: the spots said with the fixed line, how much the spot talks had to go on, and what the reviewer found
+    fixed = {e.get("spot") for e in ev if e.get("type") == "guide_fixed"}
+    print(f"  fixed spot lines {len(fixed)}  (P-4: nothing to tell of the spot, the AI not asked)")
     given = [grounds(e.get("user") or "") for e in ais if e["kind"] == "guide"]
     if given:
         lean = [g for g in given if thin(g)]

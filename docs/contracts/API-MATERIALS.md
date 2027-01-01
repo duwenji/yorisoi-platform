@@ -124,7 +124,7 @@ API-CHANNEL-PACKAGE の `resources[]` と同じ項目に、次を加える。
 |---|---|---|
 | `ready` | 素材を出せた | 見せ方に渡す |
 | `none` | この素材提供者には該当する素材がない | 次の候補へ |
-| `unavailable` | 今は出せない（`offline`・`metered`・`no_key`・`revoked`・`not_prepared`・`failed`） | 次の候補へ。理由はログに残す |
+| `unavailable` | 今は出せない（`offline`・`metered`・`no_key`・`limit`・`revoked`・`not_prepared`・`failed`・`ungrounded`） | 次の候補へ。理由はログに残す |
 
 ## 操作
 
@@ -164,7 +164,7 @@ interface Producer {
 |---|---|---|---|---|---|
 | `builtin:ai-guide` | `GuideRepository` | スポットの解説と、名前を付けた地点の解説（`text`。REQ-CHANNEL-CONTROLS D-10） | `spot`・`point` | `onDemand` / `subject` / true | `persona`・`focus`（スロット）、`length` |
 | `builtin:ai-companion` | `WalkCompanion` | 散歩の友の一言（`text`） | `event` | `onDemand` / `subject` / true | `persona`・`topics`・出来事ごとの指示（スロット）、`tone` |
-| `builtin:fallback-text` | `prompts/fallback/` | AI を使えないときの定型文（`text`） | `spot`・`event` | `local` / `none` / false | なし |
+| `builtin:fallback-text` | `prompts/fallback/` | AI を使えないときと、話すことのないスポット・名前を付けた地点の定型文（`text`） | `spot`・`point`・`event` | `local` / `none` / false | なし |
 | `builtin:commons-photo` | `SpotPhotos` | スポットの写真（`image`、幅 800px） | `spot` | `onDemand` / `subject` / false | なし |
 | `builtin:ambient` | `Soundscape`・`AmbientPlayer` | 合成の背景音（`audio`、ループ） | `none` | `local` / `none` / false | `sound`（`auto`・`rain`・`waves`・`wind`・`birds`・`insects`・`temple`） |
 | `builtin:mood-scene` | `MoodScene` | 雰囲気の絵（`image`、`content=render`） | `none` | `local` / `none` / false | なし |
@@ -207,6 +207,7 @@ interface Producer {
 
 前置きを足すのは互換性のある変更。アプリが知らない前置きは `none` として扱う。
 - `builtin:ai-guide` が `unavailable(no_key)` を返したとき定型文に移るのは、省略形の展開で `builtin:fallback-text` を候補の最後に入れることで表す
+- `builtin:ai-guide` は、題材に名前と種類のほかに話すことがないとき（[TALK-QUALITY](../overview/talk-quality.md) P-4）、AI を呼ばずに `unavailable(ungrounded)` を返す。次の候補にチャンネルの素材があればそれを出し、`builtin:fallback-text` なら、名前だけの決まった短い文（REQ-NEARBY-TALK F-43）を返す。候補がほかになければ、その見せ方は飛ばす
 
 ## 参照の書き方
 
