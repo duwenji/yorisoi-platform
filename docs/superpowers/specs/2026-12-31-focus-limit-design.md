@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 対象 | platform（core-format・契約・審査基準）、yorisoi-console、3 つのアプリの版上げ、yorisoi-channels と yorisoi-tutorial の説明 |
-| 状態 | 承認済み（2026-12-31） |
+| 状態 | 実装済み |
 
 ## 目的
 
