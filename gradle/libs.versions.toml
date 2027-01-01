@@ -1,6 +1,6 @@
 # Versions shared by the app, the platform kits and the core libraries.
 [versions]
-agp = "8.11.1"
+agp = "8.11.2"
 kotlin = "2.2.0"
 composeBom = "2025.06.00"
 coreKtx = "1.16.0"
