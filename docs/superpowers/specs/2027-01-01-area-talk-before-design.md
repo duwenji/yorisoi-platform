@@ -3,7 +3,7 @@
 | 項目 | 内容 |
 |---|---|
 | 対象 | platform の kit-geo（`AreaTalks`）・kit-walk、CycleGuide の走行の雑談、SanpoGuide・TabiGuide の版上げ。正本は [REQ-RICH-TALK](../../requirements/REQ-RICH-TALK.md) F-16 |
-| 状態 | 承認待ち |
+| 状態 | 承認済み。計画は [2027-01-01-area-talk-before.md](../plans/2027-01-01-area-talk-before.md) |
 
 ## 目的
 
