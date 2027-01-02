@@ -156,7 +156,8 @@ class AiGateway(
         val spokenIn = if (purpose == Purpose.HINTS || data) AppLanguage.JA else language()
         val prompt = (if (data) null else spokenIn.instruction)?.let { "$system\n\n$it" } ?: system
         // The marks are asked for in the system prompt (a narration's 「続き：」) or in the request (a bundle's 「1-1：」).
-        val named = (if (data) null else spokenIn.readingsNote("$system\n$user", readings))?.let { "$user\n\n$it" } ?: user
+        // Names are looked for in the request only: an example in the instructions was taken for where the user is.
+        val named = (if (data) null else spokenIn.readingsNote(user, readings))?.let { "$user\n\n$it" } ?: user
         val asked = (if (data) null else spokenIn.reminder("$system\n$user"))?.let { "$named\n\n$it" } ?: named
         val startedAt = System.currentTimeMillis()
         val kind = if (reviewOf != null && purpose != Purpose.REVIEW) "rewrite" else purpose.name.lowercase()
