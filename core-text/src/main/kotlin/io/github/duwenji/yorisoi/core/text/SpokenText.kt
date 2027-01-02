@@ -30,9 +30,10 @@ object SpokenText {
     /**
      * Words a line of speech doesn't use but a note on the reply does: the prompt's own words for the
      * reply and the user, and saying what was or wasn't mentioned. 「余談」 stays: 「余談ですが」 is speech.
+     * So does 「前にも触れましたが、」: a note ends with the word, speech goes on from it.
      */
     private val META_NOTE = Regex(
-        "触れました|触れていません|言及し(?:ま|な|て)|本文|字数|文字数|プロンプト|指示(?:に従|どおり|通り|のとおり)|利用者|出力し" +
+        "触れました(?!が|けど|けれど|ね|よ|とおり|通り)|触れていません|言及し(?:ま|な|て)|本文|字数|文字数|プロンプト|指示(?:に従|どおり|通り|のとおり)|利用者|出力し" +
             // The same in the other languages (REQ-LANGUAGES F-13).
             "|\\b(?:word count|character count|the prompt|the instructions|the user)\\b|提示词|按照指示|用户" +
             "|글자 ?수|프롬프트|지시(?:에 따라|대로)|사용자",
