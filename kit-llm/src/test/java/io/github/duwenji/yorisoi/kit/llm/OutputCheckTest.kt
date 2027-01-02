@@ -89,6 +89,27 @@ class OutputCheckTest {
         )
     }
 
+    /** Seen on the emulator on 2027-01-02: the topic's first line was taken out, and with it the whole topic. */
+    @Test
+    fun `speech that says it was mentioned before stays`() {
+        for (text in listOf(
+            "前にも少し触れましたが、このあたりの「新宿」は「にいじゅく」と読みますね。",
+            "さっきも触れましたけど、この川は上水でした。",
+            "先ほども触れましたね。",
+            "先ほど触れましたように、ここは宿場でした。",
+            "先ほど触れましたとおり、ここは宿場でした。",
+        )) {
+            assertEquals(text, OutputCheck.spoken(text))
+        }
+    }
+
+    @Test
+    fun `a note that something was mentioned is taken out`() {
+        for (note in listOf("駅の歴史にひと言触れました。", "駅の歴史に触れました", "駅の歴史に触れましたが、字数は守りました。")) {
+            assertEquals("古い駅です。", OutputCheck.spoken("古い駅です。\n$note"))
+        }
+    }
+
     @Test
     fun `speech that says 余談 or 続き stays`() {
         val text = "余談ですが、この橋は二代目です。\n続き：そういえばさっきの橋、夜も明るいんです。"
