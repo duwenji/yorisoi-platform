@@ -85,6 +85,15 @@ class AiGatewayTest {
     }
 
     @Test
+    fun `the readings given are of the names in the request, not of an example in the instructions`() = runBlocking {
+        gateway.language = { AppLanguage.EN }
+        gateway.readings = mapOf("台東" to "たいとう", "亀戸" to "かめいど")
+        reply("This is Kameido, on the east side of the river.")
+        gateway.generate(Purpose.CHAT, "情報源の名前（台東区の文化財一覧など）を添える", "いまいる町: 亀戸")
+        assertTrue(calls.single().user, calls.single().user.startsWith("いまいる町: 亀戸\n\n（名前の読み: 亀戸=かめいど）\n\n"))
+    }
+
+    @Test
     fun `the user's words go to the request prompt as they are, counted, and the JSON comes back untouched`() = runBlocking {
         gateway.language = { AppLanguage.KO }
         val json = "```json\n{\"kind\": \"meal\", \"conditions\": [], \"within_minutes\": null, \"unsupported\": []}\n```"
